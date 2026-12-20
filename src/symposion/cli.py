@@ -1,0 +1,21 @@
+"""Command-line entry points for Symposion."""
+
+import argparse
+
+from symposion.agent import demo, dialogue, policy
+from symposion.knowledge import corpus, import_mill, ingestion
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="symposion", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, module in [
+        ("run", dialogue), ("demo", demo), ("policy", policy),
+        ("ingest", ingestion), ("import-chapter", import_mill),
+    ]:
+        sub = commands.add_parser(name, help=module.__doc__)
+        module.configure(sub)
+        sub.set_defaults(handler=module.main, parser=sub)
+    corpus.configure(commands)
+    args = parser.parse_args(argv)
+    args.handler(args)

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["uv_build>=0.10.3,<0.11"]
+build-backend = "uv_build"
+
+[project]
+name = "symposion"
+version = "0.1.0"
+description = "Philosophical dialogue and intellectual exploration with language agents"
+requires-python = ">=3.10"
+readme = "README.md"
+
+[project.scripts]
+symposion = "symposion.cli:main"

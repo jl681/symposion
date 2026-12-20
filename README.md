@@ -1,0 +1,89 @@
+# Symposion
+
+A multi-agent system for philosophical dialogue and intellectual exploration.
+
+The current prototype runs one Mill agent with BM25 retrieval and checked
+passage IDs. Multi-agent communication and evaluation are planned.
+
+[中文学习笔记](docs/README.md) · [MAS experiment design](docs/mas-experiment.md)
+
+## Quick start
+
+Use Python 3.10+ from the repository root. The offline demo and tests use
+only the standard library and three bundled passages.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m unittest -v
+symposion run
+```
+
+Alternatively, install with `uv pip install -e .`. Run `symposion --help`
+or `python -m symposion --help` to list commands. Editable installs resolve
+the local .env and working data relative to the checkout. Wheel installs
+use the current directory for those files.
+
+## Repository map
+
+| Location | Responsibility |
+| --- | --- |
+| `src/symposion/agent/{runtime,state,actions}.py` | State, actions and the execution loop |
+| `src/symposion/agent/policy.py`, `src/symposion/models/client.py` | Tool schemas, response parsing and provider adapters |
+| `src/symposion/agent/dialogue.py` | Scripted and live retrieval entry point |
+| `src/symposion/knowledge/corpus.py`, `src/symposion/knowledge/retrieval.py` | Corpus access and BM25 ranking |
+| `src/symposion/knowledge/ingestion.py`, `src/symposion/knowledge/import_mill.py` | Full books and the chapter-only teaching exercise |
+| `data/` | [Corpus inputs, fixtures and rebuild instructions](data/README.md) |
+| `tests/` | Offline unittest suite |
+| `docs/` | Lessons and experiment design |
+
+## Model configuration
+
+Set DEEPSEEK_API_KEY in the project .env (copy .env.example if missing).
+The shell's DeepSeek key is ignored. Default: deepseek-flash.
+Use `--model deepseek-v4-pro` for Pro or `--provider openai` for OpenAI
+with shell variables OPENAI_API_KEY and OPENAI_MODEL.
+Live retrieval prefers data/processed/mill when present.
+See [model configuration](docs/06-model-adapter.md).
+
+## Lesson 1 · Single-agent execution
+
+Run `symposion demo` and `python3 -m unittest -v` with Python 3.10+.
+The offline policy handles one fixed question. It demonstrates control flow
+without a model or API key. Follow `run` from an empty state through a
+`Read` action to an observation and then an `Answer`. Try setting
+`max_steps=1` to see why a successful read does not guarantee completion.
+
+The [Mill excerpt](https://www.gutenberg.org/files/11224/11224-h/11224-h.htm)
+is primary text. The interpretation and application are scripted examples.
+The runtime verifies citation access only. Future experiments below are planned.
+
+## Lesson 1.2 · Model-driven decisions
+
+Run `symposion policy --preview` offline. For a live run,
+use `symposion policy "Your question"` after configuration.
+Up to three requests send the question and retrieved context to the selected provider
+and may incur charges. See the [lesson](docs/02-llm-policy.md).
+
+## Lessons 1.3.1–2 · Standalone retrieval
+
+Search three bundled Mill passages with `symposion search "opinion"`.
+Read a full passage with `symposion read mill_on_liberty_ch2_p3`.
+The [lesson](docs/03-knowledge-retrieval.md) covers scoring and optional
+Chapter II imports. The earlier demos keep their original fixture.
+
+## Lesson 1.3.3 · Agentic retrieval
+
+Run `symposion run --trace` for scripted decisions with real
+local BM25 results. Use `--live` with the model settings above for up to
+six billable provider calls including the question, queries and passages.
+See the [walkthrough](docs/04-agentic-retrieval.md).
+
+## Lesson 1.3.4 · Corpus ingestion
+
+Run `symposion ingest --download` to fetch missing Mill texts and build a
+new corpus, or omit the flag to use local UTF-8 files in `data/raw/mill`.
+Search with `symposion search --directory data/processed/mill "opinion"`.
+Use `--directory data/processed/mill` with the live agent to select this corpus.
+See [source formats and validation](docs/05-ingestion.md).

@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+.coverage
+*.log
+/runs/
+
+# Keep teaching fixtures and book metadata under version control.
+/data/raw/
+/data/processed/
+/data/mill-expanded/
