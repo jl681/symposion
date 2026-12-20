@@ -2,6 +2,7 @@
 
 import argparse
 
+from symposion.evaluation import annotate, evaluator
 from symposion.agent import demo, dialogue, policy
 from symposion.knowledge import corpus, import_mill, ingestion
 
@@ -10,6 +11,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="symposion", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name, module in [
+        ("annotate", annotate), ("evaluate", evaluator),
         ("run", dialogue), ("demo", demo), ("policy", policy),
         ("ingest", ingestion), ("import-chapter", import_mill),
     ]:

@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symposion · Mill 相关性标注</title>
+<style>
+*{box-sizing:border-box}body{max-width:1020px;margin:auto;padding:24px;background:#f6f5ef;color:#213835;font:15px/1.6 system-ui}
+header,footer,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between}
+header{border-bottom:1px solid #cbd3cd;padding-bottom:15px}strong{font: bold 25px Georgia}
+main{display:grid;grid-template-columns:140px 1fr;gap:32px;margin-top:26px}
+nav a{display:block;padding:8px 12px;font-size:14px;border-radius:6px}
+a{color:#216859;text-decoration:none}.active,button[aria-pressed=true]{background:#185447;color:white}
+h1{font: bold 28px/1.25 Georgia;margin:8px 0}small{color:#616f69;letter-spacing:1px}
+article{background:white;border:1px solid #d8dcd7;padding:22px;border-radius:10px;margin:20px 0}
+article p{font:19px/1.7 Georgia;margin-bottom:0;overflow-wrap:anywhere}
+button{font:inherit;color:#164f43;border:1px solid #98b5aa;border-radius:7px;padding:10px 16px;background:white;cursor:pointer}
+button:hover,a:hover{background:#d6e8db;color:#18372e}footer{margin-top:16px}
+@media(max-width:720px){main{display:block}nav{display:flex;overflow:auto}nav a{white-space:nowrap}}
+
+#status{font-size:13px}section{min-width:0}nav button{display:block;width:100%;margin-bottom:5px;font-size:13px;padding:7px;border:0}
+@media(max-width:720px){nav button{white-space:nowrap;width:auto}}
+</style>
+<header><strong>Symposion</strong><span id="progress"></span>
+<button id="load">导入 TSV</button><input hidden type="file" id="file">
+<button id="export">导出 qrels.tsv</button></header>
+<main><nav id="nav"></nav><section>
+<small id="position"></small><h1 id="question"></h1><div id="need"></div>
+<article><small id="source"></small><p id="text"></p></article>
+<form onsubmit="return false">
+<button data-grade="0">0 · 无关</button><button data-grade="1">1 · 部分相关</button>
+<button data-grade="2">2 · 核心证据</button><button id="clear">撤销本段</button></form>
+<footer><button id="back">← 上一段</button>
+<details id="hint"><summary>查看机器初标</summary><span id="suggestion"></span></details>
+<button id="next">下一段 →</button></footer>
+<p id="status" role="status"></p>
+<p>请根据问题和原文独立评分。离开前请导出 TSV 备份。导入会合并评分，相同条目以文件为准。</p>
+</section></main>
+<script id="dataset" type="application/json">__DATA__</script>
+<script>
+const el = id => document.getElementById(id);
+const rows = JSON.parse(el("dataset").textContent);
+const storageKey = "symposion-mill-__VERSION__";
+const keys = rows.map(r => r.id + "\t" + r.passage);
+const groups = [...new Set(rows.map(r => r.id))];
+let grades = {};
+function parse(text) {
+  const result = {};
+  for (const line of text.split(/\r?\n/).filter(Boolean)) {
+    const [q, p, g, ...extra] = line.split("\t");
+    const key = q + "\t" + p;
+    if (!keys.includes(key) || !["0","1","2"].includes(g) || extra.length)
+      throw Error("文件格式或题目不匹配");
+    result[key] = +g;
+  }
+  return result;
+}
+function tsv() {
+  return keys.filter(k => k in grades).map(k => k+"\t"+grades[k]+"\n").join("");
+}
+function persist() {
+  try {
+    localStorage.setItem(storageKey,tsv());
+    el("status").textContent = "已在当前浏览器保存。导出后可用于人工评估。";
+  } catch {
+    el("status").textContent = "浏览器禁止本地存储，请及时导出备份。";
+  }
+}
+try { grades = parse(localStorage.getItem(storageKey) || ""); }
+catch { el("status").textContent = "本地记录无法读取，请导入备份。"; }
+let current = 0;
+function pending(start, group) {
+  for(let n=0;n<rows.length;n++){
+    const i=(start+n)%rows.length;
+    if((!group || rows[i].id===group) && !(keys[i] in grades)) return i;
+  }
+  return group ? rows.findIndex(r=>r.id===group) : current;
+}
+function show(i) {
+  current=(i+rows.length)%rows.length;
+  const row=rows[current];
+  const count=Object.keys(grades).length;
+  el("progress").textContent = "已标注 "+count+" / "+rows.length;
+  el("position").textContent = row.id.toUpperCase()+"   ·   "+(current+1)+" / "+rows.length+
+    (count===rows.length ? "   ·   全部完成，请导出" : "");
+  for(const field of ["question","need","source","text"]) el(field).textContent=row[field];
+  el("hint").open=false;
+  el("suggestion").textContent="建议等级 "+row.grade+" · "+row.passage;
+  el("nav").replaceChildren();
+  for(const group of groups) {
+    const b=document.createElement("button");
+    const members=keys.filter(k=>k.startsWith(group+"\t"));
+    b.textContent=group.toUpperCase()+"   "+members.filter(k=>k in grades).length+"/"+members.length;
+    if(group===row.id)b.className="active";
+    b.onclick=()=>show(pending(0,group));
+    el("nav").append(b);
+  }
+  for(const b of document.querySelectorAll("[data-grade]"))
+    b.setAttribute("aria-pressed",grades[keys[current]]===+b.dataset.grade);
+  window.scrollTo(0,0);
+}
+for(const b of document.querySelectorAll("[data-grade]")) b.onclick=()=>{
+  grades[keys[current]]=+b.dataset.grade;
+  persist();
+  show(pending(current+1));
+};
+el("clear").onclick=()=>{delete grades[keys[current]];persist();show(current)};
+el("back").onclick=()=>show(current-1);
+el("next").onclick=()=>show(current+1);
+el("export").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([tsv()],{type:"text/tab-separated-values"}));
+  a.download="qrels.tsv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+el("load").onclick=()=>el("file").click();
+el("file").onchange=async e=>{
+  try {Object.assign(grades,parse(await e.target.files[0].text()));persist();show(pending(0));}
+  catch {el("status").textContent="无法导入，请检查 TSV 内容。";}
+  e.target.value="";
+};
+show(pending(0));
+</script></html>

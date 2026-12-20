@@ -14,5 +14,6 @@
 | [01.3.3 · Agentic Retrieval](04-agentic-retrieval.md) | 搜到的段落为什么不能直接引用？ |
 | [01.3.4 · 原著导入流水线](05-ingestion.md) | 如何发现重新导入导致的引用错位？ |
 | [01.3.5 · 模型适配与项目密钥](06-model-adapter.md) | 切换模型时，哪些参数由适配器负责？ |
+| [01.3.6 · Retrieval Evaluation](07-retrieval-evaluation.md) | 为什么池内 Recall 无法代表全库召回率？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。

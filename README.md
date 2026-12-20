@@ -3,9 +3,9 @@
 A multi-agent system for philosophical dialogue and intellectual exploration.
 
 The current prototype runs one Mill agent with BM25 retrieval and checked
-passage IDs. Multi-agent communication and evaluation are planned.
+passage IDs. A retrieval pilot is available. Multi-agent communication is planned.
 
-[中文学习笔记](docs/README.md) · [MAS experiment design](docs/mas-experiment.md)
+[中文学习笔记](docs/README.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 
 ## Quick start
 
@@ -87,3 +87,11 @@ new corpus, or omit the flag to use local UTF-8 files in `data/raw/mill`.
 Search with `symposion search --directory data/processed/mill "opinion"`.
 Use `--directory data/processed/mill` with the live agent to select this corpus.
 See [source formats and validation](docs/05-ingestion.md).
+
+## Retrieval evaluation
+
+After building the full Mill corpus, run `symposion evaluate retrieval` for
+pooled silver-label metrics. Run `symposion annotate` to generate an offline
+review page. Open the HTML, review ten candidates per question and export
+the TSV. Run `symposion evaluate retrieval --labels human --reviews ~/Downloads/qrels.tsv`
+to score fully reviewed questions. See the [evaluation lesson](docs/07-retrieval-evaluation.md).
