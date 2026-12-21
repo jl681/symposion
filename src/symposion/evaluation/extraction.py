@@ -6,6 +6,7 @@ from pathlib import Path
 
 from symposion.agent.memory_extractor import extract_memories
 from symposion.agent.structured_memory import validate_memory
+from symposion.instrumentation import Meter
 from symposion.models.client import ModelClient, add_model_options
 from .memory_dataset import load_pilot
 
@@ -89,9 +90,10 @@ def main(args):
         client = ModelClient.configure(args.provider, args.model)
         if args.output and args.output.exists():
             raise ValueError("Choose a new output directory")
-        rows = evaluate(load_pilot(), client)
+        meter = Meter(client, agent_id="mill", stage="extraction")
+        rows = evaluate(load_pilot(), meter)
         report = dict(dataset="memory_pilot", provider=client.provider, model=client.model,
-                      **summarize(rows))
+                      metrics=meter.report(), **summarize(rows))
         for row in rows:
             print(f"Turn {row['turn_id']} | {row['status']} | {', '.join(row['label_errors'])}")
         summary = json.dumps(report, indent=2) + "\n"

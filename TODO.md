@@ -47,3 +47,12 @@ On 2026-12-21, Codex-launched Python 3.14.3 (ARM64, macOS 27.2.1) aborted during
 - [ ] Review existing Python reports in `~/Library/Logs/DiagnosticReports` alongside stderr. Check for sandbox denials at the same time and search PyTorch issues for the exact error on macOS ARM64.
 - [ ] If reproduction is necessary, coordinate a single controlled comparison with the user using the same interpreter and dependencies. Capture stderr and exit status. If only Codex fails, investigate runtime restrictions. If both fail, test one dependency change at a time in a separate virtual environment.
 - [ ] Document the confirmed trigger and verify the workaround with a minimal import followed by one E5 query in the affected environment. Preserve the working terminal setup.
+
+## Dialogue tool reliability during memory evaluation
+
+- [ ] Investigate the 21 execution failures in the first 30-case dialogue run (16 invalid repeat reads, 2 repeated searches, 3 exhausted budgets). Test recovery from invalid actions and reserving a final answer step while preserving citation validation. Compare completion rates separately from memory-only grades.
+
+## Memory ablations and grading reliability
+
+- [ ] Repeat the comparison on longer, independently reviewed dialogues. Hold retrieved quotes fixed and remove commitment, turn IDs or all metadata one at a time. Compare raw-turn retrieval separately.
+- [ ] Audit speaker attribution and rubric coverage in Judge decisions, including M06 in dialogue and M04 and M08 in memory-only. Check whether the agent uses retrieved user positions in M07 before tuning the prompt.

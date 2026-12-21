@@ -29,11 +29,13 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 
 def configure(parser):
-    from . import extraction, memory_retrieval
+    from . import costs, extraction, memory_retrieval, memory_answers
 
     targets = parser.add_subparsers(dest="target", required=True)
+    costs.configure(targets.add_parser("costs", help=costs.__doc__))
     extraction.configure(targets.add_parser("extraction", help=extraction.__doc__))
     memory_retrieval.configure(targets.add_parser("memory-retrieval", help=memory_retrieval.__doc__))
+    memory_answers.configure(targets.add_parser("memory-answers", help=memory_answers.__doc__))
     parser = targets.add_parser("retrieval", help="Evaluate BM25 against the Mill pilot pool")
     parser.add_argument("--labels", choices=["silver", "human"], default="silver")
     parser.add_argument("--top-k", nargs="+", type=int, default=[1, 3, 5])

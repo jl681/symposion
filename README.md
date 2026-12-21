@@ -139,3 +139,17 @@ pooled silver-label metrics. Run `symposion annotate` to generate an offline
 review page. Open the HTML, review ten candidates per question and export
 the TSV. Run `symposion evaluate retrieval --labels human --reviews ~/Downloads/qrels.tsv`
 to score fully reviewed questions. See the [evaluation lesson](docs/07-retrieval-evaluation.md).
+
+## Memory answer evaluation
+
+After the [memory retrieval pilot](docs/18-memory-retrieval-evaluation.md), preview
+the frozen comparison with `symposion evaluate memory-answers`. Use `--live`
+to generate answers and optionally `--judge-model MODEL` to grade them.
+See the [experiment and checkpoint guide](docs/19-memory-answers.md).
+
+## Runtime metrics
+
+Use `symposion chat --live --metrics` for per-turn model usage on stderr.
+Run `symposion evaluate costs runs/memory-only` or
+`symposion evaluate costs runs/memory-answers` to analyze saved cases offline.
+See [measurement scope and optional rates](docs/20-cost-analysis.md).

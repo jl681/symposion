@@ -1,10 +1,12 @@
 """Chat with Mill in an optional named session, or replay a scripted two-turn example."""
 
+import json
 import sqlite3
 import sys
 from contextlib import closing
 from dataclasses import dataclass, field
 from http.client import HTTPException
+from time import monotonic
 
 from symposion.agent.actions import Answer, Read, Search
 from symposion.agent.memory import select_history
@@ -17,6 +19,7 @@ from symposion.models.embeddings import MultilingualE5
 from symposion.agent.memory_extractor import extract_memories
 from symposion.agent.storage import SessionStore
 from symposion.agent.structured_memory import Memory, validate_memory
+from symposion.instrumentation import Meter
 from symposion.paths import ROOT
 
 SESSION_DB = ROOT / "data/sessions/chat.sqlite3"
@@ -94,7 +97,20 @@ class Session:
                 print(f"Turn ID {m.turn_id} | {m.source_field} | {m.kind.value} | {hit.score:.4f}")
         return tuple(hit.memory for hit in hits)
 
-    def ask(self, question, corpus, client, *, trace=False, script=None):
+    def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False):
+        if not metrics:
+            return self._ask(question, corpus, client, client, trace, script)
+        answer = Meter(client, agent_id="mill", stage="answer")
+        extraction = Meter(client, agent_id="mill", stage="extraction")
+        start = monotonic()
+        try:
+            return self._ask(question, corpus, answer, extraction, trace, script)
+        finally:
+            print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
+                                  answer=answer.report(), extraction=extraction.report())),
+                  file=sys.stderr)
+
+    def _ask(self, question, corpus, client, extractor, trace, script):
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -114,7 +130,7 @@ class Session:
         self.turns.append(turn)
         if self.structured_memory:
             try:
-                self._update_memories(turn, turn_id, client, trace)
+                self._update_memories(turn, turn_id, extractor, trace)
             except (ValueError, RuntimeError, OSError, HTTPException, sqlite3.Error) as exc:
                 print(f"Turn retained. Memory update failed: {exc}", file=sys.stderr)
         return turn.answer
@@ -141,6 +157,7 @@ def display(answer):
 
 def configure(parser):
     add_dialogue_options(parser)
+    parser.add_argument("--metrics", action="store_true", help="Print per-turn usage to stderr")
     parser.add_argument("--recall", type=int, metavar="K",
                         help="Send up to K older memory quotes per step (--live --memory window)")
     parser.add_argument("--structured-memory", action="store_true",
@@ -178,7 +195,8 @@ def main(args):
         print("Scripted demo with local retrieval. Use --live for interactive chat.")
         for question, script in [(QUESTION, demo), ("What if it really is false?", follow_up)]:
             print(f"You > {question}")
-            display(session.ask(question, corpus, client, trace=args.trace, script=script))
+            display(session.ask(question, corpus, client, trace=args.trace, script=script,
+                                metrics=args.metrics))
         return
 
     print(f"Live {client.provider}/{client.model} | {args.directory}")
@@ -219,7 +237,7 @@ def main(args):
             elif text.startswith("/"):
                 print("Unknown command. Try /history, /reset or /exit.")
             else:
-                display(session.ask(text, corpus, client, trace=args.trace))
+                display(session.ask(text, corpus, client, trace=args.trace, metrics=args.metrics))
         except (EOFError, KeyboardInterrupt):
             print()
             break
