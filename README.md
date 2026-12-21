@@ -43,6 +43,17 @@ Use `/reset` and confirm with `yes` to clear the current named conversation.
 The session name alone selects the history, even if you change providers or corpora.
 See [persistent memory](docs/10-persistence.md).
 
+Add `--structured-memory` to live chat for one extra model call per completed
+turn. Use `/memory` to inspect validated excerpts. Named sessions save them in
+the same plaintext database and `/reset` clears both turns and excerpts.
+Older turns are not backfilled. Excerpts are not yet included in model context.
+See [memory persistence](docs/13-memory-persistence.md).
+
+Try [semantic memory retrieval](docs/14-semantic-retrieval.md) separately with
+`.venv/bin/python examples/retrieve_memory.py` after installing the optional
+dependencies with `.venv/bin/python -m pip install -e '.[semantic]'`.
+The first run downloads multilingual-e5-small. Embedding inference runs locally.
+
 ## Repository map
 
 | Location | Responsibility |

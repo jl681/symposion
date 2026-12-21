@@ -11,3 +11,6 @@ readme = "README.md"
 
 [project.scripts]
 symposion = "symposion.cli:main"
+
+[project.optional-dependencies]
+semantic = ["sentence-transformers>=3"]

@@ -12,3 +12,27 @@ See the [evaluation guide](docs/07-retrieval-evaluation.md) for grading criteria
 ## Separate teaching examples from the agent package
 
 - [ ] Move the scripted agent, LLM policy, retrieval and multi-turn examples into `examples/`. Remove the dependency of `agent/policy.py` on the hardcoded fixtures in `agent/demo.py`. Update CLI entry points, tests and lesson links, and verify that the examples and live commands still work.
+
+## 01.4.3–4 · Independent study of agent memory
+
+- [ ] Revisit how [persistent dialogue history](docs/10-persistence.md) can support [structured philosophical memory](docs/11-structured-memory.md).
+  - What does the single SQLite `turns` table preserve, and what should be derived from it?
+  - How should the memory schema represent source, speaker, viewpoint, endorsement and later revisions?
+  - How should the extraction policy decide what to keep, skip or validate? Compare those decisions with what to retrieve for a specific question.
+
+## 01.4.4.5 · Semantic accuracy of structured memories
+
+- [ ] Revisit cases where [validate_memory](src/symposion/agent/structured_memory.py) accepts a verbatim excerpt that misrepresents the speaker's stance. For example, extracting “freedom means no interference” from “I do not believe freedom means no interference” can incorrectly label the claim as endorsed.
+  - Test negation, hypotheticals and reported speech against the full source turn. Track false endorsements separately from structural validation errors.
+
+## 01.4.4.4–5 · Memory ranking and context selection
+
+The [current ranker](src/symposion/agent/semantic_retrieval.py) sorts quotes by cosine similarity alone. It returns up to K results without a relevance cutoff. In the E5 freedom example, unrelated memories about happiness and moral motivation followed the correct first hit. Ranking ignores subject, kind, commitment, chronology and revisions.
+
+- [ ] Calibrate a relevance cutoff on labeled queries. Allow fewer than K results, including none when no memory applies.
+- [ ] Compare E5 alone with BM25 and hybrid retrieval. Test normalized weighted scores against reciprocal rank fusion (RRF).
+- [ ] Use query intent to weigh subject, kind and commitment. Check that reported or hypothetical views do not displace the user's own position.
+- [ ] Distinguish questions about original and current views. Preserve both the earlier claim and its explicit revision when explaining a change.
+- [ ] Add one signal at a time on the same queries. Track Precision@K, Recall@K, irrelevant context tokens and missed evidence before choosing a default.
+
+See [Memory Retrieval](docs/memory-retrieval.md) for ranking methods and experiments.

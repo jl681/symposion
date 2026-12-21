@@ -1,6 +1,6 @@
 # Symposion planning
 
-When the user asks what to do next (e.g. “接下来做啥”), consult TODO.md
+When the user asks what to do next , consult TODO.md
 and the current project state. Reply in Chinese with two sections:
 
 - 主线 — recommend the next learning or implementation milestone and explain why.

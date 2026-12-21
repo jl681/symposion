@@ -18,5 +18,10 @@
 | [01.4.1 · 多轮对话](08-multi-turn.md) | 哪些信息跨轮保留，哪些权限需要重新获得？ |
 | [01.4.2 · 短期记忆与上下文管理](09-memory.md) | 为什么 /history 有六轮，模型却只能看到三轮历史？ |
 | [01.4.3 · 持久化记忆](10-persistence.md) | 为什么恢复完整会话后仍可只发送最近三轮？ |
+| [01.4.4.1 · 结构化哲学记忆与校验](11-structured-memory.md) | 为什么逐字引用也会记错用户的立场？ |
+| [01.4.4.2 · LLM 记忆提取](12-memory-extraction.md) | 为什么一次工具调用可以返回零条记忆？ |
+| [01.4.4.3 · 记忆持久化与会话集成](13-memory-persistence.md) | 为什么 Turn 和 Memory 分两次提交？ |
+| [01.4.4.4.1 · 语义记忆检索](14-semantic-retrieval.md) | 为什么相似度 0.94 的记忆仍可能排在最后？ |
+| [专题 · Agent Memory Retrieval 调研](memory-retrieval.md) | 谁决定何时检索？混合召回与混合访问有什么区别？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。

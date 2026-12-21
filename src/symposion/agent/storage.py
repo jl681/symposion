@@ -7,6 +7,7 @@ from pathlib import Path
 
 from symposion.agent.actions import Answer
 from symposion.agent.dialogue import Turn
+from symposion.agent.structured_memory import Commitment, Memory, MemoryKind
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS turns (
@@ -21,6 +22,47 @@ CREATE TABLE IF NOT EXISTS turns (
 """
 
 
+MEMORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS memories (
+    id INTEGER PRIMARY KEY,
+    turn_id INTEGER NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    quote TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    commitment TEXT NOT NULL,
+    source_field TEXT NOT NULL,
+    UNIQUE(turn_id, kind, subject, commitment, source_field, quote)
+)
+"""
+
+
+EMBEDDING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS memory_embeddings (
+    memory_id INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+    encoder TEXT NOT NULL,
+    quote_hash BLOB NOT NULL,
+    dimension INTEGER NOT NULL CHECK (dimension > 0),
+    embedding BLOB NOT NULL CHECK (length(embedding) = dimension * 4),
+    PRIMARY KEY (memory_id, encoder)
+)
+"""
+
+
+def read_memory_rows(db: sqlite3.Connection, name: str) -> list[tuple[int, Memory]]:
+    """Read one session using the caller's connection, including read-only connections."""
+    rows = db.execute("""
+        SELECT m.id, m.turn_id, m.kind, m.quote, m.subject, m.commitment, m.source_field
+        FROM memories AS m JOIN turns AS t ON t.id = m.turn_id
+        WHERE t.session = ? ORDER BY t.id, m.id
+    """, (name,)).fetchall()
+    return [(mid, Memory(key, MemoryKind(kind), quote, subject, Commitment(commitment), field))
+            for mid, key, kind, quote, subject, commitment, field in rows]
+
+
+def read_memories(db: sqlite3.Connection, name: str) -> list[Memory]:
+    return [memory for _, memory in read_memory_rows(db, name)]
+
+
 class SessionStore:
     def __init__(self, path: Path, name: str):
         if not name.strip():
@@ -29,12 +71,19 @@ class SessionStore:
         self.name = name
         self.last_id = None
         path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(path)) as db:
+        with closing(self._connect()) as db:
             db.execute(SCHEMA)
+            db.execute(MEMORY_SCHEMA)
+            db.execute(EMBEDDING_SCHEMA)
             db.execute("CREATE INDEX IF NOT EXISTS by_session ON turns(session, id)")
 
+    def _connect(self):
+        db = sqlite3.connect(self.path)
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
+
     def load(self) -> list[Turn]:
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(self._connect()) as db:
             rows = db.execute("""
                 SELECT id, question, clarification, interpretation, application, citations
                 FROM turns WHERE session = ? ORDER BY id
@@ -56,9 +105,9 @@ class SessionStore:
         if latest != self.last_id:
             raise RuntimeError("Session changed elsewhere. Reopen it before continuing.")
 
-    def append(self, turn: Turn):
+    def append(self, turn: Turn) -> int:
         answer = turn.answer
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(self._connect()) as db, db:
             self._begin_write(db)
             cursor = db.execute("""
                 INSERT INTO turns (session, question, clarification, interpretation, application, citations)
@@ -67,9 +116,30 @@ class SessionStore:
                   answer.application, json.dumps(answer.citations)))
             new_id = cursor.lastrowid
         self.last_id = new_id
+        return new_id
+
+    def save_memories(self, turn_id: int, memories: list[Memory]):
+        """Commit one turn's validated excerpts without holding a lock during extraction."""
+        if any(m.turn_id != turn_id for m in memories):
+            raise ValueError("Mismatched memory turn ID")
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            parent = db.execute("SELECT 1 FROM turns WHERE id = ? AND session = ?",
+                                (turn_id, self.name)).fetchone()
+            if not parent:
+                raise ValueError("Source turn missing from this session")
+            db.executemany("""
+                INSERT INTO memories (turn_id, kind, quote, subject, commitment, source_field)
+                VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+            """, [(turn_id, m.kind.value, m.quote, m.subject, m.commitment.value, m.source_field)
+                  for m in memories])
+
+    def load_memories(self) -> list[Memory]:
+        with closing(self._connect()) as db:
+            return read_memories(db, self.name)
 
     def clear(self):
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(self._connect()) as db, db:
             self._begin_write(db)
             db.execute("DELETE FROM turns WHERE session = ?", (self.name,))
         self.last_id = None
