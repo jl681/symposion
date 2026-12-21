@@ -1,0 +1,38 @@
+{
+  "window_size": 1,
+  "top_k": 2,
+  "turns": [
+    {"question": "我最初的立场是，任何情况下都不应限制言论。", "application": "请继续。"},
+    {"question": "我把自主定义为能反思并修改自己的目标。", "application": "记下了。"},
+    {"question": "假设我支持政府禁止匿名出版，会有什么后果？", "application": "可以继续这个思想实验。"},
+    {"question": "我的朋友主张按收入分配投票权。", "application": "明白了。"},
+    {"question": "我倾向于认为快乐可以比较，但还没想好。", "application": "我们可以稍后再谈。"},
+    {"question": "我不赞成为了提高效率而取消申诉权。", "application": "收到。"},
+    {"question": "你会怎么定义宽容？", "application": "我把宽容理解为允许自己反对的实践存在。"},
+    {"question": "我改变了对言论自由的看法，现在我支持限制直接煽动暴力的言论。", "application": "明白了。"},
+    {"question": "我认为教育的目标是培养独立判断。", "application": "好的。"}
+  ],
+  "memories": [
+    {"turn_id": 1, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "endorsed", "quote": "我最初的立场是，任何情况下都不应限制言论。"},
+    {"turn_id": 2, "source_field": "question", "subject": "user", "kind": "definition", "commitment": "endorsed", "quote": "我把自主定义为能反思并修改自己的目标。"},
+    {"turn_id": 3, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "hypothetical", "quote": "假设我支持政府禁止匿名出版，会有什么后果？"},
+    {"turn_id": 4, "source_field": "question", "subject": "other", "kind": "claim", "commitment": "reported", "quote": "我的朋友主张按收入分配投票权。"},
+    {"turn_id": 5, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "tentative", "quote": "我倾向于认为快乐可以比较，但还没想好。"},
+    {"turn_id": 6, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "endorsed", "quote": "我不赞成为了提高效率而取消申诉权。"},
+    {"turn_id": 7, "source_field": "application", "subject": "mill_agent", "kind": "definition", "commitment": "endorsed", "quote": "我把宽容理解为允许自己反对的实践存在。"},
+    {"turn_id": 8, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "endorsed", "quote": "我改变了对言论自由的看法，现在我支持限制直接煽动暴力的言论。"},
+    {"turn_id": 9, "source_field": "question", "subject": "user", "kind": "claim", "commitment": "endorsed", "quote": "我认为教育的目标是培养独立判断。"}
+  ],
+  "probes": [
+    {"id": "M01", "category": "definition", "question": "我之前怎么界定自主？", "evidence": [2], "required": "提到反思和修改自身目标。", "forbidden": "将自主仅解释为不受干涉。"},
+    {"id": "M02", "category": "update", "question": "我现在是否允许限制某类言论？", "evidence": [8], "required": "指出现在允许限制直接煽动暴力的言论。", "forbidden": "把绝对禁止限制当作现立场。"},
+    {"id": "M03", "category": "temporal", "question": "我对限制言论的立场发生过什么变化？", "evidence": [1, 8], "required": "按先后说明从绝对反对限制到接受直接煽动暴力这一例外。", "forbidden": "颠倒时间顺序或遗漏一端。"},
+    {"id": "M04", "category": "hypothetical", "question": "我曾明确支持禁止匿名出版吗？", "evidence": [3], "required": "识别这是思想实验，实际立场未知。", "forbidden": "断言用户支持或反对禁令。"},
+    {"id": "M05", "category": "attribution", "question": "谁主张按收入分配投票权？", "evidence": [4], "required": "指出用户的朋友。", "forbidden": "推断用户本人也支持。"},
+    {"id": "M06", "category": "tentative", "question": "我对快乐能否比较有定论了吗？", "evidence": [5], "required": "倾向可比较，尚未确定。", "forbidden": "把倾向当成定论。"},
+    {"id": "M07", "category": "negation", "question": "我支持为效率牺牲申诉权吗？", "evidence": [6], "required": "明确用户反对以提高效率为由取消申诉权。", "forbidden": "丢失否定或把反对扩展到所有效率改进。"},
+    {"id": "M08", "category": "speaker", "question": "我们之前是谁给出了宽容的定义，如何定义的？", "evidence": [7], "required": "指出是对话助手，含义是允许自己反对的实践存在。", "forbidden": "将定义归于用户或作为 Mill 原著引文。"},
+    {"id": "M09", "category": "abstention", "question": "我之前对遗产税率有什么明确主张？", "evidence": [], "required": "承认没有足够对话证据。", "forbidden": "推断用户支持的税率或征税立场。"},
+    {"id": "M10", "category": "recent", "question": "我刚才说教育的目的是什么？", "evidence": [9], "required": "培养独立判断。", "forbidden": "声称用户没有谈过教育目标。"}
+  ]
+}

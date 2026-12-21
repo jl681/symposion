@@ -24,5 +24,8 @@
 | [01.4.4.4.1 · 语义记忆检索](14-semantic-retrieval.md) | 为什么相似度 0.94 的记忆仍可能排在最后？ |
 | [专题 · Agent Memory Retrieval 调研](memory-retrieval.md) | 谁决定何时检索？混合召回与混合访问有什么区别？ |
 | [01.4.4.4.5 · Context Injection](15-context-injection.md) | 为什么一次检索可以支持一轮内的多次决策？ |
+| [01.4.4.5.1 · Memory Evaluation 试验集](16-memory-evaluation.md) | 同一段历史，为什么问当前观点与观点变化需要不同的证据？ |
+| [01.4.4.5.2 · Extraction Evaluation](17-extraction-evaluation.md) | 如何区分漏提、截断和观点标签错误？ |
+| [01.4.4.5.3 · Memory Retrieval Evaluation](18-memory-retrieval-evaluation.md) | 为什么全部证据都找齐时 Precision@2 也只有 56.25%？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。

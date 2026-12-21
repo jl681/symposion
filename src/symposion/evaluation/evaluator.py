@@ -1,4 +1,4 @@
-"""Evaluate BM25 against the Mill pilot pool."""
+"""Evaluate retrieval or structured memory extraction."""
 
 import json
 from pathlib import Path
@@ -29,7 +29,12 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 
 def configure(parser):
-    parser.add_argument("target", choices=["retrieval"])
+    from . import extraction, memory_retrieval
+
+    targets = parser.add_subparsers(dest="target", required=True)
+    extraction.configure(targets.add_parser("extraction", help=extraction.__doc__))
+    memory_retrieval.configure(targets.add_parser("memory-retrieval", help=memory_retrieval.__doc__))
+    parser = targets.add_parser("retrieval", help="Evaluate BM25 against the Mill pilot pool")
     parser.add_argument("--labels", choices=["silver", "human"], default="silver")
     parser.add_argument("--top-k", nargs="+", type=int, default=[1, 3, 5])
     parser.add_argument("--output", type=Path)
