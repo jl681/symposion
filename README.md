@@ -25,6 +25,14 @@ or `python -m symposion --help` to list commands. Editable installs resolve
 the local .env and working data relative to the checkout. Wheel installs
 use the current directory for those files.
 
+## Multi-turn chat
+
+Run `symposion chat --trace` for an offline two-turn replay or
+`symposion chat --live` for interactive dialogue after configuring a model.
+Use `/history`, `/reset` and `/exit`. Each turn sends the complete in-memory
+conversation to the provider on up to six calls and requires fresh evidence.
+Exiting discards the session. See [the walkthrough](docs/08-multi-turn.md).
+
 ## Repository map
 
 | Location | Responsibility |

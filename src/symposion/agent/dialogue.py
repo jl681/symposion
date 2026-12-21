@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 
 from symposion.agent.actions import Answer, Read, Search
 from symposion.agent.runtime import run
@@ -22,7 +22,13 @@ Read relevant candidates. Cite one or more distinct IDs from observations only.
 If a reading is inconclusive, say so. Reserve a step for the final answer."""
 
 
-def build_request(state: State, model: str):
+@dataclass(frozen=True)
+class Turn:
+    question: str
+    answer: Answer
+
+
+def build_request(state: State, model: str, history: tuple[Turn, ...] = ()):
     context = asdict(state)
     context["steps_left"] = STEPS - state.step + 1
     tools = [tool("search", "Find candidate passages using English keywords.", {
@@ -41,12 +47,21 @@ def build_request(state: State, model: str):
                 "type": "string", "enum": sorted(state.read_ids),
             }},
         }))
+    instructions = GUIDANCE
+    if history:
+        instructions += """
+Resolve follow-ups using prior turns. Prior answers may be mistaken.
+Only current observations are evidence. Search and read again each turn.
+The restriction on repeating queries and passages applies within this turn only."""
+    messages = [{"role": "system", "content": instructions}]
+    for turn in history:
+        messages.append({"role": "user", "content": turn.question})
+        messages.append({"role": "assistant", "content": json.dumps(
+            asdict(turn.answer), ensure_ascii=False)})
+    messages.append({"role": "user", "content": json.dumps(context, ensure_ascii=False)})
     return {
         "model": model,
-        "messages": [
-            {"role": "system", "content": GUIDANCE},
-            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
-        ],
+        "messages": messages,
         "tools": tools, "tool_choice": "required", "parallel_tool_calls": False,
     }
 
@@ -69,15 +84,19 @@ def demo(state: State):
     )
 
 
-def configure(parser):
-    parser.add_argument("question", nargs="?", default=QUESTION)
+def add_dialogue_options(parser):
     add_model_options(parser)
     parser.add_argument("--directory", type=Path, help="Corpus directory")
     parser.add_argument("--live", action="store_true", help="Use the configured model API")
     parser.add_argument("--trace", action="store_true", help="Show context and tool schemas")
 
 
-def main(args):
+def configure(parser):
+    parser.add_argument("question", nargs="?", default=QUESTION)
+    add_dialogue_options(parser)
+
+
+def setup(args):
     parser = args.parser
     try:
         client = ModelClient.configure(args.provider, args.model, live=args.live)
@@ -86,27 +105,41 @@ def main(args):
     full = ROOT / "data/processed/mill"
     if args.directory is None:
         args.directory = full if args.live and full.is_dir() else DATA
-    if not args.live and args.question != QUESTION:
-        parser.error("Custom questions require --live")
     if not args.live and args.directory != DATA:
         parser.error("The scripted demo requires the bundled samples. Use --live for custom corpora.")
-    corpus = Corpus(args.directory)
-    print(f"Live {client.provider}/{client.model} | {args.directory}" if args.live else "Offline scripted demo", args.question, sep=" | ")
+    try:
+        return client, Corpus(args.directory)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+
+
+def execute_turn(question, corpus, client, history=(), *, trace=False, script=None):
+    """Rebuild the current request after each action with fixed prior turns."""
 
     def decide(state):
-        request = build_request(state, client.model)
-        if args.trace:
+        request = build_request(state, client.model, history)
+        if trace:
             print(json.dumps(client.prepare(request), ensure_ascii=False, indent=2))
         action = (
-            parse_action(client.complete(request), retrieval=True, trace=args.trace)
-            if args.live else demo(state)
+            parse_action(client.complete(request), retrieval=True, trace=trace)
+            if script is None else script(state)
         )
         names = [t["function"]["name"] for t in request["tools"]]
         print(f"Step {state.step} {names} -> {action if not isinstance(action, Answer) else 'Answer'}")
         return action
 
+    _, answer = run(question, decide, corpus, max_steps=STEPS)
+    return Turn(question, answer)
+
+
+def main(args):
+    if not args.live and args.question != QUESTION:
+        args.parser.error("Custom questions require --live")
+    client, corpus = setup(args)
+    print(f"Live {client.provider}/{client.model} | {args.directory}" if args.live else "Offline scripted demo", args.question, sep=" | ")
     try:
-        _, answer = run(args.question, decide, corpus, max_steps=STEPS)
+        turn = execute_turn(args.question, corpus, client, trace=args.trace,
+                            script=None if args.live else demo)
     except (RuntimeError, ValueError, OSError) as exc:
-        parser.exit(1, f"Stopped: {exc}\n")
-    print(json.dumps(asdict(answer), ensure_ascii=False, indent=2))
+        args.parser.exit(1, f"Stopped: {exc}\n")
+    print(json.dumps(asdict(turn.answer), ensure_ascii=False, indent=2))

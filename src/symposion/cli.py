@@ -3,7 +3,7 @@
 import argparse
 
 from symposion.evaluation import annotate, evaluator
-from symposion.agent import demo, dialogue, policy
+from symposion.agent import chat, demo, dialogue, policy
 from symposion.knowledge import corpus, import_mill, ingestion
 
 
@@ -12,7 +12,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     for name, module in [
         ("annotate", annotate), ("evaluate", evaluator),
-        ("run", dialogue), ("demo", demo), ("policy", policy),
+        ("chat", chat), ("run", dialogue), ("demo", demo), ("policy", policy),
         ("ingest", ingestion), ("import-chapter", import_mill),
     ]:
         sub = commands.add_parser(name, help=module.__doc__)
