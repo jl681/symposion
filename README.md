@@ -29,8 +29,13 @@ use the current directory for those files.
 
 Run `symposion chat --trace` for an offline two-turn replay or
 `symposion chat --live` for interactive dialogue after configuring a model.
-Use `/history`, `/reset` and `/exit`. Each turn sends the complete in-memory
-conversation to the provider on up to six calls and requires fresh evidence.
+Use `/history`, `/reset` and `/exit`. By default each live turn sends all previous
+turns to the provider on up to six calls and requires fresh evidence.
+Use `symposion chat --live --memory window --window-size 3 --trace` to send only
+the last three completed turns (window default 5). `/history` retains all turns
+until reset or exit. Trace prints request contents and any reported token usage.
+See [context selection](docs/09-memory.md).
+
 Exiting discards the session. See [the walkthrough](docs/08-multi-turn.md).
 
 ## Repository map

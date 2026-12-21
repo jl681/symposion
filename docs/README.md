@@ -16,5 +16,6 @@
 | [01.3.5 · 模型适配与项目密钥](06-model-adapter.md) | 切换模型时，哪些参数由适配器负责？ |
 | [01.3.6 · Retrieval Evaluation](07-retrieval-evaluation.md) | 为什么池内 Recall 无法代表全库召回率？ |
 | [01.4.1 · 多轮对话](08-multi-turn.md) | 哪些信息跨轮保留，哪些权限需要重新获得？ |
+| [01.4.2 · 短期记忆与上下文管理](09-memory.md) | 为什么 /history 有六轮，模型却只能看到三轮历史？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。

@@ -4,6 +4,7 @@ import sys
 from dataclasses import dataclass, field
 
 from symposion.agent.actions import Answer, Read, Search
+from symposion.agent.memory import select_history
 from symposion.agent.dialogue import (
     QUESTION, Turn, add_dialogue_options, demo, execute_turn, setup,
 )
@@ -12,9 +13,17 @@ from symposion.agent.dialogue import (
 @dataclass
 class Session:
     turns: list[Turn] = field(default_factory=list)
+    window_size: int | None = None
 
     def ask(self, question, corpus, client, *, trace=False, script=None):
-        turn = execute_turn(question, corpus, client, tuple(self.turns),
+        history = select_history(self.turns, self.window_size)
+        if trace:
+            total = len(self.turns)
+            omitted = total - len(history)
+            selected = f"{omitted + 1}-{total}" if history else "none"
+            strategy = "full" if self.window_size is None else f"window({self.window_size})"
+            print(f"Memory: {strategy} | completed: {total} | selected: {selected} | omitted: {omitted}")
+        turn = execute_turn(question, corpus, client, history,
                             trace=trace, script=script)
         self.turns.append(turn)
         return turn.answer
@@ -41,11 +50,20 @@ def display(answer):
 
 def configure(parser):
     add_dialogue_options(parser)
+    parser.add_argument("--memory", choices=("full", "window"), default="full",
+                        help="History sent to the model (default: full)")
+    parser.add_argument("--window-size", type=int, metavar="K",
+                        help="Previous turns to include with --memory window (default: 5)")
 
 
 def main(args):
+    if args.window_size is not None:
+        if args.memory != "window":
+            args.parser.error("--window-size requires --memory window")
+        if args.window_size < 1:
+            args.parser.error("--window-size must be positive")
     client, corpus = setup(args)
-    session = Session()
+    session = Session(window_size=(args.window_size or 5) if args.memory == "window" else None)
     if not args.live:
         print("Scripted demo with local retrieval. Use --live for interactive chat.")
         for question, script in [(QUESTION, demo), ("What if it really is false?", follow_up)]:
@@ -63,7 +81,7 @@ def main(args):
             if text == "/exit":
                 break
             if text == "/reset":
-                session = Session()
+                session.turns.clear()
                 print("History cleared.")
             elif text == "/history":
                 print(f"Completed turns: {len(session.turns)}")

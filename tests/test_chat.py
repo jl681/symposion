@@ -67,3 +67,39 @@ class ChatTests(unittest.TestCase):
         self.assertIn("Completed turns: 1", log.getvalue())
         self.assertEqual(self.client.complete.call_count, 7)
         self.assertEqual(len(self.client.complete.call_args.args[0]["messages"]), 2)
+
+    def test_six_turn_context_experiment(self):
+        for size, start in [(None, 1), (3, 3), (5, 1)]:
+            with self.subTest(window=size):
+                session = Session(window_size=size)
+                client = Mock(model="fixture")
+                client.complete.side_effect = replies(self.first) * 6
+                for question in range(1, 7):
+                    session.ask(str(question), self.corpus, client)
+                self.assertEqual([t.question for t in session.turns], list("123456"))
+                for call in client.complete.call_args_list[-3:]:
+                    history = call.args[0]["messages"][1:-1]
+                    self.assertEqual([m["content"] for m in history[::2]],
+                                     [str(i) for i in range(start, 6)])
+                    self.assertEqual([m["role"] for m in history],
+                                     ["user", "assistant"] * (6 - start))
+
+    def test_window_trace_and_reset(self):
+        responses = replies(self.first) * 5
+        responses[0]["usage"] = {"prompt_tokens": 42}
+        self.client.complete.side_effect = responses
+        self.client.prepare.side_effect = lambda request: request
+        inputs = ["one", "two", "three", "/history", "/reset", "four", "five", "/exit"]
+        with patch("symposion.agent.chat.setup", return_value=(self.client, self.corpus)), \
+                patch("builtins.input", side_effect=inputs), redirect_stdout(StringIO()) as log, redirect_stderr(StringIO()):
+            main(["chat", "--live", "--memory", "window", "--window-size", "1", "--trace"])
+        self.assertIn("Completed turns: 3", log.getvalue())
+        self.assertIn("selected: 2-2 | omitted: 1", log.getvalue())
+        self.assertEqual(log.getvalue().count("Memory: window(1) | completed: 0"), 2)
+        self.assertIn('Token usage: {"prompt_tokens": 42}', log.getvalue())
+
+    def test_invalid_window_options(self):
+        for options in [["--window-size", "1"], ["--memory", "window", "--window-size", "0"],
+                        ["--memory", "window", "--window-size", "-1"]]:
+            with self.subTest(options=options), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                main(["chat", *options])

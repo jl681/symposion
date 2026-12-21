@@ -120,10 +120,13 @@ def execute_turn(question, corpus, client, history=(), *, trace=False, script=No
         request = build_request(state, client.model, history)
         if trace:
             print(json.dumps(client.prepare(request), ensure_ascii=False, indent=2))
-        action = (
-            parse_action(client.complete(request), retrieval=True, trace=trace)
-            if script is None else script(state)
-        )
+        if script is None:
+            response = client.complete(request)
+            if trace and response.get("usage"):
+                print("Token usage:", json.dumps(response["usage"]))
+            action = parse_action(response, retrieval=True, trace=trace)
+        else:
+            action = script(state)
         names = [t["function"]["name"] for t in request["tools"]]
         print(f"Step {state.step} {names} -> {action if not isinstance(action, Answer) else 'Answer'}")
         return action
