@@ -19,7 +19,7 @@ flowchart LR
 1. **存储**。Session.turns 记录所有成功完成的问答。当前问题还没有答案，因此窗口中没有 T6。
 2. **选择**。Session.ask 在进入 Agent Loop 前调用一次 select_history。None 表示完整历史，正整数 K 表示取最后 K 个 Turn。切片保留时间顺序，历史少于 K 轮时全部保留。拒绝 K=0 很重要，Python 的 turns[-0:] 会取出全部历史。
 3. **构造请求**。每次 decide 使用同一份历史元组，搭配不断更新的 State。这里有 1 条 system 消息、3 对 user/assistant 消息、1 条当前状态消息，共 8 条。工具定义单独传递。引用仍须来自本轮已读原文。
-4. **写回**。成功得到 Answer 后追加 T6。此时 /history 有六轮；下一次 ask 将选取 T4–T6。失败不移动窗口。/reset 清空记录并保留策略。退出后历史消失。
+4. **写回**。成功得到 Answer 后追加 T6。此时 /history 有六轮；下一次 ask 将选取 T4–T6。失败不移动窗口。/reset 清空记录并保留策略。未指定 --session 时，退出后历史消失。
 
 ## 六轮对照实验
 

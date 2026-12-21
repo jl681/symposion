@@ -14,3 +14,4 @@ __pycache__/
 /data/raw/
 /data/processed/
 /data/mill-expanded/
+/data/sessions/

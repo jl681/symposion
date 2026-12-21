@@ -33,10 +33,15 @@ Use `/history`, `/reset` and `/exit`. By default each live turn sends all previo
 turns to the provider on up to six calls and requires fresh evidence.
 Use `symposion chat --live --memory window --window-size 3 --trace` to send only
 the last three completed turns (window default 5). `/history` retains all turns
-until reset or exit. Trace prints request contents and any reported token usage.
+until reset or the end of an unnamed session. Trace prints request contents and any reported token usage.
 See [context selection](docs/09-memory.md).
 
-Exiting discards the session. See [the walkthrough](docs/08-multi-turn.md).
+By default [chat](docs/08-multi-turn.md) is in memory only. Run
+`symposion chat --live --session freedom` again to resume a named conversation.
+Named sessions store plaintext questions and answers in `data/sessions/chat.sqlite3`.
+Use `/reset` and confirm with `yes` to clear the current named conversation.
+The session name alone selects the history, even if you change providers or corpora.
+See [persistent memory](docs/10-persistence.md).
 
 ## Repository map
 
