@@ -48,13 +48,14 @@ CREATE TABLE IF NOT EXISTS memory_embeddings (
 """
 
 
-def read_memory_rows(db: sqlite3.Connection, name: str) -> list[tuple[int, Memory]]:
+def read_memory_rows(db: sqlite3.Connection, name: str, *,
+                     through_turn: int | None = None) -> list[tuple[int, Memory]]:
     """Read one session using the caller's connection, including read-only connections."""
     rows = db.execute("""
         SELECT m.id, m.turn_id, m.kind, m.quote, m.subject, m.commitment, m.source_field
         FROM memories AS m JOIN turns AS t ON t.id = m.turn_id
-        WHERE t.session = ? ORDER BY t.id, m.id
-    """, (name,)).fetchall()
+        WHERE t.session = ? AND (? IS NULL OR t.id <= ?) ORDER BY t.id, m.id
+    """, (name, through_turn, through_turn)).fetchall()
     return [(mid, Memory(key, MemoryKind(kind), quote, subject, Commitment(commitment), field))
             for mid, key, kind, quote, subject, commitment, field in rows]
 
@@ -69,13 +70,17 @@ class SessionStore:
             raise ValueError("Session name cannot be blank")
         self.path = path
         self.name = name
-        self.last_id = None
+        self.turn_ids: list[int] = []
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as db:
             db.execute(SCHEMA)
             db.execute(MEMORY_SCHEMA)
             db.execute(EMBEDDING_SCHEMA)
             db.execute("CREATE INDEX IF NOT EXISTS by_session ON turns(session, id)")
+
+    @property
+    def last_id(self):
+        return self.turn_ids[-1] if self.turn_ids else None
 
     def _connect(self):
         db = sqlite3.connect(self.path)
@@ -95,7 +100,7 @@ class SessionStore:
                 raise ValueError("Invalid stored citations")
             answer = Answer(clarification, interpretation, application, tuple(keys))
             turns.append(Turn(question, answer))
-        self.last_id = rows[-1][0] if rows else None
+        self.turn_ids = [row[0] for row in rows]
         return turns
 
     def _begin_write(self, db):
@@ -115,7 +120,7 @@ class SessionStore:
             """, (self.name, turn.question, answer.clarification, answer.interpretation,
                   answer.application, json.dumps(answer.citations)))
             new_id = cursor.lastrowid
-        self.last_id = new_id
+        self.turn_ids.append(new_id)
         return new_id
 
     def save_memories(self, turn_id: int, memories: list[Memory]):
@@ -142,4 +147,4 @@ class SessionStore:
         with closing(self._connect()) as db, db:
             self._begin_write(db)
             db.execute("DELETE FROM turns WHERE session = ?", (self.name,))
-        self.last_id = None
+        self.turn_ids.clear()

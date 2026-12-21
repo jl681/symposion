@@ -60,6 +60,8 @@ class SemanticRetrievalTests(unittest.TestCase):
         module.SentenceTransformer.return_value = object()
         with patch.dict(sys.modules, sentence_transformers=module):
             encoder = MultilingualE5()
+            module.SentenceTransformer.assert_not_called()
+            self.assertIs(encoder.model, encoder.model)
         args, kwargs = module.SentenceTransformer.call_args
         self.assertRegex(kwargs["revision"], r"^[0-9a-f]{40}$")
         self.assertEqual(encoder.cache_key, f"{args[0]}@{kwargs['revision']}:passage-v1")

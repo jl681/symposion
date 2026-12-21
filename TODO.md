@@ -36,3 +36,14 @@ The [current ranker](src/symposion/agent/semantic_retrieval.py) sorts quotes by 
 - [ ] Add one signal at a time on the same queries. Track Precision@K, Recall@K, irrelevant context tokens and missed evidence before choosing a default.
 
 See [Memory Retrieval](docs/memory-retrieval.md) for ranking methods and experiments.
+
+## Investigate PyTorch import crashes in Codex on macOS
+
+Deferred. Use mock encoders for automated tests. Avoid retrying real PyTorch or E5 imports in Codex while they trigger repeated macOS crash dialogs.
+
+On 2026-12-21, Codex-launched Python 3.14.3 (ARM64, macOS 27.2.1) aborted during native library initialization. The crash report at 16:14:42 +0800 shows SIGABRT and lists libtorch_cpu.dylib. Even a standalone `import torch` failed in Codex with `bad err=11 in Xbyak::Error` and exit code 134. E5 retrieval succeeded in the user's terminal. The cause remains unknown.
+
+- [ ] Compare interpreter paths, architecture and installed torch, sentence-transformers and transformers versions in both environments using `sys.executable` and `importlib.metadata` without importing the packages.
+- [ ] Review existing Python reports in `~/Library/Logs/DiagnosticReports` alongside stderr. Check for sandbox denials at the same time and search PyTorch issues for the exact error on macOS ARM64.
+- [ ] If reproduction is necessary, coordinate a single controlled comparison with the user using the same interpreter and dependencies. Capture stderr and exit status. If only Codex fails, investigate runtime restrictions. If both fail, test one dependency change at a time in a separate virtual environment.
+- [ ] Document the confirmed trigger and verify the workaround with a minimal import followed by one E5 query in the affected environment. Preserve the working terminal setup.

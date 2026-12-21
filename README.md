@@ -46,7 +46,11 @@ See [persistent memory](docs/10-persistence.md).
 Add `--structured-memory` to live chat for one extra model call per completed
 turn. Use `/memory` to inspect validated excerpts. Named sessions save them in
 the same plaintext database and `/reset` clears both turns and excerpts.
-Older turns are not backfilled. Excerpts are not yet included in model context.
+Older turns are not backfilled. Recall is opt-in. With the semantic dependencies installed, run
+`symposion chat --live --session freedom --memory window --window-size 3 --recall 2`
+to send up to two older excerpts alongside the last three turns on each model
+step. Named sessions cache embeddings in SQLite. Add `--structured-memory` to
+also extract new memories. See [context injection](docs/15-context-injection.md).
 See [memory persistence](docs/13-memory-persistence.md).
 
 Try [semantic memory retrieval](docs/14-semantic-retrieval.md) separately with

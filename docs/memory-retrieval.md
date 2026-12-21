@@ -132,7 +132,7 @@ MMR 每选一条就更新已选集合 S，下一条优先选择 `λ × 查询相
 
 ## 4. 对照 Symposion 复习
 
-**当前已实现**。在 [storage.py](../src/symposion/agent/storage.py) 追踪 read_memories 的会话过滤，在 [semantic_retrieval.py](../src/symposion/agent/semantic_retrieval.py) 查看余弦排序。默认重新编码全部引文，可用 --cache 复用记忆向量，返回 Top K。没有最低相关性门槛。回到 [chat.py](../src/symposion/agent/chat.py)，/memory 用于查看记录，当前聊天请求尚未自动注入这些检索结果。
+**当前已实现**。在 [storage.py](../src/symposion/agent/storage.py) 追踪 read_memories 的会话过滤，在 [semantic_retrieval.py](../src/symposion/agent/semantic_retrieval.py) 查看余弦排序。默认重新编码全部引文，可用 --cache 复用记忆向量，返回 Top K。没有最低相关性门槛。回到 [chat.py](../src/symposion/agent/chat.py)，/memory 用于查看记录，通过 [--recall](15-context-injection.md) 可以在滑动窗口模式下自动注入窗口外的相关记录。
 
 **可以立即运行**。按[语义检索实验](14-semantic-retrieval.md)安装 E5 依赖，首次运行需要下载权重。默认用四条合成记忆，与本章 M1–M5 算例分开。无需 API Key。
 

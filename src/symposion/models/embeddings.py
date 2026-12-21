@@ -1,5 +1,7 @@
 """Local sentence encoders. Each batch starts with the query vector."""
 
+from functools import cached_property
+
 
 class MultilingualE5:
     """Load the optional multilingual model once per encoder instance."""
@@ -8,12 +10,13 @@ class MultilingualE5:
     # Pin the weights and tokenizer to the same revision used in the SQLite key.
     REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 
-    def __init__(self):
+    @cached_property
+    def model(self):
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:
             raise RuntimeError("Install E5 dependencies with .venv/bin/python -m pip install -e '.[semantic]'") from exc
-        self.model = SentenceTransformer(self.MODEL_ID, revision=self.REVISION)
+        return SentenceTransformer(self.MODEL_ID, revision=self.REVISION)
 
     @property
     def cache_key(self) -> str:
