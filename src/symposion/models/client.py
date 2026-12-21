@@ -10,6 +10,7 @@ from symposion.paths import ROOT
 ENV_FILE = ROOT / ".env"
 ENDPOINTS = {
     "deepseek": "https://api.deepseek.com/beta/chat/completions",
+    "minimax": "https://api.minimax.cn/v1/chat/completions",
     "openai": "https://api.openai.com/v1/chat/completions",
 }
 
@@ -19,7 +20,9 @@ def project_settings():
     if ENV_FILE.is_file():
         for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
             name, sep, value = line.partition("=")
-            if sep and name.strip() in {"DEEPSEEK_API_KEY", "DEEPSEEK_MODEL"}:
+            if sep and name.strip() in {
+                "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL", "MINIMAX_API_KEY", "MINIMAX_MODEL"
+            }:
                 value = value.strip()
                 if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
                     value = value[1:-1]
@@ -46,6 +49,12 @@ class ModelClient:
             model = model or settings.get("DEEPSEEK_MODEL") or "deepseek-flash"
             if live and not key:
                 raise ValueError("Set DEEPSEEK_API_KEY in the project .env file")
+        elif provider == "minimax":
+            settings = project_settings()
+            key = settings.get("MINIMAX_API_KEY", "")
+            model = model or settings.get("MINIMAX_MODEL") or "MiniMax-M4"
+            if live and not key:
+                raise ValueError("Set MINIMAX_API_KEY in the project .env file")
         elif provider == "openai":
             key = os.getenv("OPENAI_API_KEY", "")
             model = model or os.getenv("OPENAI_MODEL", "")
@@ -65,6 +74,18 @@ class ModelClient:
                     "type": "function", "function": {"name": tools[0]["function"]["name"]}
                 }
             body["thinking"] = {"type": "disabled"}
+        elif self.provider == "minimax":
+            body.pop("parallel_tool_calls", None)
+            # MiniMax documents tools but not forced selection or strict mode.
+            if body.pop("tool_choice", None) == "required":
+                system, *rest = body["messages"]
+                instruction = "Call exactly one provided function. Do not reply in plain text."
+                body["messages"] = [dict(system, content=system["content"] + "\n" + instruction), *rest]
+            if "tools" in body:
+                body["tools"] = [
+                    dict(tool, function={k: v for k, v in tool["function"].items() if k != "strict"})
+                    for tool in body["tools"]
+                ]
         return body
 
     def complete(self, payload):
