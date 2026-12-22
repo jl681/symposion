@@ -84,3 +84,27 @@ class IndependentTests(unittest.TestCase):
             complete.assert_not_called()
         for key in self.keys:
             self.assertIn(f"Sources: {key}", self.out.getvalue())
+
+    def test_reversed_roster_preserves_private_request_boundaries(self):
+        reversed_roster = list(reversed(self.roster))
+        reversed_keys = list(reversed(self.keys))
+        self.client.complete.side_effect = opening(reversed_keys[0], 6) + opening(reversed_keys[1], 9)
+
+        results = run_independent("Pain?", reversed_roster, self.client)
+
+        self.assertEqual([result.agent_id for result in results], ["epicurus", "epictetus"])
+        self.assertEqual([result.answer.citations for result in results],
+                         [(reversed_keys[0],), (reversed_keys[1],)])
+        for index, result in enumerate(results):
+            calls = self.client.complete.call_args_list[index * 3:index * 3 + 3]
+            self.assertEqual(result.metrics["llm_calls"], 3)
+            self.assertEqual(result.metrics["actions"], ["search", "read", "answer"])
+            for call in calls:
+                request = call.args[0]
+                payload = json.dumps(request)
+                self.assertIn(reversed_roster[index].profile.name, request["messages"][0]["content"])
+                self.assertIn("Pain?", request["messages"][1]["content"])
+                if call is not calls[0]:
+                    self.assertIn(reversed_keys[index], payload)
+                self.assertNotIn(reversed_keys[1-index], payload)
+                self.assertNotIn("Private interpretation", payload)
