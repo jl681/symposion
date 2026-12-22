@@ -40,5 +40,6 @@
 | [01.6 · Single Agent 总结](29-single-agent-review.md) | 为什么一次比较用了四次模型决策、六个动作？如何判断任务完成了？ |
 | [02.1.1 · Agent Abstraction & Profile](30-agent-profile.md) | 如何共享 Runtime，同时隔离身份、记忆与证据？ |
 | [02.1.2 · 哲学家语料库](31-philosopher-corpora.md) | 为什么短摘录与完整节段需要不同的引用 ID？ |
+| [02.1.3 · 独立开场与调度](32-independent-openings.md) | 顺序执行时，怎样保证后发言者看不到前一份回答？ |
 
 下一阶段从[多 Agent 实验设计](mas-experiment.md)开始。暂缓事项见 [TODO](../TODO.md)。

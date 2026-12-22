@@ -7,7 +7,10 @@
 - [x] **02.1.1 · Agent abstraction and profile**. Bind identity, corpus and private session to the shared runtime. Verify with offline fixtures. See [lesson](docs/30-agent-profile.md).
 - [x] **02.1.2 · Philosopher corpora**. Bundle [short excerpts and an importer](docs/31-philosopher-corpora.md) with stable IDs, edition, translator and source references.
 - [x] **02.1.2 · Live import verification**. Verified both source checksums, all 40 generated passages against the cached texts, author isolation and the contents of Epictetus §10 and Epicurus §4.
-- [ ] **02.1 · Independent openings and isolation**. Run both authors on the same question with real passages. Check private contexts, citations and costs. Scope persisted sessions by identity before enabling shared storage for different philosophers.
+- [x] **02.1.3 · Independent execution**. Collect [independent openings](docs/32-independent-openings.md) with separate sessions, corpus tools, errors and per-agent metrics. Verified scripted retrieval on both expanded corpora and simulated model calls.
+- [x] **02.1.3 · Live pilot**. Reviewed the user-provided DeepSeek run, citations and per-agent costs. See [pilot notes](docs/32-independent-openings.md).
+- [ ] **Opening quality**. Evaluate query reformulation for Epictetus §10 and Epicurus §5, check unsupported inferences and track whether openings ask a focused question.
+- [ ] **02.1.4 · Isolation verification**. Check request boundaries in both roster orders. Scope persisted sessions by identity before enabling shared storage for different philosophers.
 - [ ] **01.4.5.3.2–3 · Explicit routing and task constraints**. Revisit with the centralized coordinator. Keep the existing optional TaskIntent schema. Compare task-level evidence requirements with step-level tool choices and define how to report missing evidence.
 - [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.
 - [ ] **01.4.5.5 · Active clarification**. Design when to ask for clarification and how to resume the original goal after a reply. Test ambiguous and already clear questions.

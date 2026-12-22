@@ -6,7 +6,10 @@ The CLI runs Mill with BM25 retrieval and checked passage IDs.
 The [agent API](docs/30-agent-profile.md) binds a profile to a corpus and a private
 in-memory session. Epictetus and Epicurus have [offline excerpts](docs/31-philosopher-corpora.md).
 Run `symposion import-classics --download` to build separate 20-section corpora.
-Multi-agent communication is planned.
+Run `symposion debate --metrics` for a scripted retrieval preview. After import,
+use `symposion debate --live --metrics "Can virtue alone secure happiness?"`
+for [independent openings](docs/32-independent-openings.md) with the configured model.
+Each author receives the same question in a fresh session. No peer messages are exchanged.
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 

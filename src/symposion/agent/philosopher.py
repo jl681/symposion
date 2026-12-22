@@ -1,9 +1,10 @@
 """Bind one philosopher's identity, evidence and conversation to the shared runtime."""
 
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 
 from symposion.agent.chat import Session
 from symposion.agent.profile import AgentProfile
+from symposion.agent.tool_registry import ToolRegistry
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient
 
@@ -16,9 +17,10 @@ class PhilosopherAgent:
     window_size: int | None = None
     structured_memory: bool = False
     recall: int = 0
+    registry: InitVar[ToolRegistry | None] = None
     session: Session = field(init=False, repr=False)
 
-    def __post_init__(self):
+    def __post_init__(self, registry):
         author = self.profile.corpus_author or self.profile.name
         if self.corpus.authors != {author}:
             raise ValueError(f"Expected a corpus authored only by {author}")
@@ -26,10 +28,10 @@ class PhilosopherAgent:
             raise ValueError("Expected a positive window size")
         if self.recall < 0 or (self.recall and not self.window_size):
             raise ValueError("Recall requires a history window and a nonnegative count")
-        session = Session(profile=self.profile, agentic=True, window_size=self.window_size,
+        session = Session(profile=self.profile, agentic=True, registry=registry, window_size=self.window_size,
                           structured_memory=self.structured_memory, recall=self.recall)
         object.__setattr__(self, "session", session)
 
-    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None):
+    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, script=None):
         return self.session.ask(question, self.corpus, self.model, trace=trace,
-                                metrics=metrics, task_intent=task_intent)
+                                metrics=metrics, task_intent=task_intent, script=script)

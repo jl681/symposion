@@ -93,6 +93,11 @@ def build_request(state: State, model: str, history: tuple[Turn, ...] = (), *, m
     if not tools:
         raise RuntimeError("Insufficient steps to obtain corpus evidence")
     guidance = AGENTIC_GUIDANCE if agentic else GUIDANCE
+    if agentic and state.task_intent == TaskIntent("discuss", "corpus", "none"):
+        guidance = GUIDANCE + """
+Present a provisional argument addressing the question. State the premise connecting
+the text to your conclusion. Ask one focused question about a disputed assumption.
+If the text is insufficient, identify the gap. Never assume a predetermined verdict."""
     instructions = profile.prompt() + "\n" + guidance.format(
         name=profile.name, assistant_id=profile.assistant_id)
     if state.task_intent is not None:
