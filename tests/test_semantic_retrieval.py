@@ -62,9 +62,21 @@ class SemanticRetrievalTests(unittest.TestCase):
             encoder = MultilingualE5()
             module.SentenceTransformer.assert_not_called()
             self.assertIs(encoder.model, encoder.model)
+        module.SentenceTransformer.assert_called_once()
         args, kwargs = module.SentenceTransformer.call_args
+        self.assertTrue(kwargs["local_files_only"])
         self.assertRegex(kwargs["revision"], r"^[0-9a-f]{40}$")
         self.assertEqual(encoder.cache_key, f"{args[0]}@{kwargs['revision']}:passage-v1")
+
+    def test_cold_cache_downloads_pinned_revision(self):
+        module = Mock()
+        model = object()
+        module.SentenceTransformer.side_effect = [FileNotFoundError(), model]
+        with patch.dict(sys.modules, sentence_transformers=module):
+            encoder = MultilingualE5()
+            self.assertIs(encoder.model, model)
+        self.assertEqual(module.SentenceTransformer.call_count, 2)
+        module.SentenceTransformer.assert_called_with(encoder.MODEL_ID, revision=encoder.REVISION)
 
     def test_read_only_session_selection(self):
         with TemporaryDirectory() as tmp:

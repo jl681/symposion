@@ -4,7 +4,7 @@ import json
 import sys
 from symposion.models.client import ModelClient, add_model_options
 
-from symposion.agent.actions import Answer, Read, Search
+from symposion.agent.actions import Answer, AnswerFromMemory, Read, RecallMemory, Search
 from symposion.agent.demo import MILL, QUESTION
 from symposion.agent.runtime import run
 from symposion.agent.state import State
@@ -54,7 +54,11 @@ def build_request(state: State, model: str, passage_ids):
     }
 
 
-def parse_action(response, *, retrieval=False, trace=False) -> Search | Read | Answer:
+class ConflictingCalls(ValueError):
+    """A single decision contains incompatible tool calls."""
+
+
+def parse_action(response, *, retrieval=False, trace=False, agentic=False) -> Search | Read | Answer | RecallMemory | AnswerFromMemory:
     try:
         choice = response["choices"][0]
         reason = choice.get("finish_reason")
@@ -72,6 +76,8 @@ def parse_action(response, *, retrieval=False, trace=False) -> Search | Read | A
     actions = {"read": Read, "answer": Answer}
     if retrieval:
         actions["search"] = Search
+    if agentic:
+        actions.update(recall_memory=RecallMemory, answer_from_memory=AnswerFromMemory)
     try:
         functions = [call["function"] for call in calls]
         names = [fn["name"] for fn in functions]
@@ -79,11 +85,14 @@ def parse_action(response, *, retrieval=False, trace=False) -> Search | Read | A
         raise ValueError(f"Malformed tool call ({summary})") from exc
     if len(calls) > 1:
         # A fresh decision follows each observation. Never batch final answers.
-        if not retrieval or names[0] not in ("search", "read") or any(
-            name != names[0] for name in names
-        ):
-            raise ValueError(f"Expected a single action, got conflicting calls ({summary})")
-        print(f"Received {len(calls)} {names[0]} calls. Taking only the first and "
+        same_reads = retrieval and names[0] in ("search", "read") and all(
+            name == names[0] for name in names)
+        safe_batch = agentic and retrieval and all(
+            name in ("search", "read", "recall_memory") for name in names)
+        if not (same_reads or safe_batch):
+            raise ConflictingCalls(f"Expected a single action, got conflicting calls ({summary})")
+        label = names[0] if same_reads else "/".join(names)
+        print(f"Received {len(calls)} {label} calls. Taking only the first and "
               "replanning after its result.", file=sys.stderr)
     name = names[0]
     if not isinstance(name, str) or name not in actions:
@@ -96,6 +105,11 @@ def parse_action(response, *, retrieval=False, trace=False) -> Search | Read | A
     if not isinstance(args, dict):
         raise ValueError(f"Expected a JSON object for {name} arguments")
     args = args.copy()
+    if name == "recall_memory" and "required_term" in args:
+        if not isinstance(args["required_term"], str):
+            raise ValueError("Invalid required_term")
+        if not args["required_term"].strip():
+            del args["required_term"]
     if name == "answer":
         keys = args.pop("citations", None) if retrieval else [args.pop("citation", None)]
         if not isinstance(keys, list) or not keys or not all(

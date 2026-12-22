@@ -19,6 +19,12 @@ Copy a continuous verbatim quote from one field, in its original language.
 Preserve negation, attribution, conditions and uncertainty. Do not paraphrase.
 question is user text. clarification, interpretation and application are fields
 of the assistant answer. Never infer user positions from assistant text.
+A request to recall a past position is not itself a new position. If the reply
+only repeats old views, acknowledges storage or describes missing history, omit
+that reply. Do not store meta-comments about what the agent found or failed to find.
+For a revision preserve the user's full correction, including limits and negation.
+Do not split a single point into redundant excerpts. Use only the listed commitment
+values. Conditional language alone does not imply endorsement.
 subject identifies whose view is expressed. Distinguish mill_agent (assistant)
 from mill (historical figure). A report about Mill is reported, not verified.
 Use endorsed only for explicit endorsement, tentative for qualified views,

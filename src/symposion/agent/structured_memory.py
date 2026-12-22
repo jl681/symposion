@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
-from symposion.agent.dialogue import Turn
+if TYPE_CHECKING:
+    from symposion.agent.dialogue import Turn
 
 
 SUBJECTS = ("user", "mill_agent", "mill", "other", "unknown")
@@ -53,7 +55,7 @@ class Memory:
         return "user" if self.source_field == "question" else "mill_agent"
 
 
-def validate_memory(candidate: MemoryCandidate, turn: Turn, *, turn_id: int) -> Memory:
+def validate_memory(candidate: MemoryCandidate, turn: "Turn", *, turn_id: int) -> Memory:
     """Check provenance and structural constraints without inferring intent."""
     if type(turn_id) is not int or turn_id < 1:
         raise ValueError("Expected a positive turn ID")

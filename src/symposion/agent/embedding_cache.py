@@ -4,7 +4,8 @@ import hashlib
 import sqlite3
 import struct
 
-from symposion.agent.semantic_retrieval import Encoder, Vector, unit_vector
+from symposion.agent.actions import RecallMemory
+from symposion.agent.semantic_retrieval import Encoder, Vector, matches_intent, unit_vector
 from symposion.agent.storage import EMBEDDING_SCHEMA, read_memory_rows
 
 
@@ -12,7 +13,7 @@ class CachedEncoder:
     """Bind one session snapshot to a specific model revision and preprocessing."""
 
     def __init__(self, db: sqlite3.Connection, session: str, key: str, encode: Encoder,
-                 *, through_turn: int | None = None):
+                 *, through_turn: int | None = None, intent: RecallMemory | None = None):
         if db.in_transaction or not key.strip():
             raise ValueError("Expected an idle connection and a versioned encoder key")
         db.execute("PRAGMA foreign_keys = ON")
@@ -22,6 +23,8 @@ class CachedEncoder:
         self.key = key
         self.encode = encode
         self.rows = read_memory_rows(db, session, through_turn=through_turn)
+        if intent is not None:
+            self.rows = [(mid, m) for mid, m in self.rows if matches_intent(m, intent)]
         self.hits = 0
 
     @property

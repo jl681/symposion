@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from symposion.agent.actions import Answer
+from symposion.agent.actions import Answer, RecallMemory
 from symposion.agent.dialogue import Turn
 from symposion.agent.embedding_cache import CachedEncoder
 from symposion.agent.semantic_retrieval import retrieve_memories
@@ -32,6 +32,16 @@ class EmbeddingCacheTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db:
             cache = CachedEncoder(db, session, key, self.encode)
             return retrieve_memories(query, cache.memories, cache)
+
+    def test_filtered_cache_keeps_memory_ids_aligned(self):
+        intent = RecallMemory("幸福", "user", required_term="幸福")
+        with closing(sqlite3.connect(self.path)) as db:
+            cache = CachedEncoder(db, "a", "model@1", self.encode, intent=intent)
+            hits = retrieve_memories("幸福", cache.memories, cache, intent=intent)
+            self.assertEqual([h.memory.quote for h in hits], ["幸福"])
+            self.encode.assert_called_once_with("幸福", ["幸福"])
+        self.assertEqual(self.search()[0].memory.quote, "自由")
+        self.encode.assert_called_with("自由", ["自由"])
 
     def test_cold_warm_and_incremental(self):
         first = self.search()

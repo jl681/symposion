@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from symposion.agent.actions import RecallMemory
+from symposion.agent.structured_memory import Memory
 from symposion.knowledge.retrieval import SearchResult
 
 
@@ -20,6 +22,8 @@ class State:
     question: str
     observations: tuple[Observation, ...] = ()
     searches: tuple[SearchObservation, ...] = ()
+    recall_intent: RecallMemory | None = None
+    recalled: tuple[Memory, ...] = ()
 
     @property
     def read_ids(self):
@@ -31,4 +35,4 @@ class State:
 
     @property
     def step(self):
-        return len(self.searches) + len(self.observations) + 1
+        return len(self.searches) + len(self.observations) + int(self.recall_intent is not None) + 1

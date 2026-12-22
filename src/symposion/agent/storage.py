@@ -96,7 +96,8 @@ class SessionStore:
         turns = []
         for _, question, clarification, interpretation, application, raw in rows:
             keys = json.loads(raw)
-            if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
+            if (not isinstance(keys, list) or not all(isinstance(k, str) for k in keys)
+                    or (not keys and (clarification or interpretation or not application.strip()))):
                 raise ValueError("Invalid stored citations")
             answer = Answer(clarification, interpretation, application, tuple(keys))
             turns.append(Turn(question, answer))

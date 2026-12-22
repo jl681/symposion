@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from http.client import HTTPException
 from time import monotonic
 
-from symposion.agent.actions import Answer, Read, Search
+from symposion.agent.actions import Answer, Read, RecallMemory, Search
 from symposion.agent.memory import select_history
 from symposion.agent.dialogue import (
     QUESTION, Turn, add_dialogue_options, demo, execute_turn, setup,
@@ -32,6 +32,7 @@ class Session:
     store: SessionStore | None = None
     structured_memory: bool = False
     recall: int = 0
+    agentic: bool = False
     _encoder: MultilingualE5 | None = field(default=None, init=False, repr=False)
     _local_memories: list[Memory] = field(default_factory=list, init=False)
 
@@ -52,6 +53,10 @@ class Session:
         return list(self._local_memories)
 
     def _update_memories(self, turn, turn_id, client, trace):
+        # A conversation-only answer can repeat earlier memory. Keep the full
+        # transcript, but use only the current user text for new evidence.
+        if self.agentic and not turn.answer.citations:
+            turn = Turn(turn.question, Answer("", "", "", ()))
         candidates = extract_memories(turn, client)
         accepted = []
         for index, candidate in enumerate(candidates, start=1):
@@ -70,7 +75,7 @@ class Session:
         if trace:
             print(f"Turn ID {turn_id} | candidates: {len(candidates)} | accepted: {len(accepted)}")
 
-    def _recall(self, question, omitted, trace):
+    def _recall(self, question, omitted, trace, *, intent: RecallMemory | None = None):
         if not omitted:
             if trace:
                 print("Recall: no turns outside history")
@@ -79,15 +84,17 @@ class Session:
             self._encoder = MultilingualE5()
         if self.store is None:
             candidates = [m for m in self._local_memories if m.turn_id <= omitted]
-            hits = retrieve_memories(question, candidates, self._encoder, top_k=self.recall)
+            hits = retrieve_memories(question, candidates, self._encoder, top_k=self.recall,
+                                     intent=intent)
         else:
             # IDs are global across sessions, while omitted counts local turns.
             cutoff = self.store.turn_ids[omitted - 1]
             with closing(sqlite3.connect(self.store.path)) as db:
                 cache = CachedEncoder(db, self.store.name, self._encoder.cache_key,
-                                      self._encoder, through_turn=cutoff)
+                                      self._encoder, through_turn=cutoff, intent=intent)
                 candidates = cache.memories
-                hits = retrieve_memories(question, candidates, cache, top_k=self.recall)
+                hits = retrieve_memories(question, candidates, cache, top_k=self.recall,
+                                         intent=intent)
                 if trace:
                     print(f"Cache hits: {cache.hits} | New vectors: {len(candidates) - cache.hits}")
         if trace:
@@ -103,14 +110,16 @@ class Session:
         answer = Meter(client, agent_id="mill", stage="answer")
         extraction = Meter(client, agent_id="mill", stage="extraction")
         start = monotonic()
+        recall_hits = []
         try:
-            return self._ask(question, corpus, answer, extraction, trace, script)
+            return self._ask(question, corpus, answer, extraction, trace, script, recall_hits)
         finally:
             print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
-                                  answer=answer.report(), extraction=extraction.report())),
+                                  answer=answer.report(), extraction=extraction.report(),
+                                  recall_hits=recall_hits)),
                   file=sys.stderr)
 
-    def _ask(self, question, corpus, client, extractor, trace, script):
+    def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None):
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -119,12 +128,23 @@ class Session:
             strategy = "full" if self.window_size is None else f"window({self.window_size})"
             print(f"Memory: {strategy} | completed: {total} | selected: {selected} | omitted: {omitted}")
         memories = ()
-        if self.recall:
+
+        def recall(intent=None):
             try:
-                memories = self._recall(question, omitted, trace)
+                hits = self._recall(question, omitted, trace, intent=intent)
+                if recall_hits is not None:
+                    recall_hits.extend(dict(turn_id=m.turn_id, subject=m.subject,
+                                            source_field=m.source_field) for m in hits)
+                return hits
             except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
                 print(f"Recall failed. Using history only: {exc}", file=sys.stderr)
+                return ()
+
+        if self.recall and not self.agentic:
+            memories = recall()
         turn = execute_turn(question, corpus, client, history, memories=memories,
+                            agentic=self.agentic,
+                            recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
         turn_id = self.store.append(turn) if self.store is not None else len(self.turns) + 1
         self.turns.append(turn)
@@ -151,12 +171,17 @@ def follow_up(state):
 
 
 def display(answer):
+    if not answer.citations:
+        print(f"\nConversation > {answer.application}\n")
+        return
     print(f"\nMill > {answer.interpretation}\n\n{answer.application}")
     print(f"\n{answer.clarification}\nSources: {', '.join(answer.citations)}\n")
 
 
 def configure(parser):
     add_dialogue_options(parser)
+    parser.add_argument("--agentic", action="store_true",
+                        help="Let the live policy choose conversation or corpus tools and optional recall")
     parser.add_argument("--metrics", action="store_true", help="Print per-turn usage to stderr")
     parser.add_argument("--recall", type=int, metavar="K",
                         help="Send up to K older memory quotes per step (--live --memory window)")
@@ -171,6 +196,8 @@ def configure(parser):
 
 
 def main(args):
+    if args.agentic and not args.live:
+        args.parser.error("--agentic requires --live")
     if args.recall is not None:
         if args.recall < 1 or not args.live or args.memory != "window":
             args.parser.error("--recall requires a positive K and --live --memory window")
@@ -188,7 +215,7 @@ def main(args):
     try:
         store = SessionStore(SESSION_DB, args.session.strip()) if args.session is not None else None
         session = Session(window_size=window_size, store=store, structured_memory=args.structured_memory,
-                          recall=args.recall or 0)
+                          recall=args.recall or 0, agentic=args.agentic)
     except (sqlite3.Error, OSError, ValueError) as exc:
         args.parser.error(f"Cannot open session: {exc}")
     if not args.live:
@@ -204,7 +231,9 @@ def main(args):
         print(f"Session {store.name!r} | {len(session.turns)} turns | {store.path}")
     else:
         print("In-memory chat.")
-    if args.recall:
+    if args.agentic and args.recall:
+        print(f"On-demand recall enabled. Up to {args.recall} older excerpts per turn.")
+    elif args.recall:
         print(f"Recall enabled. Up to {args.recall} older excerpts sent to the model per step.")
     if args.structured_memory:
         print("Structured memory enabled. One extra model call per completed turn.")

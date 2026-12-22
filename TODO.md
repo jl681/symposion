@@ -31,7 +31,7 @@ The [current ranker](src/symposion/agent/semantic_retrieval.py) sorts quotes by 
 
 - [ ] Suppress unnecessary recall. In the [E5 pilot](docs/18-memory-retrieval-evaluation.md), M09 had no evidence about inheritance tax, yet T4 and T6 scored 0.87525 and 0.85138. M10 was answerable from the recent window alone, yet T2 and T1 scored 0.85014 and 0.83519. Compare a calibrated relevance cutoff with skipping retrieval when recent history suffices. Check that M09 elicits uncertainty and M10 uses T9. Track missed evidence on M01–M08.
 - [ ] Compare E5 alone with BM25 and hybrid retrieval. Test normalized weighted scores against reciprocal rank fusion (RRF).
-- [ ] Use query intent to weigh subject, kind and commitment. Check that reported or hypothetical views do not displace the user's own position.
+- [ ] Evaluate the [structured recall](docs/22-structured-retrieval-intent.md) subject and kind filters with live queries. Investigate commitment-aware ranking. Check that reported or hypothetical views do not displace the user's own position.
 - [ ] Account for revisions when ranking current views. On M02, the superseded T1 position (0.91677) outranked the current T8 position (0.90299). Top-1 missed the update. Test whether intent-aware ranking puts T8 first for M02 while retaining both T1 and T8 for M03, which asks how the view changed. Verify the final answers separately.
 - [ ] Add one signal at a time on the same queries. Track Precision@K, Recall@K, irrelevant context tokens and missed evidence before choosing a default.
 

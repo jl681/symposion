@@ -153,3 +153,10 @@ Use `symposion chat --live --metrics` for per-turn model usage on stderr.
 Run `symposion evaluate costs runs/memory-only` or
 `symposion evaluate costs runs/memory-answers` to analyze saved cases offline.
 See [measurement scope and optional rates](docs/20-cost-analysis.md).
+
+## On-demand conversation tools
+
+Use `symposion chat --live --agentic` to let the model choose between answering
+from dialogue and researching Mill. Add `--memory window --window-size 1 --recall 2`
+to offer one optional search of older structured memories per turn. Without
+`--agentic`, recall remains automatic. See [routing and tool selection](docs/21-agentic-routing.md).

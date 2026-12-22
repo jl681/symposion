@@ -16,7 +16,16 @@ class MultilingualE5:
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:
             raise RuntimeError("Install E5 dependencies with .venv/bin/python -m pip install -e '.[semantic]'") from exc
-        return SentenceTransformer(self.MODEL_ID, revision=self.REVISION)
+        # Optional Hub metadata can trigger HTTP requests even with cached weights.
+        try:
+            try:
+                return SentenceTransformer(self.MODEL_ID, revision=self.REVISION, local_files_only=True)
+            except OSError:
+                # Preserve the automatic download on a cold or incomplete cache.
+                return SentenceTransformer(self.MODEL_ID, revision=self.REVISION)
+        except Exception as exc:
+            # Hub transport exceptions vary across sentence-transformers versions.
+            raise RuntimeError(f"Could not load E5 ({type(exc).__name__}): {exc}") from exc
 
     @property
     def cache_key(self) -> str:
