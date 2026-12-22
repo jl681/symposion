@@ -63,7 +63,8 @@ The first run downloads multilingual-e5-small. Embedding inference runs locally.
 | Location | Responsibility |
 | --- | --- |
 | `src/symposion/agent/{runtime,state,actions}.py` | State, actions and the execution loop |
-| `src/symposion/agent/policy.py`, `src/symposion/models/client.py` | Tool schemas, response parsing and provider adapters |
+| `src/symposion/agent/policy.py`, `src/symposion/models/client.py` | Response parsing and provider adapters |
+| `src/symposion/agent/tool_registry.py`, `src/symposion/agent/execution.py` | [Tool registration, availability and batch rules](docs/26-tool-registry.md) |
 | `src/symposion/agent/dialogue.py` | Scripted and live retrieval entry point |
 | `src/symposion/knowledge/corpus.py`, `src/symposion/knowledge/retrieval.py` | Corpus access and BM25 ranking |
 | `src/symposion/knowledge/ingestion.py`, `src/symposion/knowledge/import_mill.py` | Full books and the chapter-only teaching exercise |
@@ -160,3 +161,7 @@ Use `symposion chat --live --agentic` to let the model choose between answering
 from dialogue and researching Mill. Add `--memory window --window-size 1 --recall 2`
 to offer one optional search of older structured memories per turn. Without
 `--agentic`, recall remains automatic. See [routing and tool selection](docs/21-agentic-routing.md).
+
+Preview the fixed routing cases with `symposion evaluate routing`. Add
+`--live --repeat 3 --output runs/routing-baseline` to evaluate the agent against
+the pilot history. See [routing metrics and limitations](docs/23-routing-evaluation.md).

@@ -10,6 +10,7 @@ from time import monotonic
 
 from symposion.agent.actions import Answer, Read, RecallMemory, Search
 from symposion.agent.memory import select_history
+from symposion.agent.tool_registry import DEFAULT_TOOLS, ToolRegistry
 from symposion.agent.dialogue import (
     QUESTION, Turn, add_dialogue_options, demo, execute_turn, setup,
 )
@@ -33,6 +34,7 @@ class Session:
     structured_memory: bool = False
     recall: int = 0
     agentic: bool = False
+    registry: ToolRegistry = field(default_factory=lambda: ToolRegistry(DEFAULT_TOOLS), repr=False)
     _encoder: MultilingualE5 | None = field(default=None, init=False, repr=False)
     _local_memories: list[Memory] = field(default_factory=list, init=False)
 
@@ -111,15 +113,18 @@ class Session:
         extraction = Meter(client, agent_id="mill", stage="extraction")
         start = monotonic()
         recall_hits = []
+        rejected = []
         try:
-            return self._ask(question, corpus, answer, extraction, trace, script, recall_hits)
+            return self._ask(question, corpus, answer, extraction, trace, script, recall_hits,
+                             lambda event: rejected.append(event["code"]))
         finally:
             print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
                                   answer=answer.report(), extraction=extraction.report(),
-                                  recall_hits=recall_hits)),
+                                  recall_hits=recall_hits, rejected_actions=rejected)),
                   file=sys.stderr)
 
-    def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None):
+    def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None,
+             on_rejection=None):
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -143,7 +148,7 @@ class Session:
         if self.recall and not self.agentic:
             memories = recall()
         turn = execute_turn(question, corpus, client, history, memories=memories,
-                            agentic=self.agentic,
+                            agentic=self.agentic, registry=self.registry, on_rejection=on_rejection,
                             recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
         turn_id = self.store.append(turn) if self.store is not None else len(self.turns) + 1
@@ -174,8 +179,9 @@ def display(answer):
     if not answer.citations:
         print(f"\nConversation > {answer.application}\n")
         return
-    print(f"\nMill > {answer.interpretation}\n\n{answer.application}")
-    print(f"\n{answer.clarification}\nSources: {', '.join(answer.citations)}\n")
+    sections = (answer.interpretation, answer.application, answer.clarification)
+    body = "\n\n".join(section for section in sections if section)
+    print(f"\nMill > {body}\nSources: {', '.join(answer.citations)}\n")
 
 
 def configure(parser):

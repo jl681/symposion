@@ -29,9 +29,10 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 
 def configure(parser):
-    from . import costs, extraction, memory_retrieval, memory_answers
+    from . import costs, extraction, memory_retrieval, memory_answers, routing
 
     targets = parser.add_subparsers(dest="target", required=True)
+    routing.configure(targets.add_parser("routing", help=routing.__doc__))
     costs.configure(targets.add_parser("costs", help=costs.__doc__))
     extraction.configure(targets.add_parser("extraction", help=extraction.__doc__))
     memory_retrieval.configure(targets.add_parser("memory-retrieval", help=memory_retrieval.__doc__))

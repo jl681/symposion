@@ -4,7 +4,9 @@ import json
 import sys
 from symposion.models.client import ModelClient, add_model_options
 
-from symposion.agent.actions import Answer, AnswerFromMemory, Read, RecallMemory, Search
+from symposion.agent.actions import ActionBatch, Answer, Read, Search
+from symposion.agent.execution import compatible
+from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidAnswer
 from symposion.agent.demo import MILL, QUESTION
 from symposion.agent.runtime import run
 from symposion.agent.state import State
@@ -58,7 +60,7 @@ class ConflictingCalls(ValueError):
     """A single decision contains incompatible tool calls."""
 
 
-def parse_action(response, *, retrieval=False, trace=False, agentic=False) -> Search | Read | Answer | RecallMemory | AnswerFromMemory:
+def parse_action(response, *, retrieval=False, trace=False, agentic=False, registry=DEFAULT_TOOLS):
     try:
         choice = response["choices"][0]
         reason = choice.get("finish_reason")
@@ -73,57 +75,56 @@ def parse_action(response, *, retrieval=False, trace=False, agentic=False) -> Se
     if reason not in ("tool_calls", "stop") or not calls:
         raise ValueError(f"No complete tool action ({summary})")
 
-    actions = {"read": Read, "answer": Answer}
-    if retrieval:
-        actions["search"] = Search
-    if agentic:
-        actions.update(recall_memory=RecallMemory, answer_from_memory=AnswerFromMemory)
+    actions = {spec.name: spec for spec in registry
+               if agentic or spec.action in (Read, Answer) or (retrieval and spec.action is Search)}
     try:
         functions = [call["function"] for call in calls]
         names = [fn["name"] for fn in functions]
     except (KeyError, TypeError) as exc:
         raise ValueError(f"Malformed tool call ({summary})") from exc
     if len(calls) > 1:
-        # A fresh decision follows each observation. Never batch final answers.
-        same_reads = retrieval and names[0] in ("search", "read") and all(
-            name == names[0] for name in names)
-        safe_batch = agentic and retrieval and all(
-            name in ("search", "read", "recall_memory") for name in names)
-        if not (same_reads or safe_batch):
+        if not all(isinstance(n, str) and n in actions for n in names):
+            raise ConflictingCalls(f"Unsupported tool in batch ({summary})")
+        specs = [actions[n] for n in names]
+        if agentic and retrieval and compatible(specs):
+            # Registry order makes execution independent of provider call order.
+            calls_by_name = {fn["name"]: fn for fn in functions}
+            return ActionBatch(tuple(_parse_function(calls_by_name[n], spec, retrieval)
+                                     for n, spec in actions.items() if n in calls_by_name))
+        if (not retrieval or any(s.terminal or not s.batch_safe for s in specs)
+                or len(set(names)) > 1):
             raise ConflictingCalls(f"Expected a single action, got conflicting calls ({summary})")
-        label = names[0] if same_reads else "/".join(names)
+        label = "/".join(dict.fromkeys(names))
         print(f"Received {len(calls)} {label} calls. Taking only the first and "
               "replanning after its result.", file=sys.stderr)
     name = names[0]
     if not isinstance(name, str) or name not in actions:
         raise ValueError(f"Unsupported tool name ({summary})")
-    raw = functions[0].get("arguments")
+    return _parse_function(functions[0], actions[name], retrieval)
+
+
+def _parse_function(function, spec, retrieval):
+    name = spec.name
+    argument_error = InvalidAnswer if spec.action is Answer else ValueError
+    raw = function.get("arguments")
     try:
         args = json.loads(raw) if isinstance(raw, str) else raw
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON for {name} at character {exc.pos}") from exc
+        raise argument_error(f"Invalid JSON for {name} at character {exc.pos}") from exc
     if not isinstance(args, dict):
-        raise ValueError(f"Expected a JSON object for {name} arguments")
-    args = args.copy()
-    if name == "recall_memory" and "required_term" in args:
-        if not isinstance(args["required_term"], str):
-            raise ValueError("Invalid required_term")
-        if not args["required_term"].strip():
-            del args["required_term"]
-    if name == "answer":
-        keys = args.pop("citations", None) if retrieval else [args.pop("citation", None)]
-        if not isinstance(keys, list) or not keys or not all(
-            isinstance(key, str) and key.strip() for key in keys
-        ):
-            raise ValueError("Missing or invalid answer citations")
-    if not all(isinstance(v, str) and v.strip() for v in args.values()):
-        raise ValueError(f"Expected nonempty string fields for {name}")
+        raise argument_error(f"Expected a JSON object for {name} arguments")
     try:
-        if name == "answer":
-            return Answer(citations=tuple(keys), **args)
-        return actions[name](**args)
+        if spec.decode is not None:
+            action = spec.decode(args.copy(), retrieval)
+        else:
+            if not all(isinstance(v, str) and v.strip() for v in args.values()):
+                raise ValueError(f"Expected nonempty string fields for {name}")
+            action = spec.action(**args)
     except TypeError as exc:
-        raise ValueError(f"Missing or unexpected argument fields for {name}") from exc
+        raise argument_error(f"Missing or unexpected argument fields for {name}") from exc
+    if type(action) is not spec.action:
+        raise ValueError(f"Unexpected action type for {name}")
+    return action
 
 
 def configure(parser):

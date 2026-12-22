@@ -50,9 +50,19 @@ On 2026-12-21, Codex-launched Python 3.14.3 (ARM64, macOS 27.2.1) aborted during
 
 ## Dialogue tool reliability during memory evaluation
 
-- [ ] Investigate the 21 execution failures in the first 30-case dialogue run (16 invalid repeat reads, 2 repeated searches, 3 exhausted budgets). Test recovery from invalid actions and reserving a final answer step while preserving citation validation. Compare completion rates separately from memory-only grades.
+- [ ] Investigate the 21 execution failures in the first 30-case dialogue run (16 invalid repeat reads, 2 repeated searches, 3 exhausted budgets). Check the legacy evaluation path separately from agentic recovery. Investigate exhausted budgets while preserving citation validation. Compare completion rates separately from memory-only grades.
 
 ## Memory ablations and grading reliability
 
 - [ ] Repeat the comparison on longer, independently reviewed dialogues. Hold retrieved quotes fixed and remove commitment, turn IDs or all metadata one at a time. Compare raw-turn retrieval separately.
 - [ ] Audit speaker attribution and rubric coverage in Judge decisions, including M06 in dialogue and M04 and M08 in memory-only. Check whether the agent uses retrieved user positions in M07 before tuning the prompt.
+
+## Routing evaluation follow-up
+
+- [x] Compared [bounded action recovery](docs/27-action-recovery.md) on R06 and R07 with V2. Completion rose from 3/6 to 6/6. Both repeated reads in R06 recovered. Calls increased from 26 to 32, including two replans. R07 did not need recovery.
+- [ ] Score current-view retrieval separately for top-1 rank, coverage within K and correct use in the answer. R07 trial 1 retrieved [1, 8] and correctly identified T8 as current despite failing the top-1 check.
+
+- [ ] Compare repeated live [routing trials](docs/23-routing-evaluation.md) before and after changing routing policy. Inspect R05 answers for unrelated recent history even when the route passes.
+- [ ] Compare [answer correction](docs/24-answer-validation.md) against the live R06 baseline (1/3 completed). Track recovery and extra calls.
+- [ ] Recheck R07 and R05 live after [mixed retrieval handling](docs/25-hybrid-retrieval.md). Compare raw scope, executed path and citation quality.
+- [ ] Evaluate task-level evidence routing separately from retrieval arguments. Separate routing decisions from output failures in evaluation metrics.

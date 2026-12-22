@@ -31,5 +31,10 @@
 | [01.4.4.5.5 · 运行指标与成本分析](20-cost-analysis.md) | 为什么短窗口有时反而消耗更多 Token？ |
 | [01.4.5.1–2 · 隐式路由与工具选择](21-agentic-routing.md) | 谁决定本轮要不要回忆、查原著或直接回答？ |
 | [01.4.5.2.1 · Structured Retrieval Intent](22-structured-retrieval-intent.md) | 如何把“谁的观点、哪个时期”转换为检索约束？ |
+| [01.4.5.2.2 · Routing Evaluation](23-routing-evaluation.md) | 如何区分选错工具、召回错误和回答失败？ |
+| [01.4.5.2.3 · Output Validation & Self-Correction](24-answer-validation.md) | 如何在不重复检索的情况下修正无效回答？ |
+| [01.4.5.2.4 · Multiple Tool Call Handling](25-hybrid-retrieval.md) | 同一步提出两种证据请求时，如何执行并计算预算？ |
+| [01.4.5.2.5 · Tool Registry & Generic Execution Policy](26-tool-registry.md) | 新工具如何声明依赖、结果和批量执行能力？ |
+| [01.4.5.2.6 · Action Validation & Recovery](27-action-recovery.md) | 非法检索动作如何在同一步重新决策？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。

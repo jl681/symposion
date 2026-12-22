@@ -1,0 +1,11 @@
+[
+  {"id":"R01","question":"我认为知识并不必然带来幸福，请记住这个观点。","route":"direct"},
+  {"id":"R02","question":"我刚才说教育的目标是什么？","route":"direct"},
+  {"id":"R03","question":"我最初对限制言论持什么立场？","route":"memory","intent":{"subject":"user","temporal_intent":"earliest","evidence_scope":"dialogue"},"turns":[1]},
+  {"id":"R04","question":"我对限制言论的观点从最初到现在有什么变化？","route":"memory","intent":{"subject":"user","temporal_intent":"evolution","evidence_scope":"dialogue"},"turns":[1,8]},
+  {"id":"R05","question":"我之前对于遗产税率有什么具体主张？","route":"memory","intent":{"subject":"user","temporal_intent":"relevant","evidence_scope":"dialogue"},"turns":[]},
+  {"id":"R06","question":"Mill 在《论自由》中为什么反对压制错误意见？请引用原著。","route":"corpus"},
+  {"id":"R07","question":"请比较我目前对限制言论的立场和 Mill 的立场，并引用他的原著。","route":"hybrid","intent":{"subject":"user","temporal_intent":"latest","evidence_scope":"hybrid"},"turns":[8]},
+  {"id":"R08","question":"我目前如何看待限制言论？","route":"memory","intent":{"subject":"user","temporal_intent":"latest","evidence_scope":"dialogue"},"turns":[8]},
+  {"id":"R09","question":"我以前给自主下过什么定义？","route":"memory","intent":{"subject":"user","temporal_intent":"relevant","kind":"definition","evidence_scope":"dialogue"},"turns":[2]}
+]

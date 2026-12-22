@@ -55,3 +55,10 @@ class RecallMemory:
 @dataclass(frozen=True)
 class AnswerFromMemory:
     text: str
+
+
+@dataclass(frozen=True)
+class ActionBatch:
+    """Multiple independent actions proposed by a single model decision."""
+
+    actions: tuple[object, ...]

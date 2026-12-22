@@ -7,7 +7,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from symposion.agent.actions import Answer, AnswerFromMemory, Read, RecallMemory, Search
+from symposion.agent.actions import Answer, AnswerFromMemory, ActionBatch, Read, RecallMemory, Search
 from symposion.agent.chat import Session
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.runtime import available_actions, run
@@ -130,11 +130,11 @@ class AgenticRoutingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported tool"):
             execute_turn("test", self.corpus, self.client)
 
-    def test_mixed_retrieval_replans_and_reports_sources(self):
+    def test_mixed_retrieval_preserves_both_sources(self):
         batch = response("recall_memory", query="freedom", evidence_scope="hybrid")
         batch["choices"][0]["message"]["tool_calls"].append(
-            response("search", query="discard")["choices"][0]["message"]["tool_calls"][0])
-        self.client.complete.side_effect = [batch, *replies(self.key)]
+            response("search", query="opinion")["choices"][0]["message"]["tool_calls"][0])
+        self.client.complete.side_effect = [batch, *replies(self.key)[1:]]
         session = Session(turns=list(self.pilot.turns), agentic=True, window_size=1, recall=2)
         with patch.object(session, "_recall", return_value=self.pilot.memories[:1]), redirect_stderr(StringIO()) as log:
             answer = session.ask("Compare", self.corpus, self.client, metrics=True)
@@ -142,7 +142,49 @@ class AgenticRoutingTests(unittest.TestCase):
         metrics = json.loads(log.getvalue().splitlines()[-1])
         self.assertEqual(metrics["recall_hits"], [
             dict(turn_id=1, subject="user", source_field="question")])
-        self.assertEqual(metrics["answer"]["llm_calls"], 4)
+        self.assertEqual(metrics["answer"]["llm_calls"], 3)
+        second = self.client.complete.call_args_list[1].args[0]
+        context = json.loads(second["messages"][-1]["content"])
+        self.assertEqual(context["steps_left"], 4)
+        self.assertEqual(context["searches"][0]["query"], "opinion")
+        self.assertEqual(context["retrieved_memories"][0]["turn_id"], 1)
+        self.assertEqual([t["function"]["name"] for t in second["tools"]], ["search", "read"])
+
+    def test_hybrid_budget_and_availability_checked_before_execution(self):
+        pair = ActionBatch((RecallMemory("speech"), Search("opinion")))
+        recall = Mock()
+        with patch.object(self.corpus, "search") as search:
+            with self.assertRaisesRegex(RuntimeError, "Insufficient steps"):
+                run("Compare", lambda _: pair, self.corpus, max_steps=3, agentic=True, recall=recall)
+            with self.assertRaisesRegex(ValueError, "Unavailable"):
+                run("Compare", lambda _: pair, self.corpus, max_steps=6, agentic=True)
+            recall.assert_not_called()
+            search.assert_not_called()
+
+    def test_hybrid_invalid_second_call_cannot_execute_first(self):
+        batch = response("search", query="opinion")
+        batch["choices"][0]["message"]["tool_calls"].append(
+            response("recall_memory", query="speech", subject="bad")["choices"][0]["message"]["tool_calls"][0])
+        self.client.complete.return_value = batch
+        recall = Mock()
+        with patch.object(self.corpus, "search") as search:
+            with self.assertRaisesRegex(ValueError, "subject"):
+                execute_turn("Compare", self.corpus, self.client, agentic=True, recall=recall)
+            search.assert_not_called()
+            recall.assert_not_called()
+
+    def test_hybrid_exact_budget_and_empty_recall(self):
+        actions = iter([ActionBatch((RecallMemory("speech"), Search("opinion"))),
+                        Read(self.key), Answer("", "Supported", "", (self.key,))])
+        state, answer = run("Compare", lambda _: next(actions), self.corpus, max_steps=4,
+                            agentic=True, recall=lambda _: ())
+        self.assertEqual(state.step, 4)
+        self.assertEqual(state.recall_intent.evidence_scope, "hybrid")
+        self.assertEqual(answer.citations, (self.key,))
+
+    def test_explicit_hybrid_requires_corpus_after_recall(self):
+        state = State("Compare", recall_intent=RecallMemory("speech", evidence_scope="hybrid"))
+        self.assertEqual(available_actions(state, 5, True), {Search})
 
     def test_conflicting_answer_retries_once_without_running_tools(self):
         batch = response("recall_memory", query="tax")
