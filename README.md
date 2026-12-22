@@ -5,7 +5,7 @@ A multi-agent system for philosophical dialogue and intellectual exploration.
 The current prototype runs one Mill agent with BM25 retrieval and checked
 passage IDs. A retrieval pilot is available. Multi-agent communication is planned.
 
-[中文学习笔记](docs/README.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
+[中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 
 ## Quick start
 

@@ -1,8 +1,17 @@
 # Deferred work
 
+## Phase 01 closeout and MAS handoff
+
+[Single-agent review](docs/29-single-agent-review.md) closes Phase 01 with the Mill prototype. The items below do not block the first multi-agent experiment.
+
+- [ ] **02.1 · Agent abstraction and isolation** (moved from 01.5). Extract the philosopher profile, instructions, corpus and speaker identity when adding a second agent. Run both with one runtime and separate contexts. Verify that one agent cannot read or cite the other's private evidence.
+- [ ] **01.4.5.3.2–3 · Explicit routing and task constraints**. Revisit with the centralized coordinator. Keep the existing optional TaskIntent schema. Compare task-level evidence requirements with step-level tool choices and define how to report missing evidence.
+- [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.
+- [ ] **01.4.5.5 · Active clarification**. Design when to ask for clarification and how to resume the original goal after a reply. Test ambiguous and already clear questions.
+
 ## 01.3.6 · Human review of retrieval evaluation
 
-Deferred by the user. This does not block Phase 01.4.
+Optional human review. This does not block Phase 02.
 
 - [ ] Review the 10 Mill pilot questions (100 query–passage pairs), starting with Q08 and Q10. Run `symposion annotate` and export the ratings to `qrels.tsv`.
 - [ ] Run `symposion evaluate retrieval --labels human --reviews ~/Downloads/qrels.tsv` and compare human and silver results on the same fully reviewed questions.
@@ -27,8 +36,9 @@ See the [evaluation guide](docs/07-retrieval-evaluation.md) for grading criteria
 
 ## 01.4.4.4–5 · Memory ranking and context selection
 
-The [current ranker](src/symposion/agent/semantic_retrieval.py) sorts quotes by cosine similarity alone. It returns up to K results without a relevance cutoff. In the E5 freedom example, unrelated memories about happiness and moral motivation followed the correct first hit. Ranking ignores subject, kind, commitment, chronology and revisions.
+The [cosine baseline](src/symposion/agent/semantic_retrieval.py) returns up to K results without a relevance cutoff. Agentic recall also supports explicit subject, kind, literal-term and temporal constraints. These heuristics do not establish relevance or resolve conflicting commitments.
 
+- [ ] Reduce unrelated recent context in answers. R05 sometimes mentions education even when the inheritance-tax recall is empty. Check relevance separately from recall hits.
 - [ ] Suppress unnecessary recall. In the [E5 pilot](docs/18-memory-retrieval-evaluation.md), M09 had no evidence about inheritance tax, yet T4 and T6 scored 0.87525 and 0.85138. M10 was answerable from the recent window alone, yet T2 and T1 scored 0.85014 and 0.83519. Compare a calibrated relevance cutoff with skipping retrieval when recent history suffices. Check that M09 elicits uncertainty and M10 uses T9. Track missed evidence on M01–M08.
 - [ ] Compare E5 alone with BM25 and hybrid retrieval. Test normalized weighted scores against reciprocal rank fusion (RRF).
 - [ ] Evaluate the [structured recall](docs/22-structured-retrieval-intent.md) subject and kind filters with live queries. Investigate commitment-aware ranking. Check that reported or hypothetical views do not displace the user's own position.

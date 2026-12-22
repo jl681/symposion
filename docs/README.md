@@ -2,7 +2,7 @@
 
 在仓库根目录激活虚拟环境（`source .venv/bin/activate`），首次运行请执行 `python -m pip install -e .`。通过 `symposion --help` 查看命令。详见[安装说明](../README.md#quick-start)。
 
-第一次阅读按顺序走。复习时可以先回答右栏问题，再打开章节核对。
+复习 Phase 01 可以先看 [Single Agent 总结](29-single-agent-review.md)，跟着一次真实的 R07 运行回看各模块。第一次阅读按顺序走。复习时可以先回答右栏问题，再打开章节核对。
 
 | 章节 | 自测 |
 | --- | --- |
@@ -37,5 +37,6 @@
 | [01.4.5.2.5 · Tool Registry & Generic Execution Policy](26-tool-registry.md) | 新工具如何声明依赖、结果和批量执行能力？ |
 | [01.4.5.2.6 · Action Validation & Recovery](27-action-recovery.md) | 非法检索动作如何在同一步重新决策？ |
 | [01.4.5.3.1 · Task Intent Schema & Goal Representation](28-task-intent.md) | 如何判断一轮回答还缺少哪些证据？ |
+| [01.6 · Single Agent 总结](29-single-agent-review.md) | 为什么一次比较用了四次模型决策、六个动作？如何判断任务完成了？ |
 
-当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。
+下一阶段从[多 Agent 实验设计](mas-experiment.md)开始。暂缓事项见 [TODO](../TODO.md)。
