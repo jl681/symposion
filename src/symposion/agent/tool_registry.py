@@ -56,7 +56,7 @@ class ToolRegistry:
             raise ValueError("Only read-only tools may opt into batching")
         if spec.terminal and (spec.writes or spec.batch_safe):
             raise ValueError("Terminal tools must run alone without state updates")
-        if not spec.writes <= (State.__dataclass_fields__.keys() - {"question", "step"}):
+        if not spec.writes <= (State.__dataclass_fields__.keys() - {"question", "step", "task_intent"}):
             raise ValueError("Unknown or protected state field")
         self._names[spec.name] = self._actions[spec.action] = spec
 

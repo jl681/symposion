@@ -11,6 +11,7 @@ from symposion.agent.actions import (
 from symposion.agent.tool_registry import DEFAULT_TOOLS
 from symposion.agent.runtime import available_actions, run
 from symposion.agent.state import State
+from symposion.agent.intent import TaskIntent, check_goal
 from symposion.paths import ROOT
 from symposion.knowledge.corpus import Corpus, DATA
 from symposion.agent.policy import ConflictingCalls, INSTRUCTIONS, InvalidAnswer, parse_action, tool
@@ -63,6 +64,10 @@ def build_request(state: State, model: str, history: tuple[Turn, ...] = (), *, m
     context = asdict(state)
     context.pop("recalled")
     context.pop("step")
+    if state.task_intent is None:
+        context.pop("task_intent")
+    else:
+        context["goal_check"] = asdict(check_goal(state, has_history=bool(history)))
     if not state.tool_results:
         context.pop("tool_results")
     if state.recall_intent is None:
@@ -84,6 +89,10 @@ def build_request(state: State, model: str, history: tuple[Turn, ...] = (), *, m
     if not tools:
         raise RuntimeError("Insufficient steps to obtain corpus evidence")
     instructions = AGENTIC_GUIDANCE if agentic else GUIDANCE
+    if state.task_intent is not None:
+        instructions += """
+The task_intent describes this whole turn. Use goal_check to track outstanding evidence.
+A gap means evidence is unavailable. Acknowledge it without inventing support."""
     if agentic and state.recall_intent and not memories:
         instructions += """
 No older excerpts matched. Use recent dialogue if sufficient, otherwise briefly
@@ -172,7 +181,8 @@ def setup(args):
 
 def execute_turn(question, corpus, client, history=(), *, memories=(), trace=False, script=None,
                  agentic=False, recall=None, on_decision=None, on_correction=None,
-                 registry=DEFAULT_TOOLS, on_rejection=None):
+                 registry=DEFAULT_TOOLS, on_rejection=None, task_intent: TaskIntent | None = None,
+                 on_goal_check=None):
     """Rebuild the current request after each action with fixed prior turns."""
 
     retried = False
@@ -242,8 +252,11 @@ def execute_turn(question, corpus, client, history=(), *, memories=(), trace=Fal
         print(f"Step {state.step} {names} -> {label}")
         return action
 
-    _, answer = run(question, decide, corpus, max_steps=STEPS, agentic=agentic, recall=recall,
-                    registry=registry, on_rejection=rejected if agentic and script is None else None)
+    final, answer = run(question, decide, corpus, max_steps=STEPS, agentic=agentic, recall=recall,
+                        registry=registry, on_rejection=rejected if agentic and script is None else None,
+                        task_intent=task_intent)
+    if task_intent is not None and on_goal_check is not None:
+        on_goal_check(check_goal(final, answer, has_history=bool(history)))
     return Turn(question, answer)
 
 

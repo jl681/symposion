@@ -4,12 +4,13 @@ import json
 import sqlite3
 import sys
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from http.client import HTTPException
 from time import monotonic
 
 from symposion.agent.actions import Answer, Read, RecallMemory, Search
 from symposion.agent.memory import select_history
+from symposion.agent.intent import TaskIntent
 from symposion.agent.tool_registry import DEFAULT_TOOLS, ToolRegistry
 from symposion.agent.dialogue import (
     QUESTION, Turn, add_dialogue_options, demo, execute_turn, setup,
@@ -106,25 +107,34 @@ class Session:
                 print(f"Turn ID {m.turn_id} | {m.source_field} | {m.kind.value} | {hit.score:.4f}")
         return tuple(hit.memory for hit in hits)
 
-    def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False):
+    def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False,
+            task_intent: TaskIntent | None = None):
+        if task_intent is not None and not self.agentic:
+            raise ValueError("Task intent requires an agentic session")
         if not metrics:
-            return self._ask(question, corpus, client, client, trace, script)
+            return self._ask(question, corpus, client, client, trace, script, task_intent=task_intent)
         answer = Meter(client, agent_id="mill", stage="answer")
         extraction = Meter(client, agent_id="mill", stage="extraction")
         start = monotonic()
         recall_hits = []
         rejected = []
+        goal = {} if task_intent is None else {"task_intent": asdict(task_intent)}
+
+        def report_goal(check):
+            goal["goal_check"] = asdict(check)
+
         try:
             return self._ask(question, corpus, answer, extraction, trace, script, recall_hits,
-                             lambda event: rejected.append(event["code"]))
+                             lambda event: rejected.append(event["code"]),
+                             task_intent=task_intent, on_goal_check=report_goal)
         finally:
             print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
                                   answer=answer.report(), extraction=extraction.report(),
-                                  recall_hits=recall_hits, rejected_actions=rejected)),
+                                  recall_hits=recall_hits, rejected_actions=rejected, **goal)),
                   file=sys.stderr)
 
     def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None,
-             on_rejection=None):
+             on_rejection=None, *, task_intent=None, on_goal_check=None):
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -149,6 +159,7 @@ class Session:
             memories = recall()
         turn = execute_turn(question, corpus, client, history, memories=memories,
                             agentic=self.agentic, registry=self.registry, on_rejection=on_rejection,
+                            task_intent=task_intent, on_goal_check=on_goal_check,
                             recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
         turn_id = self.store.append(turn) if self.store is not None else len(self.turns) + 1

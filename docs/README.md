@@ -36,5 +36,6 @@
 | [01.4.5.2.4 · Multiple Tool Call Handling](25-hybrid-retrieval.md) | 同一步提出两种证据请求时，如何执行并计算预算？ |
 | [01.4.5.2.5 · Tool Registry & Generic Execution Policy](26-tool-registry.md) | 新工具如何声明依赖、结果和批量执行能力？ |
 | [01.4.5.2.6 · Action Validation & Recovery](27-action-recovery.md) | 非法检索动作如何在同一步重新决策？ |
+| [01.4.5.3.1 · Task Intent Schema & Goal Representation](28-task-intent.md) | 如何判断一轮回答还缺少哪些证据？ |
 
 当前可以离线运行脚本，也可以配置模型调用。多 Agent 实验见[项目 README](../README.md)。
