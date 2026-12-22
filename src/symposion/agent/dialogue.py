@@ -3,7 +3,7 @@
 import json
 import sys
 from pathlib import Path
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 
 from symposion.agent.actions import (
     Answer, AnswerFromMemory, Read, Search,
@@ -12,10 +12,12 @@ from symposion.agent.tool_registry import tools_for
 from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.runtime import available_actions, run
 from symposion.agent.state import State
+from symposion.agent.turn import Turn
 from symposion.agent.intent import TaskIntent, check_goal
 from symposion.paths import ROOT
 from symposion.knowledge.corpus import Corpus, DATA
-from symposion.agent.policy import ConflictingCalls, InvalidAnswer, parse_action, tool
+from symposion.agent.policy import ConflictingCalls, InvalidAnswer, parse_action
+from symposion.agent.tool_schema import tool
 from symposion.models.client import ModelClient, add_model_options
 
 QUESTION = "Can we justify suppressing an opinion because we are sure it is false?"
@@ -53,12 +55,6 @@ claims about {name}. Cite distinct read IDs. For comparisons also use conversati
 evidence for the user's position and acknowledge gaps. Interpret only supported
 claims and separate application from interpretation.
 Once you start corpus research you cannot finish with answer_from_memory."""
-
-
-@dataclass(frozen=True)
-class Turn:
-    question: str
-    answer: Answer
 
 
 def build_request(state: State, model: str, history: tuple[Turn, ...] = (), *, memories=(),

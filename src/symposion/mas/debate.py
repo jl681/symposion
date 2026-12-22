@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from symposion.agent.actions import Answer, Read, Search
-from symposion.agent.chat import display
+from symposion.agent.display import display
 from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.independent import Participant, run_independent

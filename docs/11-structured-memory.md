@@ -1,6 +1,6 @@
 # 01.4.4 · 结构化哲学记忆
 
-[学习目录](README.md) · [上一节](10-persistence.md) · [Session](../src/symposion/agent/chat.py) · [SQLite](../src/symposion/agent/storage.py) · [上下文](../src/symposion/agent/dialogue.py)
+[学习目录](README.md) · [上一节](10-persistence.md) · [Session](../src/symposion/agent/session.py) · [SQLite](../src/symposion/agent/storage.py) · [上下文](../src/symposion/agent/dialogue.py)
 
 01.4.4.1 已实现离线数据结构与校验。[01.4.4.2](12-memory-extraction.md) 已增加独立提取器。[01.4.4.3](13-memory-persistence.md) 已接入会话和 SQLite。[上下文注入](15-context-injection.md)提供可选的自动检索。
 
@@ -48,7 +48,7 @@
 
 ~~~python
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.structured_memory import MemoryCandidate, validate_memory
 
 turn = Turn(

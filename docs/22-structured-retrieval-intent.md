@@ -32,7 +32,7 @@
 
 ## 如何执行
 
-1. [Session](../src/symposion/agent/chat.py) 只提供当前会话中滑动窗口外的记忆。近期对话已经在上下文里。
+1. [Session](../src/symposion/agent/session.py) 只提供当前会话中滑动窗口外的记忆。近期对话已经在上下文里。
 2. [检索器](../src/symposion/agent/semantic_retrieval.py) 先按主体、类型和字面约束过滤。没有候选时直接返回空列表，跳过向量计算。
 3. E5 编码文本，用余弦相似度排序。主体、立场、类型、来源字段和原文相同的摘录合并。earliest 和 latest 分别保留重复表述最早和最近的一次。
 4. earliest 和 latest 在前 max(2, K) 条去重候选中按时间排序，再取 K 条。evolution 保留最相关的一条作为锚点，其余候选按与查询、与锚点的两项余弦相似度均值排序，每轮最多一条，最后按时间升序交给模型。K 为 1 时只能保留锚点。

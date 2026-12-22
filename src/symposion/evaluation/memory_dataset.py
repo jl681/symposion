@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.structured_memory import Memory, MemoryCandidate, validate_memory
 from symposion.paths import PACKAGE
 

@@ -6,7 +6,7 @@ from io import StringIO
 from unittest.mock import Mock, patch
 
 from symposion.agent.actions import ActionBatch, AnswerFromMemory, Read, Search
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.execution import available_actions, compatible
 from symposion.agent.policy import ConflictingCalls, parse_action
 from symposion.agent.runtime import run

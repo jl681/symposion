@@ -1,6 +1,6 @@
 # 01.4.1 · Multi-turn Conversation
 
-[学习目录](README.md) · [会话](../src/symposion/agent/chat.py) · [请求构造](../src/symposion/agent/dialogue.py) · [测试](../tests/test_chat.py)
+[学习目录](README.md) · [会话](../src/symposion/agent/session.py) · [请求构造](../src/symposion/agent/dialogue.py) · [测试](../tests/test_chat.py)
 
 ## 先观察第二轮
 
@@ -55,7 +55,7 @@ symposion chat --live
 
 ## 源码精读：一次追问穿过了哪些函数？
 
-先读 [chat.py 的 Session.ask](../src/symposion/agent/chat.py)，再跳到 [dialogue.py 的 execute_turn](../src/symposion/agent/dialogue.py)。这两个函数连接了两个不同的时间尺度。一次 ask 对应一次用户提问，一次 decide 对应一次工具选择。
+先读 [session.py 的 Session.ask](../src/symposion/agent/session.py)，再跳到 [dialogue.py 的 execute_turn](../src/symposion/agent/dialogue.py)。这两个函数连接了两个不同的时间尺度。一次 ask 对应一次用户提问，一次 decide 对应一次工具选择。
 
 ### 从外到内看调用顺序
 
@@ -84,7 +84,7 @@ sequenceDiagram
 | 阅读位置 | 重点 |
 | --- | --- |
 | [chat.main](../src/symposion/agent/chat.py) | setup 只执行一次。循环内的普通输入交给 ask，斜杠命令在本地处理。 |
-| [Session.ask](../src/symposion/agent/chat.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
+| [Session.ask](../src/symposion/agent/session.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
 | [execute_turn](../src/symposion/agent/dialogue.py) | 内层 decide 通过闭包读取 history 和 client。run 每步只传入当前 State。 |
 | [build_request](../src/symposion/agent/dialogue.py#L31-L66) | 历史决定前面的消息，本轮状态决定最后一条消息、剩余预算和工具枚举。 |
 | [runtime.run](../src/symposion/agent/runtime.py) | 每次调用初始化新 State，执行动作并校验引用。成功后返回 State 和 Answer。 |

@@ -4,7 +4,7 @@ from dataclasses import asdict, fields
 from unittest.mock import Mock
 
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.memory_extractor import (
     build_extraction_request, extract_memories, parse_candidates,
 )

@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from symposion.agent.actions import Answer
-from symposion.agent.chat import Session
-from symposion.agent.dialogue import Turn
+from symposion.agent.session import Session
+from symposion.agent.turn import Turn
 from symposion.agent.storage import SessionStore
 from symposion.agent.structured_memory import Commitment, Memory, MemoryKind
 from symposion.cli import main
@@ -32,7 +32,7 @@ class ContextInjectionTests(unittest.TestCase):
             [1, 0] if text == "我的自由定义" else [0, 1] for text in texts]
         self.log = StringIO()
         for manager in [redirect_stdout(self.log), redirect_stderr(self.log),
-                        patch("symposion.agent.chat.MultilingualE5", return_value=self.encoder)]:
+                        patch("symposion.agent.session.MultilingualE5", return_value=self.encoder)]:
             manager.__enter__()
             self.addCleanup(manager.__exit__, None, None, None)
 

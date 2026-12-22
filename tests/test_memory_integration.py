@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.storage import SCHEMA, SessionStore
 from symposion.agent.structured_memory import Commitment, MemoryKind
 from symposion.cli import main

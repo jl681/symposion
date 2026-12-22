@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from symposion.instrumentation import usage_totals
-from .memory_answers import GROUPS, summarize
+from .reports import GROUPS, summarize
 
 
 def estimate(totals, rates):

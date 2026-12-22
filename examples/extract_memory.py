@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict
 
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.memory_extractor import build_extraction_request, extract_memories, parse_candidates
 from symposion.agent.structured_memory import validate_memory
 from symposion.models.client import ModelClient, add_model_options

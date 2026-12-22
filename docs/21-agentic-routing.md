@@ -28,7 +28,7 @@ symposion chat --live --session routing-study --agentic \
 | Mill 怎么说 | search → read → answer | 只能引用本轮已读段落 |
 | 我与 Mill 的分歧 | recall_memory → search → read → answer | 对话说明用户立场，原著支持 Mill 的观点 |
 
-[Session](../src/symposion/agent/chat.py) 负责取窗口和提供检索函数。只有开启 --recall K 且存在窗口外的历史时，才提供按需搜索。--structured-memory 负责写入，已有记忆可单独读取。省略 --agentic 继续使用原来的自动检索和原著回答策略。
+[Session](../src/symposion/agent/session.py) 负责取窗口和提供检索函数。只有开启 --recall K 且存在窗口外的历史时，才提供按需搜索。--structured-memory 负责写入，已有记忆可单独读取。省略 --agentic 继续使用原来的自动检索和原著回答策略。
 
 [Runtime](../src/symposion/agent/runtime.py) 的 available_actions 根据已有证据、剩余步数和检索能力确定合法动作。[dialogue.py](../src/symposion/agent/dialogue.py) 把这些动作转换为工具描述。模型选出一个调用，[policy.py](../src/symposion/agent/policy.py) 解析参数，Runtime 再次检查权限和引用。这里没有显式 Task 枚举，模型通过动作选择表达它对任务的判断。
 

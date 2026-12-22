@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 
 
 def select_history(turns: Sequence[Turn], window_size: int | None = None) -> tuple[Turn, ...]:

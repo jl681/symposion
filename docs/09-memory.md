@@ -1,6 +1,6 @@
 # 01.4.2 · Short-term Memory & Context Management
 
-[学习目录](README.md) · [选择历史](../src/symposion/agent/memory.py) · [会话](../src/symposion/agent/chat.py) · [组装请求](../src/symposion/agent/dialogue.py) · [测试](../tests/test_chat.py)
+[学习目录](README.md) · [选择历史](../src/symposion/agent/memory.py) · [会话](../src/symposion/agent/session.py) · [组装请求](../src/symposion/agent/dialogue.py) · [测试](../tests/test_chat.py)
 
 ## 同一个 Session，两个视角
 

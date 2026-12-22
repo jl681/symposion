@@ -45,7 +45,7 @@ flowchart TD
 
 | 概念 | 它回答的问题 | 最值得读的代码 |
 | --- | --- | --- |
-| Session | 哪些内容跨轮保留？ | [chat.py](../src/symposion/agent/chat.py) 的 ask 和 _ask |
+| Session | 哪些内容跨轮保留？ | [session.py](../src/symposion/agent/session.py) 的 ask 和 _ask |
 | Turn | 本轮用户说了什么，最后回答了什么？ | [dialogue.py](../src/symposion/agent/dialogue.py) 的 Turn 和 execute_turn |
 | State | 这一步已经掌握哪些信息？ | [state.py](../src/symposion/agent/state.py) 的 read_ids 和 unread_ids |
 | Policy | 给模型哪些上下文？如何解释模型提出的动作？ | [dialogue.py](../src/symposion/agent/dialogue.py) 的 build_request、[policy.py](../src/symposion/agent/policy.py) 的 parse_action |

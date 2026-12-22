@@ -4,7 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from tests.test_llm_policy import response

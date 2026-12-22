@@ -11,7 +11,7 @@ symposion policy --preview
 python3 -m unittest -v
 ~~~
 
-预览显示第一次请求。未指定模型时使用配置中的默认模型。对照 [policy.py](../src/symposion/agent/policy.py) 中的 build_request 和 [runtime.py](../src/symposion/agent/runtime.py) 中的 run 阅读。
+预览显示第一次请求。未指定模型时使用配置中的默认模型。对照 [policy_demo.py](../src/symposion/agent/policy_demo.py) 中的 build_request 和 [runtime.py](../src/symposion/agent/runtime.py) 中的 run 阅读。
 
 ## 1. 一次决策如何穿过系统
 

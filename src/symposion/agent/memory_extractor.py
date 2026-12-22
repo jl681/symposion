@@ -3,8 +3,8 @@
 import json
 from dataclasses import asdict, fields
 
-from symposion.agent.dialogue import Turn
-from symposion.agent.policy import tool
+from symposion.agent.turn import Turn
+from symposion.agent.tool_schema import tool
 from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.structured_memory import (
     SOURCE_FIELDS, Commitment, MemoryCandidate, MemoryKind,

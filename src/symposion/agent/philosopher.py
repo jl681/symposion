@@ -2,7 +2,7 @@
 
 from dataclasses import InitVar, dataclass, field
 
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.profile import AgentProfile
 from symposion.agent.tool_registry import ToolRegistry
 from symposion.knowledge.corpus import Corpus

@@ -3,7 +3,8 @@ import unittest
 
 from symposion.agent.demo import MILL, QUESTION
 from symposion.agent.runtime import run
-from symposion.agent.policy import build_request, parse_action
+from symposion.agent.policy import parse_action
+from symposion.agent.policy_demo import build_request
 
 
 def response(name, **args):

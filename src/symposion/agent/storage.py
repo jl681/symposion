@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.structured_memory import Commitment, Memory, MemoryKind
 
 SCHEMA = """

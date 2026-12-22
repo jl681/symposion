@@ -8,15 +8,14 @@ from time import monotonic
 from urllib.error import HTTPError
 
 from symposion.agent.dialogue import STEPS, execute_turn
-from symposion.agent.policy import tool
+from symposion.agent.tool_schema import tool
 from symposion.agent.structured_memory import MemoryCandidate, validate_memory
 from symposion.instrumentation import Meter
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient, add_model_options
 from symposion.paths import ROOT
 from .memory_dataset import PILOT, load_pilot
-
-GROUPS = ("full", "window", "recall")
+from .reports import GROUPS, summarize, write_json
 
 
 def frozen_hits(directory, pilot):
@@ -118,21 +117,6 @@ def generate(client, corpus, question, history, memories, *, memory_only=False):
                 history_size=len(history), recalled=[m.turn_id for m in memories])
 
 
-def summarize(rows):
-    scores = {}
-    for group in GROUPS:
-        subset = [r for r in rows if r["group"] == group]
-        grades = [r["grade"] for r in subset if "grade" in r]
-        passed = sum(g["passed"] for g in grades)
-        scores[group] = dict(total=len(subset), answered=sum("answer" in r for r in subset),
-                             agent_errors=sum("agent_error" in r for r in subset),
-                             citation_errors=sum(r.get("failure") == "citation" for r in subset),
-                             judge_errors=sum("judge_error" in r for r in subset),
-                             graded=len(grades), passed=passed,
-                             pass_rate_graded=passed / len(grades) if grades else None)
-    return scores
-
-
 def configure(parser):
     add_model_options(parser)
     parser.add_argument("--retrieval", type=Path, default=ROOT / "runs/memory-retrieval-k2")
@@ -144,12 +128,6 @@ def configure(parser):
     parser.add_argument("--judge-model", help="Also grade answers with this model on the same provider")
     parser.add_argument("--probes", nargs="+", help="Subset of probe IDs")
     parser.set_defaults(handler=main, parser=parser)
-
-
-def write_json(path, data):
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(path)
 
 
 def run(args):

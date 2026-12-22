@@ -6,7 +6,7 @@ from io import StringIO
 from unittest.mock import Mock
 
 from symposion.agent.actions import Answer, RecallMemory
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.dialogue import build_request, execute_turn
 from symposion.agent.intent import DialogueSource, EvidenceScope, TaskIntent, TaskType, check_goal
 from symposion.agent.state import Observation, State

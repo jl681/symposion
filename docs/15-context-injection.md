@@ -1,6 +1,6 @@
 # 01.4.4.4.5 · Context Injection
 
-[学习目录](README.md) · [检索器](14-semantic-retrieval.md) · [会话](../src/symposion/agent/chat.py) · [请求构建](../src/symposion/agent/dialogue.py) · [集成测试](../tests/test_context_injection.py)
+[学习目录](README.md) · [检索器](14-semantic-retrieval.md) · [会话](../src/symposion/agent/session.py) · [请求构建](../src/symposion/agent/dialogue.py) · [集成测试](../tests/test_context_injection.py)
 
 ## 先观察第三轮
 

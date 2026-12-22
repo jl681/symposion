@@ -4,7 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.tool_registry import InvalidRetrieval
 from symposion.evaluation import routing

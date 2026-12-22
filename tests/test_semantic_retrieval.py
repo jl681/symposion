@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from symposion.agent.actions import Answer
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.semantic_retrieval import retrieve_memories
 from symposion.agent.storage import SessionStore, read_memories
 from symposion.agent.structured_memory import Memory, MemoryKind, Commitment

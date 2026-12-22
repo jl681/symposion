@@ -6,7 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock
 
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.evaluation.costs import analyze, estimate
 from symposion.instrumentation import Meter, usage_totals
 from symposion.knowledge.corpus import Corpus

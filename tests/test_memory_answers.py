@@ -8,8 +8,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from symposion.cli import main
-from symposion.evaluation.memory_answers import frozen_hits, generate, judge, summarize
+from symposion.evaluation.memory_answers import frozen_hits, generate, judge
 from symposion.evaluation.memory_dataset import load_pilot
+from symposion.evaluation.reports import summarize
 from symposion.knowledge.corpus import Corpus, DATA
 from tests.test_chat import replies
 from tests.test_llm_policy import response

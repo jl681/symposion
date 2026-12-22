@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from symposion.agent.actions import Answer, AnswerFromMemory, ActionBatch, Read, RecallMemory, Search
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.runtime import available_actions, run
 from symposion.agent.state import Observation, State

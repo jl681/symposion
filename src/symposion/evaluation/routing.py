@@ -16,8 +16,8 @@ from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient, add_model_options
 from symposion.models.embeddings import MultilingualE5
 from symposion.paths import PACKAGE, ROOT
-from .memory_answers import write_json
 from .memory_dataset import load_pilot
+from .reports import write_json
 
 DATA = PACKAGE / "data/routing_pilot.json"
 ROUTES = {

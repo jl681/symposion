@@ -6,7 +6,7 @@ from contextlib import ExitStack, closing
 
 from symposion.agent.actions import Answer
 from symposion.agent.chat import SESSION_DB
-from symposion.agent.dialogue import Turn
+from symposion.agent.turn import Turn
 from symposion.agent.embedding_cache import CachedEncoder
 from symposion.agent.semantic_retrieval import retrieve_memories
 from symposion.agent.storage import SessionStore, read_memories

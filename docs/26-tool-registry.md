@@ -8,7 +8,7 @@ R07 曾经需要手写 HybridRetrieval，专门处理 Search 和 RecallMemory �
 
 ```python
 from dataclasses import dataclass
-from symposion.agent.chat import Session
+from symposion.agent.session import Session
 from symposion.agent.tool_registry import ToolSpec
 from symposion.agent.dialogue import build_request
 from symposion.agent.state import State

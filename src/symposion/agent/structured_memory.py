@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from symposion.agent.profile import MILL_PROFILE, AgentProfile
 
 if TYPE_CHECKING:
-    from symposion.agent.dialogue import Turn
+    from symposion.agent.turn import Turn
 
 
 SUBJECTS = MILL_PROFILE.subjects

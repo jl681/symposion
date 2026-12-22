@@ -12,7 +12,7 @@
 | --- | --- |
 | [AgentProfile](../src/symposion/agent/profile.py) | 不可变的身份配置，可在多个实验中复用。定义标识、显示名、学派、解释指引和预期作者。 |
 | [PhilosopherAgent](../src/symposion/agent/philosopher.py) | 一次实验中的参与者。绑定 Profile、Corpus 和 ModelClient，创建自己的 Session。 |
-| [Session](../src/symposion/agent/chat.py) | 跨轮保留 turns 和可选结构化记忆。即使两个实例使用相同 Profile，也分别创建 Session。 |
+| [Session](../src/symposion/agent/session.py) | 跨轮保留 turns 和可选结构化记忆。即使两个实例使用相同 Profile，也分别创建 Session。 |
 | [State](../src/symposion/agent/state.py) | 一轮内的搜索结果、已读段落和行动预算。下一轮重新创建。 |
 | [Runtime](../src/symposion/agent/runtime.py) | 共享执行规则。检查每个动作能否执行，验证引用是否来自本轮已读段落。 |
 
