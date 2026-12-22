@@ -38,5 +38,7 @@
 | [01.4.5.2.6 · Action Validation & Recovery](27-action-recovery.md) | 非法检索动作如何在同一步重新决策？ |
 | [01.4.5.3.1 · Task Intent Schema & Goal Representation](28-task-intent.md) | 如何判断一轮回答还缺少哪些证据？ |
 | [01.6 · Single Agent 总结](29-single-agent-review.md) | 为什么一次比较用了四次模型决策、六个动作？如何判断任务完成了？ |
+| [02.1.1 · Agent Abstraction & Profile](30-agent-profile.md) | 如何共享 Runtime，同时隔离身份、记忆与证据？ |
+| [02.1.2 · 哲学家语料库](31-philosopher-corpora.md) | 为什么短摘录与完整节段需要不同的引用 ID？ |
 
 下一阶段从[多 Agent 实验设计](mas-experiment.md)开始。暂缓事项见 [TODO](../TODO.md)。

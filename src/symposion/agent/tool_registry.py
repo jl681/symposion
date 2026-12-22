@@ -1,12 +1,14 @@
 """Tool definitions shared by the dialogue schema, parser and runtime."""
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from dataclasses import dataclass, replace
 
 from symposion.agent.actions import (
-    EVIDENCE_SCOPES, RECALL_KINDS, RECALL_SUBJECTS, TEMPORAL_INTENTS,
+    EVIDENCE_SCOPES, RECALL_KINDS, TEMPORAL_INTENTS,
     Answer, AnswerFromMemory, Read, RecallMemory, Search,
 )
+from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.state import Observation, SearchObservation, State
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.retrieval import WORD
@@ -105,8 +107,19 @@ def _decode_answer(args, retrieval):
     return Answer(citations=tuple(keys), **args)
 
 
-def _decode_recall(args, retrieval):
-    return RecallMemory(**args)
+def _check_subject(action, profile):
+    if action.subject not in ("any", *profile.subjects):
+        raise ValueError("Invalid recall subject")
+
+
+def _decode_recall(args, retrieval, *, profile=MILL_PROFILE):
+    action = RecallMemory(**args)
+    _check_subject(action, profile)
+    return action
+
+
+def _validate_recall(state, action, context, *, profile=MILL_PROFILE):
+    _check_subject(action, profile)
 
 
 def _query_key(query):
@@ -208,16 +221,16 @@ def _answer_properties(state):
     }
 
 
-def _recall_memory_properties(state):
+def _recall_memory_properties(state, *, profile=MILL_PROFILE):
     return {
         "query": {"type": "string", "description": "Semantic topic shared by the requested memories."},
         "evidence_scope": {"type": "string", "enum": list(EVIDENCE_SCOPES),
                            "description": "Use dialogue for what was said, including personal views "
                                           "on any topic. Use hybrid only if the question also needs "
-                                          "Mill's writings, e.g. comparing views with Mill."},
-        "subject": {"type": "string", "enum": list(RECALL_SUBJECTS),
+                                          f"{profile.name}'s writings, e.g. comparing views with {profile.name}."},
+        "subject": {"type": "string", "enum": ["any", *profile.subjects],
                     "description": "Whose view, not who spoke. Use user for my views, "
-                                   "mill_agent for the assistant, any if unclear."},
+                                   f"{profile.assistant_id} for the assistant, any if unclear."},
         "temporal_intent": {"type": "string", "enum": list(TEMPORAL_INTENTS),
                             "description": "earliest for original, latest for current, evolution "
                                            "for changes or before/after, relevant otherwise."},
@@ -251,9 +264,20 @@ DEFAULT_TOOLS = ToolRegistry([
     ToolSpec("recall_memory", RecallMemory, "Search older turns once. Use one call for both endpoints.",
              _recall_memory_properties, _recall, requires=frozenset({"memory"}),
              writes=frozenset({"recall_intent", "recalled"}), read_only=True, batch_safe=True,
-             reserve=_recall_reserve, decode=_decode_recall),
+             reserve=_recall_reserve, decode=_decode_recall, validate=_validate_recall),
     ToolSpec("answer_from_memory", AnswerFromMemory,
              "Answer about dialogue only, or state missing evidence.",
              _answer_from_memory_properties, _conversation, requires=frozenset({"dialogue"}),
              terminal=True),
 ])
+
+def tools_for(profile, registry=DEFAULT_TOOLS):
+    """Copy tool definitions and bind recall vocabulary to the selected identity."""
+    specs = []
+    for spec in registry:
+        if spec.action is RecallMemory:
+            spec = replace(spec, properties=partial(_recall_memory_properties, profile=profile),
+                           decode=partial(_decode_recall, profile=profile),
+                           validate=partial(_validate_recall, profile=profile))
+        specs.append(spec)
+    return ToolRegistry(specs)

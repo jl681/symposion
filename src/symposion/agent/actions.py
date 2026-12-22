@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 
-from symposion.agent.structured_memory import SUBJECTS, MemoryKind
+from symposion.agent.structured_memory import MemoryKind
 
-RECALL_SUBJECTS = ("any", *SUBJECTS)
 RECALL_KINDS = ("any", *(kind.value for kind in MemoryKind))
 EVIDENCE_SCOPES = ("dialogue", "hybrid")
 TEMPORAL_INTENTS = ("relevant", "earliest", "latest", "evolution")
@@ -45,7 +44,9 @@ class RecallMemory:
             raise ValueError("Expected a nonempty recall query")
         if not isinstance(self.required_term, str):
             raise ValueError("Expected a string for required_term")
-        for field, choices in (("subject", RECALL_SUBJECTS), ("kind", RECALL_KINDS),
+        if not isinstance(self.subject, str) or not self.subject.strip():
+            raise ValueError("Invalid recall subject")
+        for field, choices in (("kind", RECALL_KINDS),
                                ("temporal_intent", TEMPORAL_INTENTS),
                                ("evidence_scope", EVIDENCE_SCOPES)):
             if getattr(self, field) not in choices:

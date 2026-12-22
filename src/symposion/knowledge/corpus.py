@@ -1,4 +1,4 @@
-"""Passage storage and exact lookup for the Mill corpus."""
+"""Passage storage and exact lookup for a passage corpus."""
 
 import json
 from dataclasses import dataclass
@@ -40,6 +40,7 @@ class Corpus:
         if not self._passages:
             raise ValueError(f"No passages in {directory}")
         self._index = BM25(self._passages)
+        self.authors = frozenset(p.author for p in self._passages.values())
 
     def read(self, passage_id: str) -> Passage:
         return self._passages[passage_id]

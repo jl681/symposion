@@ -2,8 +2,11 @@
 
 A multi-agent system for philosophical dialogue and intellectual exploration.
 
-The current prototype runs one Mill agent with BM25 retrieval and checked
-passage IDs. A retrieval pilot is available. Multi-agent communication is planned.
+The CLI runs Mill with BM25 retrieval and checked passage IDs.
+The [agent API](docs/30-agent-profile.md) binds a profile to a corpus and a private
+in-memory session. Epictetus and Epicurus have [offline excerpts](docs/31-philosopher-corpora.md).
+Run `symposion import-classics --download` to build separate 20-section corpora.
+Multi-agent communication is planned.
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 

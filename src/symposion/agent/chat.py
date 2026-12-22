@@ -11,7 +11,8 @@ from time import monotonic
 from symposion.agent.actions import Answer, Read, RecallMemory, Search
 from symposion.agent.memory import select_history
 from symposion.agent.intent import TaskIntent
-from symposion.agent.tool_registry import DEFAULT_TOOLS, ToolRegistry
+from symposion.agent.tool_registry import ToolRegistry, tools_for
+from symposion.agent.profile import AgentProfile, MILL_PROFILE
 from symposion.agent.dialogue import (
     QUESTION, Turn, add_dialogue_options, demo, execute_turn, setup,
 )
@@ -35,11 +36,14 @@ class Session:
     structured_memory: bool = False
     recall: int = 0
     agentic: bool = False
-    registry: ToolRegistry = field(default_factory=lambda: ToolRegistry(DEFAULT_TOOLS), repr=False)
+    registry: ToolRegistry | None = field(default=None, repr=False)
+    profile: AgentProfile = MILL_PROFILE
     _encoder: MultilingualE5 | None = field(default=None, init=False, repr=False)
     _local_memories: list[Memory] = field(default_factory=list, init=False)
 
     def __post_init__(self):
+        if self.registry is None:
+            self.registry = tools_for(self.profile)
         if self.store is not None:
             self.turns = self.store.load()
 
@@ -60,11 +64,11 @@ class Session:
         # transcript, but use only the current user text for new evidence.
         if self.agentic and not turn.answer.citations:
             turn = Turn(turn.question, Answer("", "", "", ()))
-        candidates = extract_memories(turn, client)
+        candidates = extract_memories(turn, client, profile=self.profile)
         accepted = []
         for index, candidate in enumerate(candidates, start=1):
             try:
-                memory = validate_memory(candidate, turn, turn_id=turn_id)
+                memory = validate_memory(candidate, turn, turn_id=turn_id, profile=self.profile)
             except ValueError as exc:
                 print(f"Rejected memory {index}: {exc}", file=sys.stderr)
                 continue
@@ -113,8 +117,8 @@ class Session:
             raise ValueError("Task intent requires an agentic session")
         if not metrics:
             return self._ask(question, corpus, client, client, trace, script, task_intent=task_intent)
-        answer = Meter(client, agent_id="mill", stage="answer")
-        extraction = Meter(client, agent_id="mill", stage="extraction")
+        answer = Meter(client, agent_id=self.profile.agent_id, stage="answer")
+        extraction = Meter(client, agent_id=self.profile.agent_id, stage="extraction")
         start = monotonic()
         recall_hits = []
         rejected = []
@@ -158,7 +162,7 @@ class Session:
         if self.recall and not self.agentic:
             memories = recall()
         turn = execute_turn(question, corpus, client, history, memories=memories,
-                            agentic=self.agentic, registry=self.registry, on_rejection=on_rejection,
+                            profile=self.profile, agentic=self.agentic, registry=self.registry, on_rejection=on_rejection,
                             task_intent=task_intent, on_goal_check=on_goal_check,
                             recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
@@ -186,13 +190,13 @@ def follow_up(state):
     )
 
 
-def display(answer):
+def display(answer, profile=MILL_PROFILE):
     if not answer.citations:
         print(f"\nConversation > {answer.application}\n")
         return
     sections = (answer.interpretation, answer.application, answer.clarification)
     body = "\n\n".join(section for section in sections if section)
-    print(f"\nMill > {body}\nSources: {', '.join(answer.citations)}\n")
+    print(f"\n{profile.name} > {body}\nSources: {', '.join(answer.citations)}\n")
 
 
 def configure(parser):

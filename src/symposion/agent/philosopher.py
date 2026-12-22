@@ -1,0 +1,35 @@
+"""Bind one philosopher's identity, evidence and conversation to the shared runtime."""
+
+from dataclasses import dataclass, field
+
+from symposion.agent.chat import Session
+from symposion.agent.profile import AgentProfile
+from symposion.knowledge.corpus import Corpus
+from symposion.models.client import ModelClient
+
+
+@dataclass(frozen=True, eq=False)
+class PhilosopherAgent:
+    profile: AgentProfile
+    corpus: Corpus
+    model: ModelClient
+    window_size: int | None = None
+    structured_memory: bool = False
+    recall: int = 0
+    session: Session = field(init=False, repr=False)
+
+    def __post_init__(self):
+        author = self.profile.corpus_author or self.profile.name
+        if self.corpus.authors != {author}:
+            raise ValueError(f"Expected a corpus authored only by {author}")
+        if self.window_size is not None and self.window_size < 1:
+            raise ValueError("Expected a positive window size")
+        if self.recall < 0 or (self.recall and not self.window_size):
+            raise ValueError("Recall requires a history window and a nonnegative count")
+        session = Session(profile=self.profile, agentic=True, window_size=self.window_size,
+                          structured_memory=self.structured_memory, recall=self.recall)
+        object.__setattr__(self, "session", session)
+
+    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None):
+        return self.session.ask(question, self.corpus, self.model, trace=trace,
+                                metrics=metrics, task_intent=task_intent)

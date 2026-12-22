@@ -5,8 +5,9 @@ from dataclasses import asdict, fields
 
 from symposion.agent.dialogue import Turn
 from symposion.agent.policy import tool
+from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.structured_memory import (
-    SOURCE_FIELDS, SUBJECTS, Commitment, MemoryCandidate, MemoryKind,
+    SOURCE_FIELDS, Commitment, MemoryCandidate, MemoryKind,
 )
 from symposion.models.client import ModelClient
 
@@ -25,19 +26,19 @@ that reply. Do not store meta-comments about what the agent found or failed to f
 For a revision preserve the user's full correction, including limits and negation.
 Do not split a single point into redundant excerpts. Use only the listed commitment
 values. Conditional language alone does not imply endorsement.
-subject identifies whose view is expressed. Distinguish mill_agent (assistant)
-from mill (historical figure). A report about Mill is reported, not verified.
+subject identifies whose view is expressed. Distinguish {assistant_id} (assistant)
+from {agent_id} (historical figure). A report about {name} is reported, not verified.
 Use endorsed only for explicit endorsement, tentative for qualified views,
 hypothetical for suppositions, reported for attributed views and unknown when
 uncertain. A question alone never establishes endorsement. Omit ambiguous
 fragments that require missing context. Do not infer revisions across turns."""
 
 
-def build_extraction_request(turn: Turn, model: str) -> dict:
+def build_extraction_request(turn: Turn, model: str, *, profile=MILL_PROFILE) -> dict:
     properties = {
         "kind": {"type": "string", "enum": [kind.value for kind in MemoryKind]},
         "quote": {"type": "string"},
-        "subject": {"type": "string", "enum": list(SUBJECTS)},
+        "subject": {"type": "string", "enum": list(profile.subjects)},
         "commitment": {"type": "string", "enum": [c.value for c in Commitment]},
         "source_field": {"type": "string", "enum": list(SOURCE_FIELDS)},
     }
@@ -46,7 +47,8 @@ def build_extraction_request(turn: Turn, model: str) -> dict:
     return {
         "model": model,
         "messages": [
-            {"role": "system", "content": INSTRUCTIONS},
+            {"role": "system", "content": INSTRUCTIONS.format(
+                assistant_id=profile.assistant_id, agent_id=profile.agent_id, name=profile.name)},
             {"role": "user", "content": json.dumps(asdict(turn), ensure_ascii=False)},
         ],
         "tools": [tool("record_memories", "Propose excerpts from this turn.", {
@@ -83,6 +85,6 @@ def parse_candidates(response: dict) -> list[MemoryCandidate]:
     return result
 
 
-def extract_memories(turn: Turn, client: ModelClient) -> list[MemoryCandidate]:
-    request = build_extraction_request(turn, client.model)
+def extract_memories(turn: Turn, client: ModelClient, *, profile=MILL_PROFILE) -> list[MemoryCandidate]:
+    request = build_extraction_request(turn, client.model, profile=profile)
     return parse_candidates(client.complete(request))

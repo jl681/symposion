@@ -4,8 +4,9 @@
 
 ## First experiment
 
-Can a sincere promise be morally binding when keeping it would cause harm?
-Give three agents the same question and separate, curated passage packs. Start with Kant, Mill and Aristotle. Treat each contribution as a reconstruction. A reader should be able to inspect the passage and challenge the interpretation.
+Can a perfectly virtuous person be happy despite lifelong suffering?
+Give Epictetus and Epicurus the same question and separate, curated passage packs.
+Leave the answer open in both profiles. Reserve the promise-and-harm question for a later comparison of Kant, Mill and Aristotle. Treat each contribution as a reconstruction. A reader should be able to inspect the passage and challenge the interpretation.
 
 The first product is a transcript with a map of contested premises and one follow-up question the reader can answer. Preserve minority arguments. A vote cannot establish textual fidelity.
 
