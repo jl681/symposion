@@ -60,7 +60,7 @@ class IndependentTests(unittest.TestCase):
     def test_foreign_citation_fails_one_opening(self):
         calls = opening(self.keys[0], 3)
         calls[-1] = opening(self.keys[1], 3)[-1]
-        self.client.complete.side_effect = calls + opening(self.keys[1], 4)
+        self.client.complete.side_effect = calls + [calls[-1]] + opening(self.keys[1], 4)
         first, second = run_independent("Pain?", self.roster, self.client)
         self.assertIn("Unread citation", first.error)
         self.assertIsNone(first.answer)

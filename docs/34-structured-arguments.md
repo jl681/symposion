@@ -1,0 +1,79 @@
+# 02.3.1 · 结构化论证表示
+
+固定三轮流程仍是 02.2 的文本基线。结构化模式只增加一层论证图，不改变 `opening → objection → reply` 的轮次、目标校验和结束条件。
+
+设计背景与真实试跑分析见[我们为什么把哲学发言拆成论证图](35-argument-design-rationale.md)。
+
+## 运行离线预览
+
+在仓库根目录运行：
+
+```sh
+symposion debate --topology decentralized --structured-arguments --metrics
+```
+
+加入 `--live` 后由模型生成结构化论证，并可用 `--transcript` 保存记录：
+
+```sh
+symposion debate --topology decentralized --structured-arguments --live --metrics --transcript runs/structured-01.jsonl
+```
+
+离线脚本用一段已读原著构造示例图。结构化模式下，模型只提交论证图与目标引用，不再提交自由正文。
+
+## 图结构
+
+`Argument` 由节点和推论组成：
+
+- `ArgumentNode`：局部 ID、`role`（`thesis` / `premise` / `assumption` / `question`）、`basis`（`textual` / `interpretation` / `application`）、单句命题和逐节点 `citations`。
+- `Inference`：局部 ID、非空 `premises`、`conclusion` 和非空 `warrant`。
+
+例如一条消息的公共 `body` 由结构确定性渲染为：
+
+```text
+[t1] thesis/interpretation: Suppressing an opinion is unjustified.
+[p1] premise/textual [mill_p1]: Mill warns that opinion may be true.
+[a1] assumption/interpretation: People can always err.
+[q1] question/interpretation: Who decides whether an opinion is false?
+[i1] inference [p1], [a1] -> [t1]: Fallibility blocks justified suppression.
+```
+
+程序在提交前检查结构不变量：ID 唯一且形如 `t1`（避免与含下划线的原著 ID 冲突）；恰好一个 `thesis`；至少一条支持 `thesis` 的推论；无悬空引用、无环；所有非 `question` 节点都通向 `thesis`；`textual` 节点必须有引用；同一节点内的引用不重复，所有节点引用都来自本轮实际读过，至少一个非问题节点带引用。
+
+`StructuredAnswer` 不含自由文本字段，`citations` 由节点引用去重派生。`DebateMessage` 在结构化消息上强制 `body == argument.render()` 且 `passage_ids == argument.passage_ids`，因此无法在结构之外夹带未声明主张。
+
+## 定位对方的具体论点
+
+后续发言通过 `target_refs` 指向目标消息中的前提、假设或推论 ID，例如 `["p1"]` 或 `["i1"]`。程序检查引用确实存在于目标消息的论证图中，且目标对当前接收者可见；无效目标会被要求在同一次修正中重写。`target_message_id` 仍由固定的三轮协议决定，02.3.1 尚未让 Agent 自主选择交流行为。
+
+固定三轮协议不允许仅指向 thesis 或 question，也不接受合法与非法目标混用。模型收到的结构化 Inbox 保留论证图和消息元数据，省略可从图还原的 body、passage_ids。CLI 与 transcript 仍保留完整内容。
+
+## 如何读指标
+
+每次结构化发言的 metrics 都记录以下字段。
+
+- `first_pass_valid` 表示首次答案是否通过。脚本预览和未进入答案校验的失败为 null，计算首次通过率时排除这些记录，并单独报告未完成次数。
+- `correction_count` 和 `correction_reasons` 记录触发答案修正的次数和原因，不计检索重试。
+- `recovered` 表示触发修正后是否成功完成发言。未修正时为 null，计算恢复率时只统计触发修正的发言。
+
+## 保存与回放
+
+新 transcript 每行增加：
+
+- `protocol`：`text` 或 `structured`
+- `argument_schema_version`：结构化模式为 `1`
+
+旧 JSONL 行没有这些字段和 `argument`/`target_refs` 时仍按原文本消息解析。结构化消息保存嵌套 `argument`，按 `round_id` 重建 Inbox 时同时校验目标消息与目标节点/推论引用。
+
+## 边界
+
+离线测试验证的是结构合法性、渲染唯一来源、私有边界、修正路径与回放。它不能证明节点忠实表达了发言、角色和 warrant 合理、引文真的支持该节点，也不能证明同伴实际使用了节点 ID。这些语义忠实度和下游可用性评估仍见 [TODO](../TODO.md)。
+
+## 跟着代码读
+
+1. [argument.py](../src/symposion/mas/argument.py) 定义节点、推论、图级校验和确定性渲染。
+2. [actions.py](../src/symposion/agent/actions.py) 的 `StructuredAnswer` 把结构作为唯一内容来源。
+3. [tool_registry.py](../src/symposion/agent/tool_registry.py) 提供结构化 `answer` 工具 schema、解码器与校验；`tools_for(structured=True)` 切换模式。
+4. [dialogue.py](../src/symposion/agent/dialogue.py) 构造结构化提示，检查本轮已读引用、目标 ID 和追问节点，并复用一次修正。
+5. [messages.py](../src/symposion/mas/messages.py) 校验结构化消息的渲染正文、聚合引用与目标引用。
+6. [decentralized.py](../src/symposion/mas/decentralized.py) 在结构化模式下只提交结构化回答并记录图；[debate.py](../src/symposion/mas/debate.py) 增加命令行开关、离线示例和 transcript 版本字段。
+7. [论证与消息测试](../tests/test_argument.py) 和 [结构化交换测试](../tests/test_structured_exchange.py) 覆盖拒绝路径、请求隔离、修正与回放。

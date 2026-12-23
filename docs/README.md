@@ -41,5 +41,8 @@
 | [02.1.1 · Agent Abstraction & Profile](30-agent-profile.md) | 如何共享 Runtime，同时隔离身份、记忆与证据？ |
 | [02.1.2 · 哲学家语料库](31-philosopher-corpora.md) | 为什么短摘录与完整节段需要不同的引用 ID？ |
 | [02.1.3 · 独立开场与调度](32-independent-openings.md) | 顺序执行时，怎样保证后发言者看不到前一份回答？ |
+| [02.2 · 消息协议与通信](33-message-protocol.md) | 为什么收到的质疑可以指向自己的开场？ |
+| [02.3.1 · 结构化论证表示](34-structured-arguments.md) | 为什么结构合法不等于论证忠实？同伴如何指认具体前提？ |
+| [02.3.1 · 论证图的设计依据](35-argument-design-rationale.md) | 从文本辩论到论证图，为什么要给推论单独分配 ID？ |
 
-下一阶段从[多 Agent 实验设计](mas-experiment.md)开始。暂缓事项见 [TODO](../TODO.md)。
+实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

@@ -3,7 +3,7 @@
 import json
 import sys
 
-from symposion.agent.actions import ActionBatch, Answer, Read, Search
+from symposion.agent.actions import ActionBatch, Answer, Read, Search, StructuredAnswer
 from symposion.agent.execution import compatible
 from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidAnswer
 
@@ -28,7 +28,8 @@ def parse_action(response, *, retrieval=False, trace=False, agentic=False, regis
         raise ValueError(f"No complete tool action ({summary})")
 
     actions = {spec.name: spec for spec in registry
-               if agentic or spec.action in (Read, Answer) or (retrieval and spec.action is Search)}
+               if agentic or spec.action in (Read, Answer, StructuredAnswer)
+               or (retrieval and spec.action is Search)}
     try:
         functions = [call["function"] for call in calls]
         names = [fn["name"] for fn in functions]
@@ -57,7 +58,7 @@ def parse_action(response, *, retrieval=False, trace=False, agentic=False, regis
 
 def _parse_function(function, spec, retrieval):
     name = spec.name
-    argument_error = InvalidAnswer if spec.action is Answer else ValueError
+    argument_error = InvalidAnswer if spec.action in (Answer, StructuredAnswer) else ValueError
     raw = function.get("arguments")
     try:
         args = json.loads(raw) if isinstance(raw, str) else raw

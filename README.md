@@ -9,7 +9,10 @@ Run `symposion import-classics --download` to build separate 20-section corpora.
 Run `symposion debate --metrics` for a scripted retrieval preview. After import,
 use `symposion debate --live --metrics "Can virtue alone secure happiness?"`
 for [independent openings](docs/32-independent-openings.md) with the configured model.
-Each author receives the same question in a fresh session. No peer messages are exchanged.
+For a two-author [exchange](docs/33-message-protocol.md), run
+`symposion debate --topology decentralized --live --metrics --transcript runs/exchange.jsonl`.
+Add `--structured-arguments` for the typed [argument graph protocol](docs/34-structured-arguments.md).
+Omit `--live` for a scripted preview. Use a new transcript path for each run.
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 

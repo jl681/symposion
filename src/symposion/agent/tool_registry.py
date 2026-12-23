@@ -6,12 +6,13 @@ from dataclasses import dataclass, replace
 
 from symposion.agent.actions import (
     EVIDENCE_SCOPES, RECALL_KINDS, TEMPORAL_INTENTS,
-    Answer, AnswerFromMemory, Read, RecallMemory, Search,
+    Answer, AnswerFromMemory, Read, RecallMemory, Search, StructuredAnswer,
 )
 from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.state import Observation, SearchObservation, State
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.retrieval import WORD
+from symposion.mas.argument import Argument, ArgumentBasis, NodeRole, is_argument_id
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,25 @@ def _decode_answer(args, retrieval):
     return Answer(citations=tuple(keys), **args)
 
 
+def _decode_structured_answer(args, retrieval):
+    if set(args) != {"argument", "target_refs"}:
+        raise InvalidAnswer("Expected answer.argument and answer.target_refs")
+    try:
+        argument = Argument.from_dict(args["argument"])
+    except (ValueError, TypeError, KeyError) as exc:
+        raise InvalidAnswer(f"Invalid structured argument: {exc}") from exc
+    refs = args["target_refs"]
+    if not isinstance(refs, list) or any(not is_argument_id(ref) for ref in refs):
+        raise InvalidAnswer("Expected target_refs as a list of node or inference IDs")
+    if len(set(refs)) != len(refs):
+        raise InvalidAnswer("Duplicate IDs in target_refs")
+    return StructuredAnswer(
+        clarification="", interpretation="", application="",
+        citations=argument.passage_ids, argument=argument,
+        target_refs=tuple(refs),
+    )
+
+
 def _check_subject(action, profile):
     if action.subject not in ("any", *profile.subjects):
         raise ValueError("Invalid recall subject")
@@ -176,13 +196,28 @@ def _recall(state, action, context):
     return dict(recall_intent=action, recalled=context.recall(action))
 
 
-def _answer(state, action, context):
-    keys = action.citations
+def validate_citations(state, keys):
     if not keys or len(set(keys)) != len(keys):
-        raise ValueError("Expected distinct, nonempty citations")
+        raise InvalidAnswer("Expected distinct, nonempty citations")
     for key in keys:
         if key not in state.read_ids:
-            raise ValueError(f"Unread citation: {key}")
+            raise InvalidAnswer(f"Unread citation: {key}")
+
+
+def _answer(state, action, context):
+    validate_citations(state, action.citations)
+    return action
+
+
+def _validate_structured_answer(state, action, context):
+    try:
+        action.argument.validate_citations(state.read_ids)
+    except ValueError as exc:
+        raise InvalidAnswer(str(exc)) from exc
+
+
+def _structured_answer(state, action, context):
+    _validate_structured_answer(state, action, context)
     return action
 
 
@@ -218,6 +253,45 @@ def _answer_properties(state):
         "citations": {"type": "array", "items": {
             "type": "string", "enum": sorted(state.read_ids),
         }},
+    }
+
+
+def _strict_object(properties):
+    return {"type": "object", "properties": properties,
+            "required": list(properties), "additionalProperties": False}
+
+
+def _structured_answer_properties(state):
+    node = _strict_object({
+        "id": {"type": "string",
+               "description": "Local ID: one lowercase letter followed by digits, e.g. t1, p1, a1, q1."},
+        "role": {"type": "string", "enum": [role.value for role in NodeRole],
+                 "description": "Exactly one thesis; other claims are premise or assumption; question holds an open question."},
+        "basis": {"type": "string", "enum": [basis.value for basis in ArgumentBasis],
+                  "description": "textual quotes a source; interpretation reconstructs a view; application applies it to the question."},
+        "text": {"type": "string", "description": "One self-contained sentence in the user's language."},
+        "citations": {"type": "array", "items": {
+            "type": "string", "enum": sorted(state.read_ids),
+        }, "description": "Passage IDs read this turn; required for textual nodes."},
+    })
+    inference = _strict_object({
+        "id": {"type": "string",
+               "description": "Local ID distinct from node IDs, e.g. i1."},
+        "premises": {"type": "array", "items": {"type": "string"},
+                     "description": "Nonempty distinct premise node IDs."},
+        "conclusion": {"type": "string", "description": "Conclusion node ID."},
+        "warrant": {"type": "string",
+                    "description": "Why the premises support the conclusion."},
+    })
+    return {
+        "argument": _strict_object({
+            "nodes": {"type": "array", "items": node},
+            "inferences": {"type": "array", "items": inference},
+        }),
+        "target_refs": {
+            "type": "array", "items": {"type": "string"},
+            "description": "Node or inference IDs in target_message_id addressed by this response; [] for an opening.",
+        },
     }
 
 
@@ -271,10 +345,23 @@ DEFAULT_TOOLS = ToolRegistry([
              terminal=True),
 ])
 
-def tools_for(profile, registry=DEFAULT_TOOLS):
+STRUCTURED_ANSWER = ToolSpec(
+    "answer", StructuredAnswer,
+    "Submit the whole contribution as a typed argument graph and target references. "
+    "Include one thesis, premises, assumptions or questions, and inferences with warrants. "
+    "Cite only passages read this turn; textual nodes require citations.",
+    _structured_answer_properties, _structured_answer,
+    requires=frozenset({"evidence"}), terminal=True, corpus_tool=True,
+    validate=_validate_structured_answer, decode=_decode_structured_answer,
+)
+
+
+def tools_for(profile, registry=DEFAULT_TOOLS, *, structured=False):
     """Copy tool definitions and bind recall vocabulary to the selected identity."""
     specs = []
     for spec in registry:
+        if structured and spec.action is Answer:
+            spec = STRUCTURED_ANSWER
         if spec.action is RecallMemory:
             spec = replace(spec, properties=partial(_recall_memory_properties, profile=profile),
                            decode=partial(_decode_recall, profile=profile),
