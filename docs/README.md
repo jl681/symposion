@@ -2,6 +2,8 @@
 
 在仓库根目录激活虚拟环境（`source .venv/bin/activate`），首次运行请执行 `python -m pip install -e .`。通过 `symposion --help` 查看命令。详见[安装说明](../README.md#quick-start)。
 
+想从用户提问一路跟到两位哲学家回应，可以先读[项目执行流程总览](46-debate-execution-walkthrough.md)。
+
 复习 Phase 01 可以先看 [Single Agent 总结](29-single-agent-review.md)，跟着一次真实的 R07 运行回看各模块。第一次阅读按顺序走。复习时可以先回答右栏问题，再打开章节核对。
 
 | 章节 | 自测 |
@@ -47,5 +49,12 @@
 | [02.3.2 · 同伴论证理解](36-peer-understanding.md) | 怎样分辨读错对方和回答时混淆立场？ |
 | [02.3.3 · 自主选择对话行为](37-dialogue-act-selection.md) | 理解对方后，应该反驳、认同，还是先澄清？ |
 | [02.3.4 · 立场修订](38-belief-revision.md) | 如何区分澄清、收窄和撤回，并在整轮成功后更新立场？ |
+| [02.3.5 · 动态终止](39-dynamic-termination.md) | 如何识别重复追问，何时把问题交还用户？ |
+| [02.4 · 中心化辩论](40-centralized-debate.md) | 主持人如何选定争点，程序如何控制消息可见性？ |
+| [02.4 · 从去中心化到中心化](41-from-decentralized-to-centralized.md) | 双方已经能互相回应，为什么还要引入 Chair？ |
+| [02.4.4.1 · 统一消息协议](42-unified-message-protocol.md) | 主持任务和同行发言怎样共用消息头，同时保留观点来源？ |
+| [02.4.4.2 · 统一收件箱与消息路由](43-unified-inbox-routing.md) | 同一份消息记录如何按拓扑、收件人和轮次生成不同的 Inbox？ |
+| [02.4.4.3 · Agent Context](44-agent-context.md) | 如何让主持任务跨步骤保留，同时避免它被记录为用户原话？ |
+| [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 如何让三种拓扑共享轮次执行与失败处理，同时保留各自的决策？ |
 
 实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

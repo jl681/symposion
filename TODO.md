@@ -30,14 +30,40 @@
 - [x] **02.3.3 · Live pilot**. Reviewed acts-01, including decisions, target alignment, follow-up questions and cost.
 - [x] **02.3.4 · Private belief revision**. Offline tests cover five operations, public statement checks, retries, round commits and isolation.
 - [x] **02.3.4.6 · Live pilot**. Reviewed beliefs-02. All six snapshots committed after one repair each. Verified four state transitions and peer targets.
-- [ ] **02.3.5.1 · Repeated clarification**. Detect unresolved user assumptions without suppressing new arguments on a repeated question.
+- [x] **02.3.5.1 · Repeated clarification**. Detect unresolved user assumptions without suppressing new arguments on a repeated question.
+- [x] **02.3.5.6.1 · First live run**. Confirmed fallback and atomic failure in termination-01.
+- [x] **02.3.5.6.2 · Evaluator replay**. Capture rejected status and references, then replay committed rounds independently.
+- [ ] **02.6.2 · Retrieval and revision audit**. Inspect repeated search exhaustion in 3-epicurus and compare 2-epicurus retain with its new conditional answer.
+- [x] **02.3.5.6.6 · Live comparison**. Reviewed replays 01–04. Neither version stopped.
+- [x] **02.3.5.6.7 · Reference constraints and uncertainty**. Verified dynamic enums and separate continuation reasons offline.
+- [ ] **02.6.2 / 02.6.3 · Deferred termination evaluation**. Replay the same cases after enum constraints. Measure semantic stops, false stops, missed stops, invalid references, uncertainty and cost under matched budgets.
+- [x] **02.4.3 · Chair pilot**. Reviewed centralized-01 and verified both excerpts against opening nodes.
+- [x] **02.4.4.1 · Unified message protocol**. Verified shared headers, assignment boundaries and legacy records offline. See [lesson](docs/42-unified-message-protocol.md).
+- [x] **02.4.4.2 · Unified inbox and routing**. Verified topology boundaries, source checks, atomic delivery and legacy replay offline. See [lesson](docs/43-unified-inbox-routing.md).
+- [x] **02.4.4.3 · Agent context**. Verified recipient and round checks, chair assignment repair, peer targets and original question retention offline. See [lesson](docs/44-agent-context.md).
+- [x] **02.4.4.4 · Shared orchestration runtime**. Verified preflight, partial results, publication boundaries and scripted topology runs offline. See [lesson](docs/45-shared-orchestration-runtime.md).
+- [ ] **02.6.2 · Challenge validity**. Check whether counterexamples satisfy the target assumptions and contradict the conclusion. Compare 2-epicurus/t1 with p3 in centralized-01.
+- [ ] **02.6.2 · Progress evaluator**. Measure invalid references and uncertain classifications across repeated paired trials.
+- [ ] **02.3.5.6 · Live verification**. Replay termination-01 and beliefs-02 with schema v2. Check shared ambiguity, classification and an actual semantic stop.
+- [x] **02.3.5.6.4 · Live replay**. Reviewed both reports and costs.
+- [x] **02.3.5.6.5 · Assessment consistency**. Verified typed changes and derived progress status offline.
+- [ ] **02.3.5 · Additional budgets**. Track token and elapsed time limits across speakers and evaluator calls.
 - [ ] **02.6.2 · Repair dependence and drift**. Compare first-pass validity with recovery across topics. Check whether 3-epictetus/a1 adds a claim about choice under the clarify label and whether 3-epicurus preserves the conditions for tranquility.
 - [ ] **02.6.2 · Revision semantics**. Check attribution of opening assumptions and dependent claims after withdrawal. Contrast paraphrase, explicit qualifications and genuinely narrower scope.
 - [ ] **02.6.2 · Act selection and repair**. Vary topics and focus IDs, check reading polarity across fields, goal execution and preserved qualifications after repair. Compare explicit question targets with implicit replies.
-- [ ] Scope persisted sessions by identity before enabling shared storage for different philosophers.
 - [ ] **01.4.5.3.2–3 · Explicit routing and task constraints**. Revisit with the centralized coordinator. Keep the existing optional TaskIntent schema. Compare task-level evidence requirements with step-level tool choices and define how to report missing evidence.
 - [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.
 - [ ] **01.4.5.5 · Active clarification**. Design when to ask for clarification and how to resume the original goal after a reply. Test ambiguous and already clear questions.
+
+## 02.7 · MAS Memory
+
+Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are complete. Keep fresh runs isolated by default. See [plan](plan.md).
+
+- [ ] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
+- [ ] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Restore private sessions and committed rounds on explicit resume.
+- [ ] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
+- [ ] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Inject only authorized memories into AgentContext and check Inbox boundaries.
+- [ ] **02.7.5 · Evaluation** — Test restart, fresh-run isolation, cross-user and cross-agent leakage, attribution and stale beliefs. Compare continuity and cost against the in-memory baseline.
 
 ## 01.3.6 · Human review of retrieval evaluation
 

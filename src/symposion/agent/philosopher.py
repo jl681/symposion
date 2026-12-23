@@ -32,6 +32,8 @@ class PhilosopherAgent:
                           structured_memory=self.structured_memory, recall=self.recall)
         object.__setattr__(self, "session", session)
 
-    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, script=None, inbox=()):
+    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, script=None, inbox=(),
+            agent_context=None):
         return self.session.ask(question, self.corpus, self.model, trace=trace,
-                                metrics=metrics, task_intent=task_intent, script=script, inbox=inbox)
+                                metrics=metrics, task_intent=task_intent, script=script, inbox=inbox,
+                                agent_context=agent_context)

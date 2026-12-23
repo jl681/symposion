@@ -12,9 +12,12 @@ from symposion.knowledge.corpus import Corpus
 from symposion.mas.argument import (
     ARGUMENT_SCHEMA_VERSION, Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
 )
+from symposion.mas.termination import TerminationPolicy
+from symposion.mas.centralized import CHALLENGES, run_centralized
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.messages import MessageKind, allowed_target_refs
-from symposion.mas.independent import Participant, run_independent
+from symposion.mas.independent import run_independent
+from symposion.mas.runtime import Participant
 from symposion.models.client import ModelClient, add_model_options
 from symposion.paths import PACKAGE, ROOT
 
@@ -90,11 +93,54 @@ def structured_exchange_demo(kind, inbox):
     return decide
 
 
+def centralized_debate(args, participants, client):
+    def preview(task):
+        return structured_exchange_demo(MessageKind.OPENING if task is None else MessageKind.RESPONSE, ())
+
+    openings, plan, replies = run_centralized(
+        args.question, participants, client, trace=args.trace,
+        script_factory=None if args.live else preview)
+    rows = []
+    for round_id, results in enumerate((openings, replies), 1):
+        if round_id == 2 and plan:
+            print("Chair |", plan.error or plan.reason)
+            for task in plan.assignments:
+                print(f"{task.recipient} ← {task.source_message}/{task.source_node} | "
+                      f"{CHALLENGES[task.challenge]} {task.excerpt}")
+            if args.metrics:
+                print(json.dumps(plan.metrics), file=sys.stderr)
+            rows.append(dict(stage="assignment", chair=plan.transcript()))
+        for result in results:
+            stage = result.metrics["stage"]
+            print(f"Round {round_id} | {stage} | {result.agent_id}")
+            rows.append(dict(stage=stage, id=f"{round_id}-{result.agent_id}",
+                             round_id=round_id, result=asdict(result)))
+            if args.metrics:
+                print(json.dumps(result.metrics), file=sys.stderr)
+            if result.error:
+                print(result.error, file=sys.stderr)
+            else:
+                display(result.answer, PROFILES[result.agent_id])
+    if args.transcript:
+        args.transcript.parent.mkdir(parents=True, exist_ok=True)
+        with args.transcript.open("x", encoding="utf-8") as stream:
+            for row in rows:
+                row.update(question=args.question, topology=args.topology, live=args.live,
+                           provider=args.provider, argument_schema_version=ARGUMENT_SCHEMA_VERSION)
+                print(json.dumps(row, ensure_ascii=False), file=stream)
+    if not plan or plan.error or any(r.error for r in replies):
+        raise SystemExit(1)
+
+
 def configure(parser):
     add_model_options(parser)
     parser.add_argument("question", nargs="?", default=QUESTION)
     parser.add_argument("--agents", nargs="+", choices=PROFILES, default=["epictetus", "epicurus"])
-    parser.add_argument("--topology", choices=["independent", "decentralized"], default="independent")
+    parser.add_argument("--topology", choices=["independent", "decentralized", "centralized"], default="independent")
+    parser.add_argument("--dynamic-termination", action="store_true",
+                        help="Assess progress after completed dialogue rounds")
+    parser.add_argument("--min-rounds", type=int, help="First eligible round including opening (default 2)")
+    parser.add_argument("--max-rounds", type=int, help="Hard limit including opening (default 5)")
     parser.add_argument("--belief-revision", action="store_true",
                         help="Track private debate commitments before selecting dialogue acts")
     parser.add_argument("--dialogue-acts", action="store_true",
@@ -103,7 +149,7 @@ def configure(parser):
                         help="Read one peer argument privately before each structured response")
     parser.add_argument("--structured-arguments", action="store_true",
                         help="Use typed argument graphs instead of flat message text in decentralized exchange")
-    parser.add_argument("--transcript", type=Path, help="Save a new decentralized JSONL transcript")
+    parser.add_argument("--transcript", type=Path, help="Save a new debate JSONL transcript")
     parser.add_argument("--directory", type=Path, help="Corpus root with one directory per agent ID")
     parser.add_argument("--metrics", action="store_true", help="Write per-agent metrics to stderr")
     parser.add_argument("--trace", action="store_true", help="Show model requests and tool schemas")
@@ -111,16 +157,29 @@ def configure(parser):
 
 
 def main(args):
+    termination = None
+    if args.dynamic_termination:
+        if not args.dialogue_acts:
+            args.parser.error("--dynamic-termination requires --dialogue-acts")
+        limits = {k: getattr(args, k) for k in ("min_rounds", "max_rounds") if getattr(args, k) is not None}
+        try:
+            termination = TerminationPolicy(**limits)
+        except ValueError as exc:
+            args.parser.error(str(exc))
+    elif args.min_rounds is not None or args.max_rounds is not None:
+        args.parser.error("Round limits require --dynamic-termination")
     if args.belief_revision and not args.dialogue_acts:
         args.parser.error("--belief-revision requires --dialogue-acts")
     if args.dialogue_acts and not args.peer_understanding:
         args.parser.error("--dialogue-acts requires --peer-understanding")
     if args.peer_understanding and not args.structured_arguments:
         args.parser.error("--peer-understanding requires --structured-arguments")
-    if args.transcript and args.topology != "decentralized":
-        args.parser.error("--transcript requires --topology decentralized")
-    if args.structured_arguments and args.topology != "decentralized":
-        args.parser.error("--structured-arguments requires --topology decentralized")
+    if args.topology == "centralized" and args.peer_understanding:
+        args.parser.error("Peer reading and dialogue acts require decentralized exchange")
+    if args.transcript and args.topology == "independent":
+        args.parser.error("--transcript requires decentralized or centralized debate")
+    if args.structured_arguments and args.topology == "independent":
+        args.parser.error("--structured-arguments requires decentralized or centralized debate")
     if args.transcript and args.transcript.exists():
         args.parser.error("Transcript already exists. Choose a new path.")
     if not args.live and args.question != QUESTION:
@@ -145,6 +204,9 @@ def main(args):
                                  "or specify --directory.")
             participants.append(Participant(PROFILES[key], Corpus(path)))
         client = ModelClient.configure(args.provider, args.model, live=args.live)
+        if args.topology == "centralized":
+            centralized_debate(args, participants, client)
+            return
         if args.topology == "decentralized":
             script_factory = None
             if not args.live:
@@ -155,7 +217,7 @@ def main(args):
                                        structured=args.structured_arguments,
                                        peer_understanding=args.peer_understanding,
                                        dialogue_acts=args.dialogue_acts,
-                                       belief_revision=args.belief_revision)
+                                       belief_revision=args.belief_revision, termination=termination)
             results = [event.result for event in events]
             if args.transcript:
                 args.transcript.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +228,10 @@ def main(args):
                                    argument_schema_version=(
                                        ARGUMENT_SCHEMA_VERSION if args.structured_arguments else None),
                                    live=args.live, provider=args.provider, **asdict(event))
+                        if termination:
+                            row["termination_policy"] = asdict(termination)
+                        if event.termination is None:
+                            row.pop("termination")
                         if args.belief_revision:
                             row["belief_revision"] = True
                         else:
@@ -212,5 +278,21 @@ def main(args):
             print(f"{result.agent_id} failed: {result.error}", file=sys.stderr)
         else:
             display(result.answer, PROFILES[result.agent_id])
+        if termination and event.termination:
+            check = event.termination
+            if args.metrics and check.metrics:
+                print(json.dumps(check.metrics), file=sys.stderr)
+            if check.error:
+                print(f"Progress check failed, continuing: {check.error}", file=sys.stderr)
+            if check.assessment:
+                print(f"Progress | {check.assessment.status} | {check.assessment.reason}")
+                for change in check.assessment.changes:
+                    print(f"Change | {change.ref} | {change.kind} | {change.summary}")
+            if check.policy_reason:
+                print("Continuing |", check.policy_reason)
+            if check.stop_reason:
+                print(f"Debate stopped | {check.stop_reason} | Round {event.round_id}")
+                if check.question_for_user:
+                    print("Question for user |", check.question_for_user)
     if any(r.error for r in results):
         raise SystemExit(1)

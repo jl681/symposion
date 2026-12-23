@@ -15,6 +15,8 @@ Add `--structured-arguments` for the typed [argument graph protocol](docs/34-str
 Add `--peer-understanding` with structured arguments for a [private reading](docs/36-peer-understanding.md) before each objection and reply.
 Add `--dialogue-acts` to that configuration to [choose how to respond](docs/37-dialogue-act-selection.md) after reading the peer.
 Add `--belief-revision` with dialogue acts to [track private commitments](docs/38-belief-revision.md) across completed rounds.
+Add `--dynamic-termination --min-rounds 2 --max-rounds 5` with dialogue acts for [progress checks and bounded rounds](docs/39-dynamic-termination.md). The opening counts as round one.
+Run `symposion debate --topology centralized --metrics` for a [two-round chair-led debate](docs/40-centralized-debate.md). The chair selects one peer claim and challenge per speaker.
 Omit `--live` for a scripted preview. Use a new transcript path for each run.
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)

@@ -1,0 +1,204 @@
+# 从点击 Send 到两位哲学家回应：Symposion 执行流程
+
+> 如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？
+
+假设你在 UI 中选中 Epictetus、Epicurus、Centralized 和 DeepSeek Flash，输入这个问题，点击 **Send**。这次操作会启动一场讨论。两位哲学家先各自作答，Chair 从两份开场中选出值得追问的论点，再请双方回应。
+
+本文按 **02.4.4 重构后的代码** 追踪调用路径。UI 是帮助理解的设想，当前入口是 CLI。文中的论点、动作序列和调用次数来自重构前的真实记录 `runs/centralized-01.jsonl`。即使本地没有这份记录，也可以通过文末的离线命令走一遍流程。
+
+## 1. 先看一场讨论，再放大一次发言
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant E as Debate entry
+    participant T as Centralized policy
+    participant R as OrchestrationRuntime
+    participant A as Epictetus
+    participant B as Epicurus
+    participant C as Chair
+    U->>E: Send question and settings
+    E->>T: run_centralized
+    T->>R: run_round opening
+    R->>A: Original question, empty inbox
+    A-->>R: StageResult
+    R->>B: Original question, empty inbox
+    B-->>R: StageResult
+    R-->>T: RoundResult and committed openings
+    T->>C: Two public arguments
+    C-->>T: ChairResult with two assignments
+    T->>R: run_round response
+    R->>A: Original question and task about B
+    A-->>R: StageResult
+    R->>B: Original question and task about A
+    B-->>R: StageResult
+    R-->>T: RoundResult
+    T-->>E: Openings, plan, replies
+    E-->>U: Display contributions and sources
+```
+
+图中每条发给哲学家的箭头都可能触发多次模型调用。先记住四种计数单位。
+
+| 单位 | 在本例中的含义 | 成功运行时的数量 |
+| --- | --- | --- |
+| Debate | 用户提交一个问题，启动一次讨论 | 1 场 |
+| Round | 所有哲学家基于同一份已完成记录各发言一次 | 2 轮 |
+| Turn | 一位哲学家完成一次问答 | 每人 2 次，共 4 次 |
+| Step | 单次发言中的动作执行进度，例如检索或阅读 | 取决于决策与预算 |
+
+Chair 在两轮之间做一次分配。它有单独的模型请求和成本记录，不占用哲学家的 Turn。程序按名单顺序调用两位哲学家，提前为双方准备好各自的输入。因此，即使 Epicurus 后执行，也看不到 Epictetus 刚完成的同轮发言。
+
+## 2. 从入口到两个私有 Session
+
+当前 CLI 中与点击 Send 对应的命令如下。它会调用真实 API，需要配置密钥并导入语料。只想看执行过程可以直接跳到第 7 节。
+
+```bash
+symposion debate \
+  --agents epictetus epicurus \
+  --topology centralized \
+  --live --provider deepseek --model deepseek-flash \
+  --metrics \
+  "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
+```
+
+沿着下面三个入口阅读代码。
+
+1. [cli.main](../src/symposion/cli.py) 将 `debate` 子命令交给 [debate.main](../src/symposion/mas/debate.py#L159)。后者检查参数和语料目录，为两位哲学家创建 Participant，并配置 ModelClient。
+2. [centralized_debate](../src/symposion/mas/debate.py#L96) 调用 [run_centralized](../src/symposion/mas/centralized.py#L90)。这里决定先开场，再交给 Chair，最后做定向回应。
+3. [OrchestrationRuntime](../src/symposion/mas/runtime.py#L169) 调用 [prepare_agents](../src/symposion/mas/runtime.py#L49)，将参与者配置变成可运行的哲学家，并初始化 `next_round=1` 和空的 `completed`。
+
+| 对象 | 它负责什么 | Epictetus 的例子 |
+| --- | --- | --- |
+| [AgentProfile](../src/symposion/agent/profile.py) | 提供身份、作者约束和角色提示 | 以爱比克泰德的文本为依据 |
+| [Corpus](../src/symposion/knowledge/corpus.py) | 搜索和读取指定作者的语料 | 《手册》 |
+| [Participant](../src/symposion/mas/runtime.py#L24) | 把身份配置与语料配成一组 | Epictetus 的 Profile 和 Corpus |
+| [PhilosopherAgent](../src/symposion/agent/philosopher.py) | 检查作者匹配，持有模型、语料和私有 Session | 只积累自己的问答 |
+| [ToolRegistry](../src/symposion/agent/tool_registry.py) | 定义可用工具、参数、校验和执行函数 | 允许查阅自己的原著并提交论证 |
+| [ModelClient](../src/symposion/models/client.py#L39) | 适配模型提供方并发送请求 | 双方和 Chair 共用客户端 |
+
+这里可以回答一个常见疑问。**同一个模型为什么能扮演两个 Agent？** 每次请求分别使用各自的身份、历史、消息和工具结果。共用客户端不会自动合并两个 Session。当前讨论使用内存中的私有 Session，未启用 SQLite 长期记忆或 E5 召回。
+
+## 3. 放大 Epictetus 的第一次发言
+
+第一轮的收件人是 Chair。调用 [run_round](../src/symposion/mas/runtime.py#L205) 时，Runtime 先确定所有发言者的上下文，再逐个执行 [run_stage](../src/symposion/mas/runtime.py#L70)。Epictetus 的输入可以写成：
+
+```python
+AgentContext(
+    question=question,
+    agent_id="epictetus",
+    round_id=1,
+    stage="opening",
+    inbox=(),
+)
+```
+
+`run_stage` 用 Meter 包装模型客户端，然后直接调用 `agent.session.ask(...)`。从这一行开始，控制权进入 Phase 01 的单 Agent 执行流程。
+
+```mermaid
+flowchart TD
+    A[Session.ask] --> B[execute_turn]
+    B --> C[agent.runtime.run]
+    C --> D[State]
+    D --> E[decide and build_request]
+    X[Profile, AgentContext, history, tools] --> E
+    E --> F[Meter and ModelClient]
+    F --> G[LLM tool call]
+    G --> H[parse_action]
+    H --> I{Validated action}
+    I -->|Search or Read| J[ToolRegistry and Corpus]
+    J -->|Update observations| D
+    I -->|StructuredAnswer| K[Turn]
+    K --> L[Session history and StageResult]
+```
+
+### 一次决策如何变成一次原著检索
+
+1. [Session.ask](../src/symposion/agent/session.py#L110) 选取自己的历史。第一次发言没有历史。它调用 [execute_turn](../src/symposion/agent/dialogue.py#L355)，后者定义决策函数 `decide(state)`，再把它交给 [agent.runtime.run](../src/symposion/agent/runtime.py#L15)。
+2. 单 Agent Runtime 创建 [State](../src/symposion/agent/state.py)。初始状态没有搜索结果和已读段落。按本次任务的工具规则，第一步只能 Search。
+3. [build_request](../src/symposion/agent/dialogue.py#L83) 组装系统提示、原问题、轮次、当前状态、历史和可用的工具定义。真实运行时，[Meter.complete](../src/symposion/instrumentation.py#L35) 计量并转交 [ModelClient.complete](../src/symposion/models/client.py#L91)。到这里才发出第一条模型请求。
+4. 假设模型选择 `Search(query="virtue happiness pain")`。[parse_action](../src/symposion/agent/policy.py) 将工具调用解码为 Python 对象。[执行策略](../src/symposion/agent/execution.py) 检查动作组合和预算，Runtime 校验参数后调用 [Search 处理函数](../src/symposion/agent/tool_registry.py#L204)，由 [Corpus.search](../src/symposion/knowledge/corpus.py#L48) 执行 [BM25 检索](BM25.md)。
+5. 候选段落进入 `State.searches`。下一次决策可以选择 Read。[Read 处理函数](../src/symposion/agent/tool_registry.py#L231) 取回原文，写入 `State.observations`。**搜到段落和读过段落是两件事**，本轮可引用的 ID 来自已读结果。
+6. 模型提交 [StructuredAnswer](../src/symposion/agent/actions.py)，其中的 [Argument](../src/symposion/mas/argument.py) 包含论点、前提、假设、问题和推理。程序校验引用及论证结构。结构合法仍不能证明哲学推理成立。
+
+### 哪些信息跨步骤或跨轮保留
+
+| 对象 | 同一次发言内 | 下一次发言时 |
+| --- | --- | --- |
+| [AgentContext](../src/symposion/mas/context.py) | 原问题、收件人、轮次、阶段、Inbox 固定 | 按新一轮可见消息重新构造 |
+| State | 每次执行动作后更新搜索、阅读和步数 | 从新状态开始，上一轮读过的段落不会自动成为本轮证据 |
+| [Turn](../src/symposion/agent/turn.py) | 成功结束时生成，包含原问题和最终回答 | 作为该 Agent 自己的历史记录 |
+| Session | 持有之前的 Turn | 继续使用，同一场讨论中各位哲学家的历史彼此隔离 |
+
+## 4. 私有结果怎样变成对外消息
+
+`execute_turn` 返回 `Turn(question, answer)`。Session 保存 Turn，再把回答返回给 run_stage。这里同一份回答会出现在三种不同用途的对象里。
+
+| 对象 | 谁使用 | 内容 |
+| --- | --- | --- |
+| [StageResult](../src/symposion/mas/runtime.py#L30) | 调度与审计 | 一位发言者的回答、错误、成本，以及启用时的私有分析 |
+| [DebateMessage](../src/symposion/mas/messages.py#L70) | 获准接收的角色 | 公开论证、引用、消息 ID、发送者和收件人 |
+| [RoundResult](../src/symposion/mas/runtime.py#L133) | 拓扑控制流程 | 本轮所有 AgentContext、StageResult 和候选消息 |
+
+两位哲学家都成功后，Runtime 将 `1-epictetus` 和 `1-epicurus` 加入 `completed`。它们的收件人都是 `chair`。此时两位哲学家仍然看不到对方的开场。
+
+如果一位失败，成功者的结果和成本仍可查看，但本轮候选消息不会发布，Chair 也不会启动。这个规则保护的是跨轮通信。已经写入成功者私有 Session 的 Turn 不会回滚。
+
+## 5. 追踪 Epicurus 的 a2，直到 Epictetus 收到它
+
+[build_inbox](../src/symposion/mas/messages.py#L221) 从已完成消息中按轮次、收件人和拓扑筛选内容。程序先为 Chair 构建 Inbox，再由 [chair](../src/symposion/mas/centralized.py#L31) 将原问题和两份公开论证图交给模型。Chair 调用 `assign_challenges`，选择要讨论的节点以及检查范围、假设、反例或证据中的一种任务。
+
+历史运行中选出了这两项任务。
+
+| 收件人 | 来源消息和节点 | 主持任务 |
+| --- | --- | --- |
+| Epictetus | `1-epicurus/a2` | `scope`，检验极端痛苦是否必然排除幸福 |
+| Epicurus | `1-epictetus/t1` | `counterexample`，尝试反驳幸福取决于判断和选择的主张 |
+
+以第一行为例，**观点作者是 Epicurus，任务发送者是 Chair，回应者是 Epictetus**。当前实现通过 [AssignmentMessage.from_opening](../src/symposion/mas/messages.py#L154) 从来源图逐字复制选中的节点。Chair 的理由保留在 ChairResult 中。路由器在双方作答前核对两份任务的来源和收件人。
+
+第二轮调用 `run_round("response", assignments=plan.messages)`。Epictetus 的模型输入相对第一轮有以下变化。
+
+| 模型能看到的信息 | Opening | Response |
+| --- | --- | --- |
+| 用户原问题 | 原文 | 同一原文 |
+| 私有历史 | 空 | 自己的开场问答 |
+| Chair 任务 | 无 | `chair_question` 和 `chair_assignment`，含 a2 摘录 |
+| Epicurus 完整论证、另一份任务和主持理由 | 不可见 | 不可见 |
+| 当前可引用段落 | 从空集合开始 | 再次从空集合开始 |
+
+第二轮复用第 3 节的执行循环。a2 标出要讨论的观点，不能代替 Epictetus 自己的原著证据。由于没有收到完整同行图，主持回应使用 `target_refs=[]`。主持任务在重试时保留，也不会被拼入 `Turn.question` 冒充用户原话。
+
+## 6. 一次 Send 的结果和成本
+
+`run_centralized` 返回 `(openings, plan, replies)`。当前 CLI 展示两份开场、主持分配、两份回应及其来源。指定 `--transcript` 后，成功运行会写出五行 JSONL。未来 UI 可以将这三个返回值分别展示为开场观点、争点和回应。当前流程到两位哲学家回应为止，没有额外的裁决或综合总结。
+
+在 `centralized-01.jsonl` 中，按行读取哲学家的 `result.metrics` 和主持的 `chair.metrics`，可以复核以下数字。
+
+| 记录 | 已执行动作 | 模型调用 | 触发修正的原因 |
+| --- | ---: | ---: | --- |
+| 1-epictetus | 6 | 7 | p9 未支撑主论点 |
+| 1-epicurus | 6 | 6 | 无 |
+| Chair | 单独分配 | 1 | 无 |
+| 2-epictetus | 5 | 6 | 推理指向不存在的结论 p4 |
+| 2-epicurus | 6 | 7 | 把问题节点用作推理前提 |
+| **合计** | **23 个哲学家动作** | **27** | **3 次修正** |
+
+这一次的 27 次调用可以分解为 23 个哲学家动作、3 次回答修正和 1 次主持分配。其他运行可能出现批量工具调用、重规划或提前失败，不能把这个等式当作固定预算。
+
+## 7. 自己走一遍
+
+在仓库根目录激活虚拟环境并按 [安装说明](../README.md#quick-start) 安装项目。先用内置题目和脚本决策观察调度，无需 API Key。
+
+```bash
+symposion debate --topology centralized --metrics --trace
+```
+
+离线预览使用内置语料和脚本，不会复现历史运行的模型措辞和 27 次调用。想查清某个现象时，可以直接从以下位置开始。
+
+| 自测问题 | 先看哪里 |
+| --- | --- |
+| 两人共用模型，为什么后一位看不到同轮答案？ | [共享调度](45-shared-orchestration-runtime.md) 和 [Runtime 测试](../tests/test_orchestration_runtime.py) |
+| 怎样证明只有指定片段被转发？ | [消息路由](43-unified-inbox-routing.md) 和 [主持集成测试](../tests/test_centralized.py) |
+| 如何检查重试保留了任务，下一轮历史却只保存用户原问题？ | [Agent Context](44-agent-context.md) 和 [上下文测试](../tests/test_agent_context.py) |
+| 换成 decentralized 后，哪个环节最先变化？ | [拓扑入口](../src/symposion/mas/decentralized.py) 将开场交给同行，后续按配置启用理解、对话行为、立场修订与终止评估 |
+| 只想复习一次 Agent 决策怎么办？ | [Phase 01 单 Agent 总结](29-single-agent-review.md) |

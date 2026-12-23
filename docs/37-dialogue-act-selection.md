@@ -68,7 +68,7 @@ symposion debate --agents epictetus epicurus --topology decentralized \
 ## 代码入口
 
 - [acts.py](../src/symposion/mas/acts.py) 定义候选行为、选择请求和校验。
-- [independent.py](../src/symposion/mas/independent.py) 的 run_stage 顺序执行阅读、选择和回答，并分项计量。
+- [runtime.py](../src/symposion/mas/runtime.py) 的 run_stage 顺序执行阅读、选择和回答，并分项计量。
 - [dialogue.py](../src/symposion/agent/dialogue.py) 将所选行为对应的指令交给工具决策循环。
 - [decentralized.py](../src/symposion/mas/decentralized.py) 与 [messages.py](../src/symposion/mas/messages.py) 负责轮次、公开标签和目标校验。
 - [测试](../tests/test_dialogue_acts.py) 演示不同选择、私有边界、失败与回放。

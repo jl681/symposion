@@ -13,6 +13,7 @@ class MessageKind(str, Enum):
     OBJECTION = "objection"
     REPLY = "reply"
     RESPONSE = "response"
+    ASSIGNMENT = "assignment"
 
 
 def allowed_target_refs(argument: Argument):
@@ -41,12 +42,32 @@ def validate_target_refs(refs, target: "DebateMessage"):
 
 
 @dataclass(frozen=True)
-class DebateMessage:
+class MessageEnvelope:
     id: str
     round_id: int
     sender_id: str
     recipient_ids: tuple[str, ...]
     kind: MessageKind
+
+    def __post_init__(self):
+        object.__setattr__(self, "kind", MessageKind(self.kind))
+        if not all(isinstance(v, str) and v.strip() for v in (self.id, self.sender_id)):
+            raise ValueError("Message requires an ID and sender")
+        if type(self.round_id) is not int or self.round_id < 1:
+            raise ValueError("round_id must be a positive integer")
+        recipients = self.recipient_ids
+        if not isinstance(recipients, (tuple, list)) or not recipients or any(
+                not isinstance(v, str) or not v.strip() for v in recipients):
+            raise ValueError("Invalid recipient_ids")
+        if len(set(recipients)) != len(recipients):
+            raise ValueError("Message requires distinct recipients")
+        if self.sender_id in recipients:
+            raise ValueError("A message cannot target its sender")
+        object.__setattr__(self, "recipient_ids", tuple(recipients))
+
+
+@dataclass(frozen=True)
+class DebateMessage(MessageEnvelope):
     body: str
     target_message_id: str | None = None
     passage_ids: tuple[str, ...] = ()
@@ -55,8 +76,10 @@ class DebateMessage:
     act: DialogueAct | None = None
 
     def __post_init__(self):
-        object.__setattr__(self, "kind", MessageKind(self.kind))
-        for field in ("recipient_ids", "passage_ids", "target_refs"):
+        super().__post_init__()
+        if self.kind is MessageKind.ASSIGNMENT or self.sender_id == "chair":
+            raise ValueError("Expected a participant contribution")
+        for field in ("passage_ids", "target_refs"):
             values = getattr(self, field)
             if not isinstance(values, (tuple, list)) or any(
                     not isinstance(v, str) or not v.strip() for v in values):
@@ -75,19 +98,13 @@ class DebateMessage:
                 raise ValueError("Invalid argument structure")
             object.__setattr__(self, "argument", argument)
         if self.kind is MessageKind.RESPONSE:
-            if self.round_id not in (2, 3) or argument is None or len(self.target_refs) != 1:
+            if type(self.round_id) is not int or self.round_id < 2 or argument is None or len(self.target_refs) != 1:
                 raise ValueError("Expected one structured focus for a dialogue response")
             object.__setattr__(self, "act", DialogueAct(self.act))
         elif self.act is not None:
             raise ValueError("Only a dialogue response may carry an act")
-        if not all(isinstance(v, str) and v.strip() for v in (self.id, self.sender_id, self.body)):
-            raise ValueError("Message requires an ID, sender and body")
-        if type(self.round_id) is not int or self.round_id < 1:
-            raise ValueError("round_id must be a positive integer")
-        if not self.recipient_ids or len(set(self.recipient_ids)) != len(self.recipient_ids):
-            raise ValueError("Message requires distinct recipients")
-        if self.sender_id in self.recipient_ids:
-            raise ValueError("A message cannot target its sender")
+        if not isinstance(self.body, str) or not self.body.strip():
+            raise ValueError("Message requires a body")
         if self.kind is MessageKind.OPENING and self.target_message_id is not None:
             raise ValueError("An opening cannot target another message")
         if self.kind is not MessageKind.OPENING and (
@@ -105,18 +122,128 @@ class DebateMessage:
         elif self.target_refs:
             raise ValueError("Target references require a structured argument")
 
+    @property
+    def payload(self) -> Argument | str:
+        return self.argument if self.argument is not None else self.body
 
-def build_inbox(recipient_id: str, completed: Iterable[DebateMessage], *, round_id: int):
-    """Return only addressed messages from strictly earlier completed rounds."""
+
+CHALLENGES = {
+    "scope": "Under which conditions does the selected claim hold or fail?",
+    "assumption": "Which unstated assumption does the selected claim depend on?",
+    "counterexample": "Can you give a counterexample to the selected claim?",
+    "evidence": "How does evidence from your own texts bear on the selected claim?",
+}
+
+
+@dataclass(frozen=True)
+class Assignment:
+    recipient: str
+    source_message: str
+    source_node: str
+    excerpt: str
+    challenge: str
+
+    def __post_init__(self):
+        if (not all(isinstance(v, str) and v.strip() for v in
+                    (self.recipient, self.source_message, self.excerpt, self.challenge))
+                or not is_argument_id(self.source_node) or self.challenge not in CHALLENGES):
+            raise ValueError("Invalid assignment payload")
+
+
+@dataclass(frozen=True)
+class AssignmentMessage(MessageEnvelope):
+    payload: Assignment
+
+    def __post_init__(self):
+        super().__post_init__()
+        if (self.kind is not MessageKind.ASSIGNMENT or self.sender_id != "chair"
+                or not isinstance(self.payload, Assignment)
+                or self.recipient_ids != (self.payload.recipient,)):
+            raise ValueError("Expected a chair assignment to exactly one matching recipient")
+
+    @classmethod
+    def from_opening(cls, opening: DebateMessage, recipient: str, node_id: str, challenge: str):
+        """Copy the selected public claim from the opening, never from model output."""
+        if (opening.kind is not MessageKind.OPENING or opening.argument is None
+                or "chair" not in opening.recipient_ids or recipient == opening.sender_id):
+            raise ValueError("Expected a peer opening addressed to the chair")
+        node = next((n for n in opening.argument.nodes if n.id == node_id), None)
+        if node is None or node.role is NodeRole.QUESTION:
+            raise ValueError("Expected a claim in the selected opening")
+        task = Assignment(recipient, opening.id, node.id, node.text, challenge)
+        return cls(f"{opening.round_id}-chair-{recipient}", opening.round_id, "chair",
+                   (recipient,), MessageKind.ASSIGNMENT, task)
+
+
+Message = DebateMessage | AssignmentMessage
+
+
+def decode_message(data: dict) -> Message:
+    """Restore an envelope from JSON, including legacy participant messages."""
+    if not isinstance(data, dict):
+        raise ValueError("Expected a message object")
+    try:
+        if data.get("kind") == MessageKind.ASSIGNMENT:
+            fields = dict(data)
+            fields["payload"] = Assignment(**fields["payload"])
+            return AssignmentMessage(**fields)
+        return DebateMessage(**data)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Invalid message fields") from exc
+
+
+def _check_centralized(by_id):
+    """Only structured openings go to the chair. Only verified claims go back."""
+    speakers = {(m.round_id, m.sender_id) for m in by_id.values() if isinstance(m, DebateMessage)}
+    assigned = set()
+    for message in by_id.values():
+        if isinstance(message, DebateMessage):
+            if (message.kind is not MessageKind.OPENING or message.argument is None
+                    or message.recipient_ids != ("chair",)):
+                raise ValueError("Centralized openings must go exclusively to the chair")
+            continue
+        task = message.payload
+        source = by_id.get(task.source_message)
+        if not isinstance(source, DebateMessage) or source.round_id != message.round_id:
+            raise ValueError("Missing or wrong-round assignment source")
+        expected = AssignmentMessage.from_opening(
+            source, task.recipient, task.source_node, task.challenge)
+        if task != expected.payload:
+            raise ValueError("Assignment excerpt differs from its source")
+        key = (message.round_id, task.recipient)
+        if key not in speakers:
+            raise ValueError("Assignment recipient has no opening in this round")
+        if key in assigned:
+            raise ValueError("Multiple chair assignments for one recipient in a round")
+        assigned.add(key)
+
+
+def build_inbox(recipient_id: str, completed: Iterable[Message], *, round_id: int,
+                topology: str = "decentralized") -> tuple[Message, ...]:
+    """Project a completed snapshot onto one recipient at the next round boundary."""
     if type(round_id) is not int or round_id < 1:
         raise ValueError("round_id must be a positive integer")
+    if topology not in ("decentralized", "centralized"):
+        raise ValueError("Unsupported inbox topology")
     messages = tuple(completed)
-    ids = [message.id for message in messages]
-    if len(ids) != len(set(ids)):
+    if any(not isinstance(m, (DebateMessage, AssignmentMessage)) for m in messages):
+        raise ValueError("Expected a debate or assignment message")
+    by_id = {m.id: m for m in messages if m.round_id < round_id}
+    if len({m.id for m in messages}) != len(messages):
         raise ValueError("Completed messages must have unique IDs")
-    visible = tuple(message for message in messages
-                    if message.round_id < round_id and recipient_id in message.recipient_ids)
-    by_id = {message.id: message for message in messages}
+    visible = tuple(sorted((m for m in by_id.values() if recipient_id in m.recipient_ids),
+                           key=lambda m: (m.round_id, m.id)))
+    if topology == "centralized":
+        _check_centralized(by_id)
+    else:
+        if any(not isinstance(m, DebateMessage) or "chair" in m.recipient_ids
+               for m in by_id.values()):
+            raise ValueError("Decentralized exchange permits only peer messages")
+        _check_peer_targets(recipient_id, visible, by_id)
+    return visible
+
+
+def _check_peer_targets(recipient_id, visible, by_id):
     for message in visible:
         if message.kind == MessageKind.OPENING:
             continue
@@ -136,4 +263,3 @@ def build_inbox(recipient_id: str, completed: Iterable[DebateMessage], *, round_
                 validate_target_refs(message.target_refs, target)
             except ValueError as exc:
                 raise ValueError("Invalid or inaccessible message target") from exc
-    return tuple(sorted(visible, key=lambda message: (message.round_id, message.id)))

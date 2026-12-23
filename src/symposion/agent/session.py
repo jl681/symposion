@@ -108,12 +108,18 @@ class Session:
         return tuple(hit.memory for hit in hits)
 
     def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False,
-            task_intent: TaskIntent | None = None, inbox=(), on_correction=None, reading=None, decision=None, revision=None):
+            task_intent: TaskIntent | None = None, inbox=(), agent_context=None,
+            on_correction=None, reading=None, decision=None, revision=None):
+        if agent_context is not None:
+            agent_context.check(question, self.profile.agent_id)
+            if inbox:
+                raise ValueError("Supply the inbox through AgentContext only")
         if task_intent is not None and not self.agentic:
             raise ValueError("Task intent requires an agentic session")
         if not metrics:
             return self._ask(question, corpus, client, client, trace, script, task_intent=task_intent,
-                             inbox=inbox, decision=decision, revision=revision, reading=reading, on_correction=on_correction)
+                             inbox=inbox, agent_context=agent_context, decision=decision,
+                             revision=revision, reading=reading, on_correction=on_correction)
         answer = Meter(client, agent_id=self.profile.agent_id, stage="answer")
         extraction = Meter(client, agent_id=self.profile.agent_id, stage="extraction")
         start = monotonic()
@@ -127,7 +133,7 @@ class Session:
         try:
             return self._ask(question, corpus, answer, extraction, trace, script, recall_hits,
                              lambda event: rejected.append(event["code"]),
-                             task_intent=task_intent, on_goal_check=report_goal, inbox=inbox,
+                             task_intent=task_intent, on_goal_check=report_goal, inbox=inbox, agent_context=agent_context,
                              decision=decision, revision=revision, reading=reading, on_correction=on_correction)
         finally:
             print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
@@ -136,7 +142,8 @@ class Session:
                   file=sys.stderr)
 
     def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None,
-             on_rejection=None, *, task_intent=None, on_goal_check=None, inbox=(), on_correction=None, reading=None, decision=None, revision=None):
+             on_rejection=None, *, task_intent=None, on_goal_check=None, inbox=(), agent_context=None,
+             on_correction=None, reading=None, decision=None, revision=None):
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -161,7 +168,7 @@ class Session:
             memories = recall()
         turn = execute_turn(question, corpus, client, history, memories=memories,
                             profile=self.profile, agentic=self.agentic, registry=self.registry, on_rejection=on_rejection,
-                            task_intent=task_intent, on_goal_check=on_goal_check, inbox=inbox,
+                            task_intent=task_intent, on_goal_check=on_goal_check, inbox=inbox, agent_context=agent_context,
                             decision=decision, revision=revision, reading=reading, on_correction=on_correction,
                             recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
