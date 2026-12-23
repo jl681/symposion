@@ -1,4 +1,10 @@
-# Symposion 学习笔记
+# Symposion documentation
+
+[Workspace guide](user-guide.md) · [CLI reference](cli-reference.md) · [Configuration](configuration.md) · [API and events](api.md)
+
+[Architecture](architecture.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md)
+
+## Symposion 学习笔记
 
 在仓库根目录激活虚拟环境（`source .venv/bin/activate`），首次运行请执行 `python -m pip install -e .`。通过 `symposion --help` 查看命令。详见[安装说明](../README.md#quick-start)。
 

@@ -159,13 +159,13 @@
   - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
 - [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
-  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](README.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
-  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](README.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
-  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](README.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
-  - [x] **02.UI.5 · Agent Inspector** — [Inspect](README.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
-  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](README.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
-  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](README.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
-  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](README.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
+  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
+  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](docs/user-guide.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
+  - [x] **02.UI.5 · Agent Inspector** — [Inspect](docs/user-guide.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
+  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](docs/user-guide.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
+  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
+  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
 
 - [ ] **02.7 · MAS Memory** — 完成 02.5 Hybrid Debate 和 02.6 Topology Evaluation 后再启动。支持用户返回讨论，同时保持新实验默认相互独立。
   - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
@@ -534,7 +534,7 @@
 ### 2026-12-23 · 02.7.2.5 CLI resume and integration tests
 
 - **Evidence** — Restart tests found that restored metrics used a different key order than freshly generated metrics.
-- **Previous plan and decision** — Expose [named debate sessions](README.md#named-debate-sessions) through creation, listing and explicit resume. Use stable key ordering for session exports. Require explicit live mode for unfinished paid runs and allow completed replay without provider credentials. Store the resolved model and corpus paths. Use a local database override for isolated experiments.
+- **Previous plan and decision** — Expose [named debate sessions](docs/cli-reference.md#named-debate-sessions) through creation, listing and explicit resume. Use stable key ordering for session exports. Require explicit live mode for unfinished paid runs and allow completed replay without provider credentials. Store the resolved model and corpus paths. Use a local database override for isolated experiments.
 - **Verification** — 351 offline tests passed. [CLI tests](tests/test_debate_sessions.py) exit the process after the opening commit for all four topologies, resume in another process and compare transcript bytes with a completed replay. A mock provider covers live configuration and credential exclusion. Actual provider requests remain unverified.
 
 ### 2026-12-23 · 02.7.3 Memory extraction and updates (planned)

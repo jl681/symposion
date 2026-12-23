@@ -98,13 +98,13 @@ P0 and 02.UI are complete. Resume 02.7.3.1 Memory Schema & Provenance. See [plan
 
 - [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
-  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](README.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
-  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](README.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
-  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](README.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
-  - [x] **02.UI.5 · Agent Inspector** — [Inspect](README.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
-  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](README.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
-  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](README.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
-  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](README.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
+  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
+  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](docs/user-guide.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
+  - [x] **02.UI.5 · Agent Inspector** — [Inspect](docs/user-guide.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
+  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](docs/user-guide.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
+  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
+  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
 
 ## 02.7 · MAS Memory
 
