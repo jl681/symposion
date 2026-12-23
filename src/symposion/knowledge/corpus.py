@@ -1,5 +1,6 @@
 """Passage storage and exact lookup for a passage corpus."""
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,7 @@ class Passage:
 
 class Corpus:
     def __init__(self, directory: Path = DATA):
+        self.directory = directory.resolve()
         self._passages = {}
         for path in sorted(directory.glob("*.jsonl")):
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -41,6 +43,13 @@ class Corpus:
             raise ValueError(f"No passages in {directory}")
         self._index = BM25(self._passages)
         self.authors = frozenset(p.author for p in self._passages.values())
+
+    def fingerprint(self) -> str:
+        """Identify the loaded passages and their retrieval order across restarts."""
+        digest = hashlib.sha256()
+        for passage in self._passages.values():
+            digest.update(json.dumps(vars(passage), sort_keys=True).encode())
+        return digest.hexdigest()
 
     def read(self, passage_id: str) -> Passage:
         return self._passages[passage_id]

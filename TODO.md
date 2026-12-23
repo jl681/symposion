@@ -2,7 +2,7 @@
 
 ## 02.6.5 · Architecture Cleanup
 
-P0 is complete. Continue with 02.7.1. See [plan](plan.md) for scope and checks.
+P0 is complete. Continue with 02.7.3. See [plan](plan.md) for scope and checks.
 
 - [x] **P0 · 02.6.5.1** Extracted [shared fixtures](tests/fixtures/) and split topology and structured exchange tests. All 313 tests passed.
 - [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
@@ -98,11 +98,20 @@ P0 is complete. Continue with 02.7.1. See [plan](plan.md) for scope and checks.
 
 Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are complete. Keep fresh runs isolated by default. See [plan](plan.md).
 
-- [ ] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
-- [ ] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Commit private turns and public round state in one transaction. Restore only committed rounds and matching private histories on explicit resume.
+- [x] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
+- [x] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Commit private turns and public round state in one transaction. Restore only committed rounds and matching private histories on explicit resume.
+  - [x] **02.7.2.1** SQLite schema and [debate catalog](src/symposion/mas/storage.py).
+  - [x] **02.7.2.2** Serialize and validate [debate state](src/symposion/mas/serialization.py).
+  - [x] **02.7.2.3** Commit [atomic round checkpoints](src/symposion/mas/checkpoint.py) across all four topologies.
+  - [x] **02.7.2.4** Restore [runtime state](src/symposion/mas/restoration.py) from committed rounds with explicit resume.
+  - [x] **02.7.2.5** Integrate CLI resume and restart tests.
 - [ ] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
 - [ ] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Inject only authorized memories into AgentContext and check Inbox boundaries.
 - [ ] **02.7.5 · Evaluation** — Test restart, fresh-run isolation, cross-user and cross-agent leakage, attribution and stale beliefs. Compare continuity and cost against the in-memory baseline.
+
+### Deferred · Single Agent Memory Ownership
+
+- [ ] Extend ownership to named chat sessions. Isolate users and agent profiles sharing a session name, including excerpts and cached vectors. Define migration for legacy SQLite sessions and verify chat, resume, reset and memory evaluation compatibility.
 
 ## 01.3.6 · Human review of retrieval evaluation
 

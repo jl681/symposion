@@ -57,6 +57,29 @@ Run `topology-budget` on that directory without `--budgets` and supply its match
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 
+## Named debate sessions
+
+Run a scripted discussion, list local sessions and replay the saved result in a new process.
+
+```bash
+symposion debate --session pain-demo --topology hybrid
+symposion debate --list-sessions
+symposion debate --resume pain-demo --transcript runs/pain-replay.jsonl
+```
+
+Use a fresh name for each new discussion. The default local database is
+`data/sessions/debates.sqlite3`. Pass `--session-db PATH` to select another file
+on each command. The database includes plaintext private histories, public messages,
+model settings and corpus paths. Runs without a session stay in memory.
+
+For a live debate, add `--live` when creating it and when continuing an interrupted
+run, for example `symposion debate --resume pain-live --live`. Resume restores
+the question, participants, corpus locations, topology and model options. Keep the
+same corpus files available. The first incomplete round runs again and can incur
+new API charges. A completed session replays without model calls or credentials.
+Metrics and transcript output include the restored rounds. Choose a new transcript
+path for every export.
+
 ## Debate replay UI
 
 Run `symposion ui` to generate [the local viewer](runs/symposion.html) from available

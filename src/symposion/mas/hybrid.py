@@ -3,6 +3,6 @@
 from symposion.mas.centralized import run_chaired
 
 
-def run_hybrid(question, participants, client, *, trace=False, script_factory=None):
+def run_hybrid(question, participants, client, *, trace=False, script_factory=None, checkpoint=None, resume=False):
     return run_chaired(question, participants, client, topology="hybrid",
-                       trace=trace, script_factory=script_factory)
+                       trace=trace, script_factory=script_factory, checkpoint=checkpoint, resume=resume)

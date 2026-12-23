@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.6.4 已完成回放 UI。02.6.5.5 记忆模块整理及 P0 已完成，下一步进入 02.7.1 记忆归属与权限。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，下一步进入 02.7.3 提取与更新。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -158,8 +158,13 @@
     - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
   - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
 - [ ] **02.7 · MAS Memory** — 完成 02.5 Hybrid Debate 和 02.6 Topology Evaluation 后再启动。支持用户返回讨论，同时保持新实验默认相互独立。
-  - [ ] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
-  - [ ] **02.7.2 · SQLite 持久化与恢复** — 复用 Phase 01 存储能力，按用户、讨论和 Agent 隔离私有历史、结构化记忆及向量缓存。显式续接时恢复各自的会话和已提交轮次。
+  - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
+  - [x] **02.7.2 · SQLite 持久化与恢复** — 复用 Phase 01 存储能力，按用户、讨论和 Agent 隔离私有历史、结构化记忆及向量缓存。显式续接时恢复各自的会话和已提交轮次。
+    - [x] **02.7.2.1 · SQLite Schema & Debate Store** — Create, list and load named debates per user. Preserve participant order and constrain round, message, memory and vector ownership.
+    - [x] **02.7.2.2 · State Serialization** — Round-trip structured answers, messages, private state and coordination decisions.
+    - [x] **02.7.2.3 · Atomic Round Checkpoint** — Commit private and public records together. Reject stale writers and roll back partial rounds.
+    - [x] **02.7.2.4 · Runtime Restoration** — Validate profiles and corpora, restore committed histories and decisions, and rebuild inboxes.
+    - [x] **02.7.2.5 · CLI Resume & Integration Tests** — Support explicit creation, listing and resume. Verify process restart and fresh-run isolation.
   - [ ] **02.7.3 · 提取与更新** — 保留发言人、来源消息与轮次。区分转述、认可、修订和撤回，避免把私人判断或失败轮次写成共享结论。
   - [ ] **02.7.4 · 检索与上下文注入** — 先按身份、拓扑和消息可见性筛选，再检索排序。通过 AgentContext 提供获准内容，防止召回绕过 Inbox。
   - [ ] **02.7.5 · 隔离与效果评测** — 对照全新运行和显式续接，检查重启恢复、跨用户与跨角色泄漏、观点归属、回答连续性及额外成本。
@@ -474,3 +479,45 @@
 - **Evidence** — The SQLite reader reconstructs Turn and Answer. Importing those types from the agent package loads the execution loop, which itself imports memory types.
 - **Previous plan and decision** — Revise the 02.6.5.2 decision to keep Turn with agent actions. Share Turn, Answer and AgentProfile through [domain](src/symposion/domain/). Move history, extraction, validation, recall intent, retrieval, storage and embedding cache to [memory](src/symposion/memory/) and the tool schema builder to models. Keep old imports available. Session still coordinates writes under 02.6.5.4. MAS ownership and persistence remain in 02.7.1–2.
 - **Verification** — 321 offline tests passed, including [import isolation and compatibility](tests/test_memory_package.py). A SQLite sample created before the move restored one turn and two excerpts. Both cached vectors were reused with only the query sent to the mock encoder.
+
+
+### 2026-12-23 · 02.7.1 MAS memory ownership and access
+
+- **Evidence** — Session names select chat history. Debate message IDs repeat across runs and a chair assignment can expose an excerpt to a speaker who cannot see the full opening.
+- **Previous plan and decision** — Before 02.7.2 persistence, bind [access decisions](src/symposion/mas/ownership.py) to a local user, fresh debate ID, roster and committed rounds. Reuse Inbox routing. Track [Single Agent ownership](TODO.md#deferred--single-agent-memory-ownership) separately.
+- **Lifetime** — All six record kinds and user grants apply to one debate. A fresh run starts a new scope. Explicit resume belongs to 02.7.2.
+- **Private** — Speakers own, write and read their own history, peer readings and beliefs. A peer reading names the other speaker and cites earlier delivered messages.
+- **Shared** — The runtime publishes issues and agreements. Readers need access to every cited publication. Agreements require contributions from every speaker. Verification of explicit endorsement belongs to 02.7.3.
+- **User** — The user owns and writes user views and explicitly grants individual speakers read access.
+- **Verification** — [Policy tests](tests/test_memory_ownership.py) cover authorship, grants, source visibility and all four topologies. [Runtime tests](tests/test_orchestration_runtime.py) cover failed rounds and fresh-run isolation. Retrieval filtering follows in 02.7.4.
+
+### 2026-12-23 · 02.7.2 SQLite persistence and resume
+
+- **Evidence** — Chat stores plain answers. MAS uses structured answers and ordered participants. Belief updates and termination checks currently follow the runtime round commit.
+- **Previous plan and decision** — Split 02.7.2 into 02.7.2.1–5. Establish scoped SQLite tables first, then implement codecs, transactional checkpoints, restoration and CLI integration.
+- **Verification criteria** — Reopen named debates with the original roster, reject duplicate names within a user, isolate child records and verify that interruption restores only whole rounds without replaying committed model calls.
+- **02.7.2.1 verification** — 332 offline tests passed. The [store tests](tests/test_debate_storage.py) cover reopening, duplicate names, isolation, rollback during roster creation and foreign keys for messages, private turns, memories and vectors. The [catalog](src/symposion/mas/storage.py) stores profile snapshots and caller-supplied corpus identifiers.
+
+### 2026-12-23 · 02.7.2.2 State serialization
+
+- **Evidence** — Transcript exports omit optional fields and JSON converts tuples and enums into arrays and strings. Restoring a revision also requires its prior beliefs and the public response.
+- **Previous plan and decision** — Implement the 02.7.2.2 codecs as [versioned JSON](src/symposion/mas/serialization.py) for private turns, messages, chair plans and termination decisions. Load public messages in round order before validating dependent state. Recompute belief snapshots and progress fields during decoding. Transactional writes remain in 02.7.2.3.
+- **Verification** — 336 offline tests passed. [Serialization tests](tests/test_debate_serialization.py) exercise scripted exchange, retention and narrowing, both chaired topologies, rejected progress calls, malformed versions and inconsistent references.
+
+### 2026-12-23 · 02.7.2.3 Atomic round checkpoints
+
+- **Evidence** — The in-memory commit in 02.6.5.4 preceded belief updates and progress checks. Chair assignments reference openings but drive the next round.
+- **Previous plan and decision** — Move revision application and termination assessment before commit. Pass an optional [RoundCheckpoint](src/symposion/mas/checkpoint.py) to all four topology runners. Save private turns with their belief snapshots, publications, coordination state and final status together. Persist chair assignments with the responses. Check the expected round before generation and again under BEGIN IMMEDIATE. Restore in-memory histories on a failed write.
+- **Verification** — 342 offline tests passed. [Checkpoint tests](tests/test_round_checkpoint.py) cover four topologies, failed speakers, overlapping writers, completed debates and a forced SQL failure after all messages were inserted. Runtime restoration follows in 02.7.2.4 and CLI integration in 02.7.2.5.
+
+### 2026-12-23 · 02.7.2.4 Runtime restoration
+
+- **Evidence** — An interrupted scripted debate exposed a dependency on the current publications when decoding progress references. Version 1 stored corpus identifiers without passage fingerprints.
+- **Previous plan and decision** — Implement [explicit restoration](src/symposion/mas/restoration.py) from one SQLite snapshot. Rebuild inboxes from earlier publications, check current messages before assessments, and install private histories after validating the entire prefix. Version 2 adds corpus fingerprints and decentralized runner options. Version 1 uses directory identifiers, authors and citation lookup. Corpus IDs identify an absolute directory or trailing path components. CLI restart remains in 02.7.2.5.
+- **Verification** — 347 offline tests passed. [Checkpoint tests](tests/test_round_checkpoint.py) cover interrupted runs in all four topologies, completed reads without generation, version 1 compatibility, missing private turns, changed corpus fingerprints and termination limits.
+
+### 2026-12-23 · 02.7.2.5 CLI resume and integration tests
+
+- **Evidence** — Restart tests found that restored metrics used a different key order than freshly generated metrics.
+- **Previous plan and decision** — Expose [named debate sessions](README.md#named-debate-sessions) through creation, listing and explicit resume. Use stable key ordering for session exports. Require explicit live mode for unfinished paid runs and allow completed replay without provider credentials. Store the resolved model and corpus paths. Use a local database override for isolated experiments.
+- **Verification** — 351 offline tests passed. [CLI tests](tests/test_debate_sessions.py) exit the process after the opening commit for all four topologies, resume in another process and compare transcript bytes with a completed replay. A mock provider covers live configuration and credential exclusion. Actual provider requests remain unverified.

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from http.client import HTTPException
 from time import monotonic
+from uuid import uuid4
 
 from symposion.agent.actions import Answer, StructuredAnswer
 from symposion.agent.intent import TaskIntent
@@ -12,10 +13,12 @@ from symposion.agent.tool_registry import ToolRegistry, tools_for
 from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
 from symposion.mas.context import AgentContext
+from symposion.mas.ownership import MemoryAccess
 from symposion.mas.messages import (
-    AssignmentMessage, DebateMessage, MessageKind, build_inbox, validate_target_refs,
+    AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
 )
-from symposion.mas.beliefs import Revision, propose_revision
+from symposion.mas.beliefs import Belief, Revision, initialize, propose_revision
+from symposion.mas.termination import RoundDecision
 from symposion.mas.acts import ActDecision, select_act
 from symposion.mas.understanding import PeerReading, read_peer
 from symposion.knowledge.corpus import Corpus
@@ -160,6 +163,8 @@ class RoundResult:
     contexts: tuple[AgentContext, ...]
     results: tuple[StageResult, ...]
     messages: tuple[DebateMessage | None, ...]
+    beliefs_after: dict[str, tuple[Belief, ...]] | None = None
+    termination: RoundDecision | None = None
 
     @property
     def complete(self):
@@ -196,12 +201,14 @@ def _publication(context, result, recipient, structured):
 class OrchestrationRuntime:
     """One debate. The topology selects stages and recipients and decides when to stop."""
 
-    def __init__(self, question, participants, client, *, topology, structured=False, trace=False):
+    def __init__(self, question, participants, client, *, topology, structured=False, trace=False,
+                 checkpoint=None, resume=False, exchange_options=None):
         if topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown debate topology")
         if topology in ("centralized", "hybrid") and not structured:
             raise ValueError("The chair requires structured arguments")
         participants = tuple(participants)
+        self.client = client
         self.agents = prepare_agents(question, participants, client, structured=structured)
         self.ids = tuple(agent.profile.agent_id for agent, _ in self.agents)
         self.fixed = {p.profile.agent_id: p.fixed_opening for p in participants if p.fixed_opening}
@@ -217,6 +224,17 @@ class OrchestrationRuntime:
                     agent.corpus.read(key)
         if "chair" in self.ids:
             raise ValueError("The chair ID is reserved")
+        self.checkpoint = checkpoint
+        self.user_id = "local"
+        self.debate_id = uuid4().hex
+        if checkpoint is not None:
+            debate = checkpoint.debate
+            if (debate.question != question or debate.topology != topology
+                    or tuple(p.profile for p in participants) != tuple(p.profile for p in debate.participants)
+                    or debate.config.get("structured", structured) != structured):
+                raise ValueError("Checkpoint does not match the debate")
+            self.user_id = debate.user_id
+            self.debate_id = debate.debate_id
         self.question = question
         self.topology = topology
         self.structured = structured
@@ -224,6 +242,23 @@ class OrchestrationRuntime:
         self.completed = ()
         self.next_round = 1
         self.failed = False
+        self.exchange_options = exchange_options
+        self.restored = ()
+        self.restored_plan = None
+        self.finished = False
+        self.corpus_fingerprints = {}
+        if checkpoint is not None:
+            self.corpus_fingerprints = {p.profile.agent_id: p.corpus.fingerprint() for p in participants}
+        if resume:
+            if checkpoint is None:
+                raise ValueError("Resume requires a checkpoint")
+            self.restored, self.restored_plan, self.finished = checkpoint.restore(self)
+
+    @property
+    def memory_access(self):
+        """Expose only the last committed snapshot for this user and debate."""
+        return MemoryAccess(self.user_id, self.debate_id, self.ids, self.topology,
+                            self.next_round, self.completed)
 
     def _check_routes(self, recipients, assignments):
         if self.topology == "hybrid" and self.next_round == 2 and not assignments:
@@ -248,22 +283,32 @@ class OrchestrationRuntime:
             raise RoutingError("Invalid message destination for this topology")
 
     def run_round(self, stage, *, recipients=None, assignments=(), script_for=None, controlled=False,
-                  peer_understanding=False, dialogue_acts=False, beliefs=None):
+                  peer_understanding=False, dialogue_acts=False, beliefs=None,
+                  termination=None, previous=None, chair_plan=None, final=False):
+        if self.finished:
+            raise RuntimeError("Cannot advance a completed debate")
         if self.failed:
             raise RuntimeError("Cannot advance after an incomplete round")
+        if self.checkpoint is not None:
+            self.checkpoint.check_position(self.next_round)
         if self.fixed and self.next_round > 2:
             raise RuntimeError("Fixed openings support two rounds only")
         recipients = dict(recipients) if recipients is not None else None
         if stage == "self_critique" and (self.topology != "independent" or not self.structured):
             raise RoutingError("Self-critique requires independent structured openings")
+        if chair_plan is not None:
+            if assignments or chair_plan.error:
+                raise RoutingError("Expected a single successful chair plan")
+            assignments = chair_plan.messages
+        elif self.checkpoint is not None and assignments:
+            raise RoutingError("Checkpoint requires the full chair plan")
         assignments = tuple(assignments)
         self._check_routes(recipients, assignments)
-        snapshot = self.completed + assignments
+        access = self.memory_access
         try:
             contexts = tuple(
                 AgentContext(self.question, key, self.next_round, stage,
-                             build_inbox(key, snapshot, round_id=self.next_round, topology=self.topology)
-                             if snapshot else (),
+                             access.inbox(key, assignments),
                              fixed_passage_ids=self.fixed[key].answer.citations
                              if self.fixed and self.next_round == 2 else (), controlled=controlled)
                 for key in self.ids
@@ -300,19 +345,37 @@ class OrchestrationRuntime:
         )
         batch = RoundResult(contexts, results, messages)
         if batch.complete:
-            self._commit_round(turns, messages)
+            if beliefs is not None:
+                updated = {
+                    result.agent_id: initialize(message) if self.next_round == 1 else
+                    result.revision.apply(beliefs[result.agent_id], message)
+                    for result, message in zip(results, messages)
+                }
+                batch = replace(batch, beliefs_after=updated)
+            if termination is not None:
+                decision = termination.check(
+                    self.client, self.question, self.completed + messages, previous,
+                    trace=self.trace, scripted=script_for is not None)
+                batch = replace(batch, termination=decision)
+                final = final or bool(decision.stop_reason)
+            self._commit_round(turns, batch, beliefs, chair_plan, final)
         return batch
 
-    def _commit_round(self, turns, messages):
-        """Commit in-memory histories and routing state together in this synchronous runtime."""
+    def _commit_round(self, turns, batch, beliefs, chair_plan, final):
+        """Roll back local appends if any speaker or the durable commit fails."""
         previous = self.completed
         round_id = self.next_round
         sizes = [len(agent.session.turns) for agent, _ in self.agents]
         try:
             for (agent, _), turn in zip(self.agents, turns):
                 agent.session.commit_turn(turn, agent.model, trace=self.trace)
-            self.completed = previous + tuple(m for m in messages if m is not None)
+            published = previous + tuple(m for m in batch.messages if m is not None)
+            if self.checkpoint is not None:
+                self.checkpoint.commit(batch, published, beliefs, chair_plan, final,
+                                       self.corpus_fingerprints, self.exchange_options)
+            self.completed = published
             self.next_round = round_id + 1
+            self.finished = final
             self.failed = False
         finally:
             if self.failed:

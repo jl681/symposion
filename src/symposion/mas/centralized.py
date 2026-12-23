@@ -8,7 +8,7 @@ from symposion.models.tool_schema import tool
 from symposion.instrumentation import Meter
 from symposion.domain.argument import NodeRole
 from symposion.mas.runtime import OrchestrationRuntime, RoutingError
-from symposion.mas.messages import CHALLENGES, AssignmentMessage, MessageKind, build_inbox, supporting_claims
+from symposion.mas.messages import CHALLENGES, AssignmentMessage, MessageKind, supporting_claims
 from symposion.mas.private_call import decode_call
 
 
@@ -94,15 +94,15 @@ def chair(question, openings, client, *, scripted=False, trace=False, scope_only
         return ChairResult((), "", meter.report(), f"{type(exc).__name__}: {exc}")
 
 
-def run_centralized(question, participants, client, *, trace=False, script_factory=None):
+def run_centralized(question, participants, client, *, trace=False, script_factory=None, checkpoint=None, resume=False):
     return run_chaired(question, participants, client, topology="centralized",
-                       trace=trace, script_factory=script_factory)
+                       trace=trace, script_factory=script_factory, checkpoint=checkpoint, resume=resume)
 
 
 def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None,
-                shared_plan=None):
+                shared_plan=None, checkpoint=None, resume=False):
     runtime = OrchestrationRuntime(question, participants, client, topology=topology,
-                                   structured=True, trace=trace)
+                                   structured=True, trace=trace, checkpoint=checkpoint, resume=resume)
     if len(runtime.ids) != 2:
         raise ValueError("Chaired debate requires exactly two participants")
 
@@ -113,13 +113,14 @@ def run_chaired(question, participants, client, *, topology, trace=False, script
     a, b = runtime.ids
     routes = ({a: ("chair", b), b: ("chair", a)} if topology == "hybrid"
               else dict.fromkeys(runtime.ids, "chair"))
-    first = runtime.run_round("opening", recipients=routes,
-                              script_for=preview)
+    if runtime.finished:
+        return runtime.restored[0].results, runtime.restored_plan, runtime.restored[1].results
+    first = runtime.restored[0] if runtime.restored else runtime.run_round(
+        "opening", recipients=routes, script_for=preview)
     openings = first.results
     if not first.complete:
         return openings, None, ()
-    chair_inbox = build_inbox("chair", runtime.completed, round_id=runtime.next_round,
-                              topology=topology)
+    chair_inbox = runtime.memory_access.inbox("chair")
     addressed = {m.sender_id: m for m in chair_inbox}
     ordered = tuple(addressed[key] for key in runtime.ids)
     plan = shared_plan(ordered) if shared_plan else chair(
@@ -128,7 +129,7 @@ def run_chaired(question, participants, client, *, topology, trace=False, script
         return openings, plan, ()
 
     try:
-        second = runtime.run_round("response", assignments=plan.messages, script_for=preview,
+        second = runtime.run_round("response", chair_plan=plan, script_for=preview, final=True,
                                    controlled=shared_plan is not None)
     except RoutingError as exc:
         return openings, replace(plan, messages=(), error=f"Routing error: {exc}"), ()

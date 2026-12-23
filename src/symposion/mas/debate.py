@@ -1,16 +1,22 @@
 """Run philosophical debates on a common question."""
 
 import json
+import sqlite3
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
 from symposion.agent.actions import Answer, Read, Search, StructuredAnswer
 from symposion.agent.display import display
+from symposion.agent.philosopher import validate_corpus
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.knowledge.corpus import Corpus
 from symposion.domain.argument import (
     Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
+)
+from symposion.mas.checkpoint import RoundCheckpoint
+from symposion.mas.debate_sessions import (
+    configure_sessions, create_checkpoint, open_sessions, restore_options,
 )
 from symposion.mas.termination import TerminationPolicy
 from symposion.mas.centralized import CHALLENGES, run_centralized
@@ -97,7 +103,7 @@ def structured_exchange_demo(kind, inbox, *, focus=None):
     return decide
 
 
-def two_round_debate(args, participants, client):
+def two_round_debate(args, participants, client, checkpoint):
     hybrid = args.topology == "hybrid"
 
     def preview(task):
@@ -112,11 +118,13 @@ def two_round_debate(args, participants, client):
         plan = None
         openings, replies = run_self_critique(
             args.question, participants, client, trace=args.trace,
+            checkpoint=checkpoint, resume=args.resume is not None,
             script_for=None if args.live else private_preview)
     else:
         run = run_hybrid if hybrid else run_centralized
         openings, plan, replies = run(
             args.question, participants, client, trace=args.trace,
+            checkpoint=checkpoint, resume=args.resume is not None,
             script_factory=None if args.live else preview)
     for round_id, results in enumerate((openings, replies), 1):
         if round_id == 2 and plan:
@@ -141,16 +149,16 @@ def two_round_debate(args, participants, client):
             for row in two_round_rows(openings, plan, replies, question=args.question,
                                       topology=args.topology, provider=args.provider,
                                       live=args.live, matched_rounds=args.matched_rounds):
-                print(json.dumps(row, ensure_ascii=False), file=stream)
+                print(json.dumps(row, ensure_ascii=False, sort_keys=checkpoint is not None), file=stream)
     if not replies or (plan and plan.error) or any(r.error for r in replies):
         raise SystemExit(1)
 
 
 def configure(parser):
     add_model_options(parser)
-    parser.add_argument("question", nargs="?", default=QUESTION)
-    parser.add_argument("--agents", nargs="+", choices=PROFILES, default=["epictetus", "epicurus"])
-    parser.add_argument("--topology", choices=["independent", "decentralized", "centralized", "hybrid"], default="independent")
+    parser.add_argument("question", nargs="?")
+    parser.add_argument("--agents", nargs="+", choices=PROFILES)
+    parser.add_argument("--topology", choices=["independent", "decentralized", "centralized", "hybrid"])
     parser.add_argument("--matched-rounds", action="store_true",
                         help="Use two structured turns per speaker, with private self-critique for independent")
     parser.add_argument("--dynamic-termination", action="store_true",
@@ -169,10 +177,31 @@ def configure(parser):
     parser.add_argument("--directory", type=Path, help="Corpus root with one directory per agent ID")
     parser.add_argument("--metrics", action="store_true", help="Write per-agent metrics to stderr")
     parser.add_argument("--trace", action="store_true", help="Show model requests and tool schemas")
-    parser.add_argument("--live", action="store_true", help="Generate openings using the model API")
+    parser.add_argument("--live", action="store_true", help="Generate debate turns using the model API")
+    configure_sessions(parser)
 
 
 def main(args):
+    try:
+        store = open_sessions(args)
+        if args.list_sessions:
+            return
+        checkpoint = None
+        if args.resume is not None:
+            checkpoint = RoundCheckpoint(store, args.resume)
+            restore_options(args, checkpoint, PROFILES)
+        else:
+            args.provider = args.provider or "deepseek"
+            args.agents = args.agents or ["epictetus", "epicurus"]
+            args.topology = args.topology or "independent"
+            if args.question is None:
+                args.question = QUESTION
+        _run(args, store, checkpoint)
+    except (ValueError, OSError, sqlite3.Error, RuntimeError, LookupError) as exc:
+        args.parser.error(str(exc))
+
+
+def _run(args, store, checkpoint):
     if args.matched_rounds:
         if len(args.agents) != 2 or args.peer_understanding or args.dynamic_termination:
             args.parser.error("--matched-rounds requires two speakers and fixed stages without peer reading")
@@ -206,54 +235,63 @@ def main(args):
         args.parser.error("Custom questions require --live. The offline preview searches for 'pain'.")
     if not args.live and "mill" in args.agents:
         args.parser.error("The offline preview supports Epictetus and Epicurus only.")
+    replay = checkpoint is not None and checkpoint.debate.status == "completed"
     mode = "Live" if args.live else "Scripted retrieval preview (no model calls)"
+    if replay:
+        mode = "Saved debate replay (no model calls)"
     print(f"{mode} | {args.topology} | {args.question}")
-    try:
-        participants = []
-        for key in args.agents:
-            root = args.directory or PACKAGE / "data"
-            if args.live and args.directory is None:
-                root = ROOT / "data/processed"
-                if key != "mill":
-                    root = root / "classics"
-            path = root / key
-            print(f"{key} | {path}")
-            if not path.is_dir():
-                command = "ingest" if key == "mill" else "import-classics"
-                raise ValueError(f"Missing corpus: {path}. Run symposion {command} --download "
-                                 "or specify --directory.")
-            participants.append(Participant(PROFILES[key], Corpus(path)))
-        client = ModelClient.configure(args.provider, args.model, live=args.live)
-        if args.topology in ("centralized", "hybrid") or (args.matched_rounds and args.topology == "independent"):
-            two_round_debate(args, participants, client)
-            return
-        if args.topology == "decentralized":
-            script_factory = None
-            if not args.live:
-                script_factory = (structured_exchange_demo if args.structured_arguments
-                                  else exchange_demo)
-            events = run_decentralized(args.question, participants, client, trace=args.trace,
-                                       script_factory=script_factory,
-                                       structured=args.structured_arguments, matched_rounds=args.matched_rounds,
-                                       peer_understanding=args.peer_understanding,
-                                       dialogue_acts=args.dialogue_acts,
-                                       belief_revision=args.belief_revision, termination=termination)
-            results = [event.result for event in events]
-            if args.transcript:
-                args.transcript.parent.mkdir(parents=True, exist_ok=True)
-                with args.transcript.open("x", encoding="utf-8") as stream:
-                    for event in events:
-                        row = exchange_row(
-                            event, question=args.question, provider=args.provider, live=args.live,
-                            structured=args.structured_arguments, matched_rounds=args.matched_rounds,
-                            termination=termination, belief_revision=args.belief_revision,
-                            dialogue_acts=args.dialogue_acts, peer_understanding=args.peer_understanding)
-                        print(json.dumps(row, ensure_ascii=False), file=stream)
-        else:
-            results = run_independent(args.question, participants, client, trace=args.trace,
-                                      script=None if args.live else demo)
-    except (ValueError, OSError) as exc:
-        args.parser.error(str(exc))
+    participants = []
+    for index, key in enumerate(args.agents):
+        root = args.directory or PACKAGE / "data"
+        if args.live and args.directory is None:
+            root = ROOT / "data/processed"
+            if key != "mill":
+                root = root / "classics"
+        path = root / key
+        if checkpoint is not None and args.directory is None:
+            path = Path(checkpoint.debate.participants[index].corpus_id)
+        print(f"{key} | {path}")
+        if not path.is_dir():
+            command = "ingest" if key == "mill" else "import-classics"
+            raise ValueError(f"Missing corpus: {path}. Run symposion {command} --download "
+                             "or specify --directory.")
+        participants.append(Participant(PROFILES[key], Corpus(path)))
+    client = (ModelClient(args.provider, args.model, "") if replay else
+              ModelClient.configure(args.provider, args.model, live=args.live))
+    if args.session is not None:
+        for p in participants:
+            validate_corpus(p.profile, p.corpus)
+        checkpoint = create_checkpoint(args, store, participants, client)
+    if args.topology in ("centralized", "hybrid") or (args.matched_rounds and args.topology == "independent"):
+        two_round_debate(args, participants, client, checkpoint)
+        return
+    if args.topology == "decentralized":
+        script_factory = None
+        if not args.live:
+            script_factory = (structured_exchange_demo if args.structured_arguments
+                              else exchange_demo)
+        events = run_decentralized(args.question, participants, client, trace=args.trace,
+                                   checkpoint=checkpoint, resume=args.resume is not None,
+                                   script_factory=script_factory,
+                                   structured=args.structured_arguments, matched_rounds=args.matched_rounds,
+                                   peer_understanding=args.peer_understanding,
+                                   dialogue_acts=args.dialogue_acts,
+                                   belief_revision=args.belief_revision, termination=termination)
+        results = [event.result for event in events]
+        if args.transcript:
+            args.transcript.parent.mkdir(parents=True, exist_ok=True)
+            with args.transcript.open("x", encoding="utf-8") as stream:
+                for event in events:
+                    row = exchange_row(
+                        event, question=args.question, provider=args.provider, live=args.live,
+                        structured=args.structured_arguments, matched_rounds=args.matched_rounds,
+                        termination=termination, belief_revision=args.belief_revision,
+                        dialogue_acts=args.dialogue_acts, peer_understanding=args.peer_understanding)
+                    print(json.dumps(row, ensure_ascii=False, sort_keys=checkpoint is not None), file=stream)
+    else:
+        results = run_independent(args.question, participants, client, trace=args.trace,
+                                  checkpoint=checkpoint, resume=args.resume is not None,
+                                  script=None if args.live else demo)
 
     for index, result in enumerate(results):
         if args.topology == "decentralized":

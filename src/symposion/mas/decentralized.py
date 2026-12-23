@@ -1,8 +1,8 @@
 """Synchronous two-author exchange with a snapshot at each round boundary."""
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 
-from symposion.mas.beliefs import Belief, initialize
+from symposion.mas.beliefs import Belief
 from symposion.mas.runtime import OrchestrationRuntime, StageResult
 from symposion.mas.termination import RoundDecision, TerminationPolicy
 from symposion.mas.messages import DebateMessage, MessageKind
@@ -20,7 +20,8 @@ class Contribution:
 
 def run_decentralized(question, participants, client, *, trace=False, script_factory=None, controlled=False,
                       structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
-                      belief_revision=False, termination: TerminationPolicy | None = None):
+                      belief_revision=False, termination: TerminationPolicy | None = None,
+                      checkpoint=None, resume=False):
     if matched_rounds and (not structured or peer_understanding or termination):
         raise ValueError("Matched rounds require fixed structured exchange")
     if termination and not dialogue_acts:
@@ -33,27 +34,43 @@ def run_decentralized(question, participants, client, *, trace=False, script_fac
         raise ValueError("Dialogue acts require peer understanding")
     if peer_understanding and not structured:
         raise ValueError("Peer understanding requires structured arguments")
+    options = dict(matched_rounds=matched_rounds, peer_understanding=peer_understanding,
+                   dialogue_acts=dialogue_acts, belief_revision=belief_revision,
+                   termination=asdict(termination) if termination else None, controlled=controlled)
     runtime = OrchestrationRuntime(question, participants, client, topology="decentralized",
-                                   structured=structured, trace=trace)
+                                   structured=structured, trace=trace, checkpoint=checkpoint,
+                                   resume=resume, exchange_options=options)
     if len(runtime.ids) != 2:
         raise ValueError("Decentralized exchange requires exactly two participants")
     a, b = runtime.ids
     recipients = {a: b, b: a}
     transcript = []
     limit = 2 if matched_rounds else (termination.max_rounds if termination else 3)
-    while runtime.next_round <= limit:
-        round_id = runtime.next_round
+    if len(runtime.restored) > limit or (len(runtime.restored) == limit and not runtime.finished):
+        raise ValueError("Round limit differs from the checkpoint")
+    for round_id in range(1, limit + 1):
         if round_id == 1:
             kind = MessageKind.OPENING
         elif dialogue_acts:
             kind = MessageKind.RESPONSE
         else:
             kind = MessageKind.OBJECTION if round_id == 2 else MessageKind.REPLY
-        batch = runtime.run_round(
-            kind.value, recipients=recipients, beliefs=states, controlled=controlled and round_id == 2,
-            script_for=(lambda ctx: script_factory(kind, ctx.inbox)) if script_factory else None,
-            peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
-        )
+        if round_id <= len(runtime.restored):
+            batch = runtime.restored[round_id - 1]
+            if (batch.contexts[0].stage != kind.value
+                    or (batch.beliefs_after is not None) != belief_revision
+                    or (batch.termination is not None) != (termination is not None)
+                    or (round_id > 1 and any((r.reading is not None) != peer_understanding
+                                             for r in batch.results))):
+                raise ValueError("Exchange options differ from checkpoint")
+        else:
+            batch = runtime.run_round(
+                kind.value, recipients=recipients, beliefs=states if belief_revision else None,
+                termination=termination, previous=previous, final=round_id == limit,
+                controlled=controlled and round_id == 2,
+                script_for=(lambda ctx: script_factory(kind, ctx.inbox)) if script_factory else None,
+                peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
+            )
         events = [
             Contribution(round_id, result, tuple(m.id for m in ctx.inbox), message)
             for ctx, result, message in zip(batch.contexts, batch.results, batch.messages)
@@ -64,21 +81,17 @@ def run_decentralized(question, participants, client, *, trace=False, script_fac
                 transcript[-1] = replace(transcript[-1], termination=RoundDecision("agent_failure"))
             break
         if belief_revision:
-            # Publish both snapshots only after the entire round has succeeded.
-            states = {
-                event.result.agent_id: initialize(event.message) if round_id == 1 else
-                event.result.revision.apply(states[event.result.agent_id], event.message)
-                for event in events
-            }
+            states = batch.beliefs_after
             events = [
                 replace(event, beliefs_after=states[event.result.agent_id]) for event in events
             ]
         transcript.extend(events)
         if termination:
-            decision = termination.check(client, question, runtime.completed, previous,
-                                         trace=trace, scripted=script_factory is not None)
+            decision = batch.termination
             transcript[-1] = replace(transcript[-1], termination=decision)
             previous = decision.assessment
             if decision.stop_reason:
                 break
+        if runtime.finished and round_id == len(runtime.restored):
+            break
     return tuple(transcript)

@@ -8,17 +8,27 @@ from symposion.mas.runtime import (
 Opening = StageResult
 
 
-def run_independent(question, participants, client, *, trace=False, script=None):
-    runtime = OrchestrationRuntime(question, participants, client, topology="independent", trace=trace)
-    return runtime.run_round("opening", script_for=lambda context: script).results
+def run_independent(question, participants, client, *, trace=False, script=None, checkpoint=None, resume=False):
+    runtime = OrchestrationRuntime(question, participants, client, topology="independent",
+                                   trace=trace, checkpoint=checkpoint, resume=resume)
+    if runtime.restored:
+        if not runtime.finished or len(runtime.restored) != 1:
+            raise ValueError("Expected a completed independent opening")
+        return runtime.restored[0].results
+    return runtime.run_round("opening", script_for=lambda context: script, final=True).results
 
 
-def run_self_critique(question, participants, client, *, trace=False, script_for=None, controlled=False):
+def run_self_critique(question, participants, client, *, trace=False, script_for=None, controlled=False,
+                      checkpoint=None, resume=False):
     """Give each independent speaker a second private turn under the same tool budget."""
     runtime = OrchestrationRuntime(question, participants, client, topology="independent",
-                                   structured=True, trace=trace)
-    first = runtime.run_round("opening", script_for=script_for)
+                                   structured=True, trace=trace, checkpoint=checkpoint, resume=resume)
+    if runtime.finished:
+        if len(runtime.restored) != 2:
+            raise ValueError("Expected two independent rounds")
+        return runtime.restored[0].results, runtime.restored[1].results
+    first = runtime.restored[0] if runtime.restored else runtime.run_round("opening", script_for=script_for)
     if not first.complete:
         return first.results, ()
-    second = runtime.run_round("self_critique", script_for=script_for, controlled=controlled)
+    second = runtime.run_round("self_critique", script_for=script_for, controlled=controlled, final=True)
     return first.results, second.results

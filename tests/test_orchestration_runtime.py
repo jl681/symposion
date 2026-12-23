@@ -7,6 +7,7 @@ from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.domain.turn import Turn
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.centralized import run_centralized
+from symposion.mas.ownership import Ownership, RecordKind
 from symposion.mas.runtime import OrchestrationRuntime, Participant, RoutingError
 from symposion.paths import PACKAGE
 from tests.fixtures.debates import opening, structured_turn
@@ -47,6 +48,12 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(histories, expected)
         self.assertEqual(runtime.completed, first.messages)
         self.assertEqual(runtime.next_round, 2)
+        access = runtime.memory_access
+        history = Ownership(access.user_id, access.debate_id, 1, RecordKind.HISTORY,
+                            "epictetus", "epictetus")
+        self.assertTrue(access.can_read("epictetus", history))
+        self.assertFalse(self.runtime().memory_access.can_read("epictetus", history))
+        self.assertEqual(access.inbox("epictetus"), (first.messages[1],))
         with self.assertRaises(RuntimeError):
             runtime.run_round("reply", recipients=self.routes)
         self.assertEqual(self.client.complete.call_count, 10)
