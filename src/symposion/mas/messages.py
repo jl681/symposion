@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
 
+from symposion.mas.acts import DialogueAct
 from symposion.mas.argument import Argument, NodeRole, is_argument_id
 
 
@@ -11,6 +12,7 @@ class MessageKind(str, Enum):
     OPENING = "opening"
     OBJECTION = "objection"
     REPLY = "reply"
+    RESPONSE = "response"
 
 
 def allowed_target_refs(argument: Argument):
@@ -50,6 +52,7 @@ class DebateMessage:
     passage_ids: tuple[str, ...] = ()
     target_refs: tuple[str, ...] = ()
     argument: Argument | None = None
+    act: DialogueAct | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "kind", MessageKind(self.kind))
@@ -71,6 +74,12 @@ class DebateMessage:
             else:
                 raise ValueError("Invalid argument structure")
             object.__setattr__(self, "argument", argument)
+        if self.kind is MessageKind.RESPONSE:
+            if self.round_id not in (2, 3) or argument is None or len(self.target_refs) != 1:
+                raise ValueError("Expected one structured focus for a dialogue response")
+            object.__setattr__(self, "act", DialogueAct(self.act))
+        elif self.act is not None:
+            raise ValueError("Only a dialogue response may carry an act")
         if not all(isinstance(v, str) and v.strip() for v in (self.id, self.sender_id, self.body)):
             raise ValueError("Message requires an ID, sender and body")
         if type(self.round_id) is not int or self.round_id < 1:
@@ -114,6 +123,10 @@ def build_inbox(recipient_id: str, completed: Iterable[DebateMessage], *, round_
         target = by_id.get(message.target_message_id)
         expected = (MessageKind.OPENING if message.kind == MessageKind.OBJECTION
                     else MessageKind.OBJECTION)
+        if message.kind is MessageKind.RESPONSE:
+            expected = MessageKind.OPENING if message.round_id == 2 else MessageKind.RESPONSE
+            if target is None or target.round_id != message.round_id - 1:
+                raise ValueError("Expected a response to the previous round")
         if (target is None or target.round_id >= message.round_id or target.kind != expected
                 or message.sender_id not in target.recipient_ids
                 or recipient_id not in (target.sender_id, *target.recipient_ids)):

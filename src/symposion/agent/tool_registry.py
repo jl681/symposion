@@ -12,7 +12,7 @@ from symposion.agent.profile import MILL_PROFILE
 from symposion.agent.state import Observation, SearchObservation, State
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.retrieval import WORD
-from symposion.mas.argument import Argument, ArgumentBasis, NodeRole, is_argument_id
+from symposion.mas.argument import Argument, ArgumentBasis, ArgumentNode, NodeRole, is_argument_id
 
 
 @dataclass(frozen=True)
@@ -90,6 +90,10 @@ class InvalidAnswer(ValueError):
     """A final answer has malformed arguments that the model can correct."""
 
 
+class InvalidGraph(InvalidAnswer):
+    """A graph construction failure eligible for a single-step resubmission."""
+
+
 def _decode_answer(args, retrieval):
     keys = args.pop("citations", None) if retrieval else [args.pop("citation", None)]
     for field in ("interpretation", "clarification", "application"):
@@ -112,9 +116,9 @@ def _decode_structured_answer(args, retrieval):
     if set(args) != {"argument", "target_refs"}:
         raise InvalidAnswer("Expected answer.argument and answer.target_refs")
     try:
-        argument = Argument.from_dict(args["argument"])
+        argument = Argument.from_submission(args["argument"])
     except (ValueError, TypeError, KeyError) as exc:
-        raise InvalidAnswer(f"Invalid structured argument: {exc}") from exc
+        raise InvalidGraph(f"Invalid structured argument: {exc}") from exc
     refs = args["target_refs"]
     if not isinstance(refs, list) or any(not is_argument_id(ref) for ref in refs):
         raise InvalidAnswer("Expected target_refs as a list of node or inference IDs")
@@ -125,6 +129,47 @@ def _decode_structured_answer(args, retrieval):
         citations=argument.passage_ids, argument=argument,
         target_refs=tuple(refs),
     )
+
+
+def _decode_single_step(args, retrieval, *, statement=""):
+    if set(args) != {"nodes", "warrant", "target_refs"} or not isinstance(args["nodes"], list):
+        raise InvalidAnswer("Expected nodes, warrant and target_refs for one inference")
+    if statement:
+        # Resolve only an explicit reference in a complete node text before validation.
+        args["nodes"] = [
+            dict(node, text=statement)
+            if isinstance(node, dict) and node.get("text") == "$revision" else node
+            for node in args["nodes"]
+        ]
+    try:
+        nodes = [ArgumentNode.from_dict(node) for node in args["nodes"]]
+    except ValueError as exc:
+        raise InvalidAnswer(str(exc)) from exc
+    theses = [n.id for n in nodes if n.role is NodeRole.THESIS]
+    if len(theses) != 1:
+        raise InvalidAnswer("Expected exactly one thesis")
+    grounds = [n.id for n in nodes if n.role in (NodeRole.PREMISE, NodeRole.ASSUMPTION)]
+    if not grounds:
+        raise InvalidAnswer("Single-step repair requires a premise or assumption")
+    step = dict(premises=grounds, conclusion=theses[0], warrant=args["warrant"])
+    return _decode_structured_answer(
+        dict(argument=dict(nodes=args["nodes"], inferences=[step]), target_refs=args["target_refs"]),
+        retrieval)
+
+
+def single_step_answer(registry, state, target_schema, *, statement=""):
+    """Limit graph repair to one jointly supported thesis, retaining peer constraints."""
+    properties = _structured_answer_properties(state)
+    nodes = properties["argument"]["properties"]["nodes"]
+    if statement:
+        nodes["items"]["properties"]["text"]["description"] += (
+            " Use $revision as the entire text of one non-textual claim for the proposed statement.")
+    description = "All premises and assumptions jointly support the thesis. Questions stay separate."
+    fields = dict(nodes=nodes, warrant={"type": "string", "description": description},
+                  target_refs=target_schema)
+    spec = replace(registry.named("answer"), description=description,
+                   properties=lambda state: fields, decode=partial(_decode_single_step, statement=statement))
+    return ToolRegistry([spec])
 
 
 def _check_subject(action, profile):
@@ -264,7 +309,7 @@ def _strict_object(properties):
 def _structured_answer_properties(state):
     node = _strict_object({
         "id": {"type": "string",
-               "description": "Local ID: one lowercase letter followed by digits, e.g. t1, p1, a1, q1."},
+               "description": "Unique node ID: one lowercase letter followed by digits, e.g. t1, p1, a1, q1."},
         "role": {"type": "string", "enum": [role.value for role in NodeRole],
                  "description": "Exactly one thesis; other claims are premise or assumption; question holds an open question."},
         "basis": {"type": "string", "enum": [basis.value for basis in ArgumentBasis],
@@ -275,8 +320,6 @@ def _structured_answer_properties(state):
         }, "description": "Passage IDs read this turn; required for textual nodes."},
     })
     inference = _strict_object({
-        "id": {"type": "string",
-               "description": "Local ID distinct from node IDs, e.g. i1."},
         "premises": {"type": "array", "items": {"type": "string"},
                      "description": "Nonempty distinct premise node IDs."},
         "conclusion": {"type": "string", "description": "Conclusion node ID."},

@@ -44,5 +44,8 @@
 | [02.2 · 消息协议与通信](33-message-protocol.md) | 为什么收到的质疑可以指向自己的开场？ |
 | [02.3.1 · 结构化论证表示](34-structured-arguments.md) | 为什么结构合法不等于论证忠实？同伴如何指认具体前提？ |
 | [02.3.1 · 论证图的设计依据](35-argument-design-rationale.md) | 从文本辩论到论证图，为什么要给推论单独分配 ID？ |
+| [02.3.2 · 同伴论证理解](36-peer-understanding.md) | 怎样分辨读错对方和回答时混淆立场？ |
+| [02.3.3 · 自主选择对话行为](37-dialogue-act-selection.md) | 理解对方后，应该反驳、认同，还是先澄清？ |
+| [02.3.4 · 立场修订](38-belief-revision.md) | 如何区分澄清、收窄和撤回，并在整轮成功后更新立场？ |
 
 实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

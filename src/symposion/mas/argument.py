@@ -222,6 +222,29 @@ class Argument:
             tuple(Inference.from_dict(inference) for inference in data["inferences"]),
         )
 
+    @classmethod
+    def from_submission(cls, data):
+        """Assign IDs only to new inference steps. Replay preserves published IDs."""
+        if not isinstance(data, dict) or set(data) != {"nodes", "inferences"}:
+            raise ValueError("Expected argument with nodes and inferences")
+        if not isinstance(data["nodes"], list) or not isinstance(data["inferences"], list):
+            raise ValueError("Argument nodes and inferences must be lists")
+        nodes = tuple(ArgumentNode.from_dict(node) for node in data["nodes"])
+        occupied = {node.id for node in nodes}
+        if len(occupied) != len(nodes):
+            raise ValueError("Node IDs must be unique; use a new ID for each intermediate claim")
+        steps = []
+        index = 1
+        for step in data["inferences"]:
+            if not isinstance(step, dict):
+                raise ValueError("Expected an inference object")
+            while f"i{index}" in occupied:
+                index += 1
+            # Old tool calls may supply an ID. No local edge references it.
+            steps.append(Inference.from_dict(dict(step, id=f"i{index}")))
+            index += 1
+        return cls(nodes, tuple(steps))
+
     @property
     def thesis(self):
         return next(node for node in self.nodes if node.role is NodeRole.THESIS)

@@ -33,7 +33,7 @@ def structured_call(text, citation, refs=(), *, include_question=True):
         "answer",
         argument={
             "nodes": nodes,
-            "inferences": [{"id": "i1", "premises": ["p1"], "conclusion": "t1",
+            "inferences": [{"premises": ["p1"], "conclusion": "t1",
                             "warrant": "The cited passage supports the thesis."}],
         },
         target_refs=list(refs),
@@ -96,6 +96,8 @@ class StructuredExchangeTests(unittest.TestCase):
                                if t["function"]["name"] == "answer")
             properties = answer_tool["function"]["parameters"]["properties"]
             self.assertEqual(set(properties), {"argument", "target_refs"})
+            step = properties["argument"]["properties"]["inferences"]["items"]
+            self.assertEqual(set(step["properties"]), {"premises", "conclusion", "warrant"})
             node = properties["argument"]["properties"]["nodes"]["items"]
             self.assertIs(properties["argument"]["additionalProperties"], False)
             self.assertIs(node["additionalProperties"], False)
@@ -243,6 +245,29 @@ class StructuredExchangeTests(unittest.TestCase):
         self.assertIn("Unread citation: epictetus_epicench_s9", retry["messages"][0]["content"])
         retry_question = self.client.complete.call_args_list[10].args[0]
         self.assertIn("question node", retry_question["messages"][0]["content"])
+
+    def test_runtime_assigns_inference_ids_without_changing_references(self):
+        registry = tools_for(EPICTETUS_PROFILE, structured=True)
+        raw = structured_call("Claim", self.keys[0], refs=("i1",))
+        fn = raw["choices"][0]["message"]["tool_calls"][0]["function"]
+        args = json.loads(fn["arguments"])
+        graph = args["argument"]
+        graph["nodes"][1]["id"] = "i1"
+        graph["inferences"] = [
+            dict(id="i1", premises=["i1"], conclusion="t1", warrant="Reason one"),
+            dict(id="inf_2", premises=["i1"], conclusion="t1", warrant="Reason two"),
+        ]
+        fn["arguments"] = json.dumps(args)
+        answer = parse_action(raw, retrieval=True, agentic=True, registry=registry)
+        self.assertEqual([step.id for step in answer.argument.inferences], ["i2", "i3"])
+        self.assertEqual(answer.argument.inferences[0].premises, ("i1",))
+        self.assertEqual(answer.target_refs, ("i1",))
+        with self.assertRaises(ValueError):
+            Argument.from_dict(graph)
+        graph["nodes"].append(graph["nodes"][1])
+        fn["arguments"] = json.dumps(args)
+        with self.assertRaisesRegex(InvalidAnswer, "Node IDs must be unique"):
+            parse_action(raw, retrieval=True, agentic=True, registry=registry)
 
     def test_structured_decoder_rejections(self):
         corpus = Corpus(PACKAGE / "data" / "epictetus")

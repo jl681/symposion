@@ -12,6 +12,9 @@ for [independent openings](docs/32-independent-openings.md) with the configured 
 For a two-author [exchange](docs/33-message-protocol.md), run
 `symposion debate --topology decentralized --live --metrics --transcript runs/exchange.jsonl`.
 Add `--structured-arguments` for the typed [argument graph protocol](docs/34-structured-arguments.md).
+Add `--peer-understanding` with structured arguments for a [private reading](docs/36-peer-understanding.md) before each objection and reply.
+Add `--dialogue-acts` to that configuration to [choose how to respond](docs/37-dialogue-act-selection.md) after reading the peer.
+Add `--belief-revision` with dialogue acts to [track private commitments](docs/38-belief-revision.md) across completed rounds.
 Omit `--live` for a scripted preview. Use a new transcript path for each run.
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)

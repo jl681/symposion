@@ -10,6 +10,9 @@ from symposion.agent.philosopher import PhilosopherAgent
 from symposion.agent.profile import AgentProfile
 from symposion.agent.tool_registry import ToolRegistry, tools_for
 from symposion.instrumentation import Meter
+from symposion.mas.beliefs import Revision, propose_revision
+from symposion.mas.acts import ActDecision, select_act
+from symposion.mas.understanding import PeerReading, read_peer
 from symposion.knowledge.corpus import Corpus
 
 
@@ -25,6 +28,9 @@ class StageResult:
     answer: Answer | None
     error: str | None
     metrics: dict
+    reading: PeerReading | None = None
+    decision: ActDecision | None = None
+    revision: Revision | None = None
 
 
 Opening = StageResult
@@ -60,7 +66,8 @@ def prepare_agents(question, participants, client, *, structured=False):
     return agents
 
 
-def run_stage(agent, actions, question, stage, *, trace=False, script=None, inbox=()):
+def run_stage(agent, actions, question, stage, *, trace=False, script=None, inbox=(),
+              peer_understanding=False, dialogue_acts=False, beliefs=None):
     """Reuse private history while measuring only the current contribution."""
     key = agent.profile.agent_id
     meter = Meter(agent.model, agent_id=key, stage=stage)
@@ -68,11 +75,28 @@ def run_stage(agent, actions, question, stage, *, trace=False, script=None, inbo
     print(f"{stage.title()} | {key}")
     start = monotonic()
     answer = error = None
+    revision = revision_meter = None
     corrections = []
+    reading = reading_meter = decision = act_meter = None
     try:
+        if peer_understanding and inbox:
+            reading_meter = Meter(meter, agent_id=key, stage="peer_understanding")
+            reading = read_peer(reading_meter, key, question, inbox[-1],
+                                trace=trace, scripted=script is not None)
+            if dialogue_acts:
+                if beliefs is not None:
+                    revision_meter = Meter(meter, agent_id=key, stage="belief_revision")
+                    revision = propose_revision(
+                        revision_meter, agent.profile, question, reading, inbox[-1], beliefs,
+                        trace=trace, scripted=script is not None)
+                act_meter = Meter(meter, agent_id=key, stage="dialogue_act")
+                decision = select_act(act_meter, agent.profile, question, reading, inbox[-1],
+                                      agent.session.turns[-1].answer.argument, revision=revision,
+                                      trace=trace, scripted=script is not None)
         answer = agent.session.ask(question, agent.corpus, meter, trace=trace, script=script,
                                    task_intent=TaskIntent("discuss", "corpus", "none"), inbox=inbox,
-                                   on_correction=corrections.append)
+                                   on_correction=corrections.append, reading=reading,
+                                   decision=decision, revision=revision)
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
         error = f"{type(exc).__name__}: {exc}"
     elapsed = round((monotonic() - start) * 1000, 2)
@@ -86,7 +110,13 @@ def run_stage(agent, actions, question, stage, *, trace=False, script=None, inbo
             correction_reasons=corrections,
             recovered=accepted if corrections else None,
         )
-    return StageResult(key, answer, error, metrics)
+    if reading_meter is not None:
+        metrics["peer_understanding"] = dict(reading_meter.report(), valid=reading is not None)
+    if act_meter is not None:
+        metrics["dialogue_act"] = dict(act_meter.report(), valid=decision is not None)
+    if revision_meter is not None:
+        metrics["belief_revision"] = dict(revision_meter.report(), valid=revision is not None)
+    return StageResult(key, answer, error, metrics, reading, decision, revision)
 
 
 def run_independent(question, participants, client, *, trace=False, script=None):

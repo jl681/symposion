@@ -19,7 +19,21 @@
 - [ ] **02.3.1 · Downstream use of structured arguments**. The graph and `target_refs` validation are implemented offline; check whether peers and later revisions actually target node or inference IDs correctly and whether structured output changes behavior relative to flat text; otherwise treat the representation as decorative.
 - [x] **02.3.1 · Validation and instrumentation**. Reject question-only evidence and invalid target roles, omit redundant inbox text and track first-pass validity and correction outcomes. Verified offline.
 - [x] **02.3.1 · Live trial and schema cost**. Reviewed structured-01 against debate-04. Five of six answers passed initially, one recovered. See [plan](plan.md) for usage and limitations.
-- [ ] **02.3.2 · Attribution and scope**. Replay the opening behind 2-epicurus/a1. Check speaker attribution, retained qualifications and response sensitivity to a changed premise.
+- [x] **02.3.2 · Private reading protocol**. Verified isolation, focus alignment, metering and paired input construction offline.
+- [x] **02.3.1 · Inference IDs**. Allocate new inference IDs at runtime and preserve published IDs on replay. Verified offline.
+- [x] **02.3.1 · Single-step graph repair**. Keep one correction and validate derived edges, citations and focus offline.
+- [x] **02.3.2 · Live pilot**. Reviewed understanding-03. Six contributions completed, four readings matched target IDs, one graph repair succeeded.
+- [ ] **02.3.2 / 02.6.2 · Semantic checks**. Separate source support (2-epicurus/p2 vs §5), faithful restatement and response alignment (3-epicurus focuses on p3 but discusses p5). Compare matched openings with the same focus budget.
+- [x] **02.3.2 · Reading recovery**. Diagnose finish reason and tool count, retry invalid readings once and test the failure boundary offline.
+- [ ] **02.3.2 · Attribution and scope**. Recheck the live read_peer failure and replay the opening behind 2-epicurus/a1. Check speaker attribution, retained qualifications and response sensitivity to a changed premise.
+- [x] **02.3.3 · Dialogue act selection**. Tested independent choices, private decision boundaries, retry limits, accounting and replay offline.
+- [x] **02.3.3 · Live pilot**. Reviewed acts-01, including decisions, target alignment, follow-up questions and cost.
+- [x] **02.3.4 · Private belief revision**. Offline tests cover five operations, public statement checks, retries, round commits and isolation.
+- [x] **02.3.4.6 · Live pilot**. Reviewed beliefs-02. All six snapshots committed after one repair each. Verified four state transitions and peer targets.
+- [ ] **02.3.5.1 · Repeated clarification**. Detect unresolved user assumptions without suppressing new arguments on a repeated question.
+- [ ] **02.6.2 · Repair dependence and drift**. Compare first-pass validity with recovery across topics. Check whether 3-epictetus/a1 adds a claim about choice under the clarify label and whether 3-epicurus preserves the conditions for tranquility.
+- [ ] **02.6.2 · Revision semantics**. Check attribution of opening assumptions and dependent claims after withdrawal. Contrast paraphrase, explicit qualifications and genuinely narrower scope.
+- [ ] **02.6.2 · Act selection and repair**. Vary topics and focus IDs, check reading polarity across fields, goal execution and preserved qualifications after repair. Compare explicit question targets with implicit replies.
 - [ ] Scope persisted sessions by identity before enabling shared storage for different philosophers.
 - [ ] **01.4.5.3.2–3 · Explicit routing and task constraints**. Revisit with the centralized coordinator. Keep the existing optional TaskIntent schema. Compare task-level evidence requirements with step-level tool choices and define how to report missing evidence.
 - [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.

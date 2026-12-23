@@ -27,6 +27,8 @@ symposion debate --topology decentralized --structured-arguments --live --metric
 - `ArgumentNode`：局部 ID、`role`（`thesis` / `premise` / `assumption` / `question`）、`basis`（`textual` / `interpretation` / `application`）、单句命题和逐节点 `citations`。
 - `Inference`：局部 ID、非空 `premises`、`conclusion` 和非空 `warrant`。
 
+模型提交节点 ID，推论只提交 premises、conclusion 和 warrant。推论的端点只引用节点，所以程序可以按顺序生成 i1、i2 等推论 ID，跳过已被节点占用的编号。重复节点会让端点产生歧义，仍需模型修正。对方的 target_refs 和已保存的消息 ID 均保持原样。回放使用 Argument.from_dict，只有新提交使用 Argument.from_submission。
+
 例如一条消息的公共 `body` 由结构确定性渲染为：
 
 ```text
@@ -40,6 +42,14 @@ symposion debate --topology decentralized --structured-arguments --live --metric
 程序在提交前检查结构不变量：ID 唯一且形如 `t1`（避免与含下划线的原著 ID 冲突）；恰好一个 `thesis`；至少一条支持 `thesis` 的推论；无悬空引用、无环；所有非 `question` 节点都通向 `thesis`；`textual` 节点必须有引用；同一节点内的引用不重复，所有节点引用都来自本轮实际读过，至少一个非问题节点带引用。
 
 `StructuredAnswer` 不含自由文本字段，`citations` 由节点引用去重派生。`DebateMessage` 在结构化消息上强制 `body == argument.render()` 且 `passage_ids == argument.passage_ids`，因此无法在结构之外夹带未声明主张。
+
+## 为什么结构错误后只重试一步推论
+
+在 understanding-02 的第二轮，Epicurus 首次漏掉 textual 节点引用，重写时又把结论放进了自己的前提列表。失败记录没有保存被拒绝的原图，无法确定具体节点。
+
+首次提交仍允许多步图。如果构图校验失败，唯一一次修正改用 nodes、warrant 和 target_refs。模型重新选择能共同支撑主张的前提和假设，程序将它们连接到唯一 thesis，question 不参与推理。例如 p1 和 a1 共同指向 t1，模型解释这一步为何成立。程序不改写原图，也不自动补引用。若只能给出较弱的主张，模型应收窄结论。
+
+此路径保证单步图不会把结论用作自身前提，但可能损失中间推理。仍需检查引文、争点和理由。目标选择等非构图错误沿用原格式修正。比较论证深度时应区分首次通过与修正后通过的样本。
 
 ## 定位对方的具体论点
 
