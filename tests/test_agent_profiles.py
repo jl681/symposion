@@ -10,12 +10,11 @@ from unittest.mock import Mock
 from symposion.agent.dialogue import build_request
 from symposion.agent.philosopher import PhilosopherAgent
 from symposion.agent.policy import parse_action
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.agent.state import State
 from symposion.agent.tool_registry import tools_for
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 def corpus_for(*profiles):

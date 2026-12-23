@@ -10,7 +10,7 @@ from time import monotonic
 from symposion.agent.actions import ActionBatch, RecallMemory
 from symposion.agent.tool_registry import DEFAULT_TOOLS
 from symposion.agent.dialogue import execute_turn
-from symposion.agent.semantic_retrieval import retrieve_memories
+from symposion.memory.retrieval import retrieve_memories
 from symposion.instrumentation import Meter
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient, add_model_options

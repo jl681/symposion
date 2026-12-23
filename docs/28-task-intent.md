@@ -46,7 +46,7 @@ PYTHONPATH=src .venv/bin/python -S examples/task_intent.py
 | 召回为空，已阅读和引用 | 空 | no_recalled_evidence |
 | 召回有结果，已阅读和引用 | 空 | 空 |
 
-整个过程在 [Runtime](../src/symposion/agent/runtime.py) 保留同一份意图。[Dialogue](../src/symposion/agent/dialogue.py) 在每次请求中附上当前检查结果。Session(agentic=True) 的 ask 方法接受 task_intent=intent 和 metrics=True，可查看最终 goal_check。下一轮需要重新指定意图。没有传入意图时沿用原请求，不会向数据库写入新的目标字段。
+整个过程在 [Runtime](../src/symposion/agent/runtime.py) 保留同一份意图。[build_request](../src/symposion/agent/turn_request.py) 在每次请求中附上当前检查结果。Session(agentic=True) 的 ask 方法接受 task_intent=intent 和 metrics=True，可查看最终 goal_check。下一轮需要重新指定意图。没有传入意图时沿用原请求，不会向数据库写入新的目标字段。
 
 ## 检查边界
 

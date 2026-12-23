@@ -1,11 +1,5 @@
-"""Build strict function-calling schemas for model requests."""
+"""Compatibility exports for symposion.models.tool_schema."""
 
+from symposion.models.tool_schema import tool
 
-def tool(name, description, properties):
-    return {"type": "function", "function": {
-        "name": name, "description": description, "strict": True,
-        "parameters": {
-            "type": "object", "properties": properties,
-            "required": list(properties), "additionalProperties": False,
-        },
-    }}
+__all__ = ["tool"]

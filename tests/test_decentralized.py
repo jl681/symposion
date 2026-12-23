@@ -6,15 +6,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.independent import Participant
 from symposion.mas.messages import DebateMessage, build_inbox
 from symposion.paths import PACKAGE
-from tests.test_independent import opening
-from tests.test_llm_policy import response
+from tests.fixtures.debates import opening
+from tests.fixtures.responses import response
 
 
 class ExchangeTests(unittest.TestCase):

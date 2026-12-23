@@ -6,7 +6,7 @@
 
 ## 谁来理解意图
 
-[Policy](../src/symposion/agent/dialogue.py) 将问题原文、可见历史和可用工具交给 LLM。模型选择 recall_memory 时，在同一次调用中填写检索参数。下面是一种期望输出，实际字段由模型决定。
+[build_request](../src/symposion/agent/turn_request.py) 将问题原文、可见历史和可用工具交给 LLM。模型选择 recall_memory 时，在同一次调用中填写检索参数。下面是一种期望输出，实际字段由模型决定。
 
 ```json
 {
@@ -33,7 +33,7 @@
 ## 如何执行
 
 1. [Session](../src/symposion/agent/session.py) 只提供当前会话中滑动窗口外的记忆。近期对话已经在上下文里。
-2. [检索器](../src/symposion/agent/semantic_retrieval.py) 先按主体、类型和字面约束过滤。没有候选时直接返回空列表，跳过向量计算。
+2. [检索器](../src/symposion/memory/retrieval.py) 先按主体、类型和字面约束过滤。没有候选时直接返回空列表，跳过向量计算。
 3. E5 编码文本，用余弦相似度排序。主体、立场、类型、来源字段和原文相同的摘录合并。earliest 和 latest 分别保留重复表述最早和最近的一次。
 4. earliest 和 latest 在前 max(2, K) 条去重候选中按时间排序，再取 K 条。evolution 保留最相关的一条作为锚点，其余候选按与查询、与锚点的两项余弦相似度均值排序，每轮最多一条，最后按时间升序交给模型。K 为 1 时只能保留锚点。
 5. [Runtime](../src/symposion/agent/runtime.py) 把请求和结果分别写入 State.recall_intent 和 State.recalled。下一步模型同时看到请求和证据。即使结果为空，本轮召回机会也已用掉。

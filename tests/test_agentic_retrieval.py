@@ -5,7 +5,7 @@ from symposion.agent.runtime import run
 from symposion.agent.dialogue import QUESTION, build_request, demo
 from symposion.knowledge.corpus import Corpus
 from symposion.agent.policy import parse_action
-from tests.test_llm_policy import response
+from tests.fixtures.responses import response
 
 
 class RetrievalLoopTests(unittest.TestCase):

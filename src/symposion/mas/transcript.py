@@ -2,7 +2,7 @@
 
 from dataclasses import asdict
 
-from symposion.mas.argument import ARGUMENT_SCHEMA_VERSION
+from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION
 
 
 def matched_stages(rows, topology, agents):

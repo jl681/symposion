@@ -4,21 +4,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.independent import Participant, run_independent
 from symposion.paths import PACKAGE
-from tests.test_llm_policy import response
 
-
-def opening(key, tokens):
-    calls = [response("search", query="pain"), response("read", passage_id=key),
-             response("answer", interpretation=f"Private interpretation of {key}",
-                      clarification="What counts as happiness?", application="", citations=[key])]
-    for call in calls:
-        call["usage"] = dict(prompt_tokens=tokens, completion_tokens=2)
-    return calls
+from tests.fixtures.debates import opening
 
 
 class IndependentTests(unittest.TestCase):

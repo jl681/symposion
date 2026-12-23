@@ -6,8 +6,8 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
-from symposion.agent.turn import Turn
-from symposion.mas.argument import Argument
+from symposion.domain.turn import Turn
+from symposion.domain.argument import Argument
 from symposion.mas.transcript import matched_stages
 from symposion.paths import ROOT
 

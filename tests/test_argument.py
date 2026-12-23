@@ -4,25 +4,10 @@ from dataclasses import asdict
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.agent.dialogue import PASSAGE_ID
-from symposion.mas.argument import (
-    ARGUMENT_SCHEMA_VERSION, Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
-    is_argument_id,
-)
+from symposion.mas.argument import ARGUMENT_SCHEMA_VERSION, Argument, ArgumentNode, Inference, is_argument_id
 from symposion.mas.messages import DebateMessage, build_inbox, validate_target_refs
 
-
-def valid_argument(citations=("mill_p1",)):
-    return Argument(
-        nodes=(
-            ArgumentNode("t1", "thesis", "interpretation", "Suppression is unjustified."),
-            ArgumentNode("p1", "premise", "textual", "Mill warns that opinion may be true.", citations),
-            ArgumentNode("a1", "assumption", "interpretation", "People can always err."),
-            ArgumentNode("q1", "question", "interpretation", "Who decides whether an opinion is false?"),
-        ),
-        inferences=(
-            Inference("i1", ("p1", "a1"), "t1", "Fallibility blocks justified suppression."),
-        ),
-    )
+from tests.fixtures.arguments import valid_argument
 
 
 class ArgumentTests(unittest.TestCase):

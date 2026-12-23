@@ -10,7 +10,7 @@ from symposion.cli import main
 from symposion.evaluation.topology_judge import configuration, decode_grade, run, schedule
 from symposion.mas.messages import CHALLENGES
 from symposion.models.client import ModelClient
-from tests.test_topology_rubric import entry, graph
+from tests.fixtures.arguments import entry, graph
 
 
 def response(grades, *, finish="stop"):

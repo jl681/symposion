@@ -1,6 +1,6 @@
 # 02.6.3.2 · Fixed Opening & Evidence
 
-[成本分析](53-topology-costs.md) · [固定输入](../src/symposion/evaluation/topology_fixed.py) · [调度](../src/symposion/mas/runtime.py) · [测试](../tests/test_topology_evaluation.py)
+[成本分析](53-topology-costs.md) · [固定输入](../src/symposion/evaluation/topology_fixed.py) · [调度](../src/symposion/mas/runtime.py) · [测试](../tests/test_topology_fixed.py)
 
 ## 为什么要固定两项输入
 

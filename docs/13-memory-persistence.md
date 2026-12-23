@@ -1,6 +1,6 @@
 # 01.4.4.3 · 记忆持久化与会话集成
 
-[学习目录](README.md) · [Session.ask](../src/symposion/agent/session.py) · [SessionStore](../src/symposion/agent/storage.py) · [集成测试](../tests/test_memory_integration.py)
+[学习目录](README.md) · [Session.ask](../src/symposion/agent/session.py) · [SessionStore](../src/symposion/memory/storage.py) · [集成测试](../tests/test_memory_integration.py)
 
 ## 观察一次提交
 

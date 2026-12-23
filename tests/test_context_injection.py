@@ -8,13 +8,12 @@ from unittest.mock import Mock, patch
 
 from symposion.agent.actions import Answer
 from symposion.agent.session import Session
-from symposion.agent.turn import Turn
-from symposion.agent.storage import SessionStore
-from symposion.agent.structured_memory import Commitment, Memory, MemoryKind
+from symposion.domain.turn import Turn
+from symposion.memory.storage import SessionStore
+from symposion.memory.structured import Commitment, Memory, MemoryKind
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 class ContextInjectionTests(unittest.TestCase):

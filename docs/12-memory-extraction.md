@@ -1,6 +1,6 @@
 # 01.4.4.2 · LLM Memory Extraction
 
-[学习目录](README.md) · [提取器](../src/symposion/agent/memory_extractor.py) · [示例](../examples/extract_memory.py) · [单元测试](../tests/test_memory_extractor.py)
+[学习目录](README.md) · [提取器](../src/symposion/memory/extraction.py) · [示例](../examples/extract_memory.py) · [单元测试](../tests/test_memory_extractor.py)
 
 ## 先跑一个 Turn
 
@@ -32,7 +32,7 @@ flowchart LR
 2. **extract_memories**。复用 ModelClient，调用一次 complete，再交给解析器。工具列表中只有 record_memories。一次工具调用用 memories 数组表达零条或多条记录。工具名只是模型返回结构化参数的接口，没有任何写库副作用。对比 dialogue.py，后者每一步都要让 Policy 根据新 State 决定下一个动作。
 3. **parse_candidates**。检查完整性、工具名和参数结构。空数组表示模型判断无内容可提取。缺少工具调用、截断、非法 JSON 或条目字段不匹配都会报错，整批拒绝，避免把失败误记成空结果。候选字段只接受字符串，模型不能提供 turn_id。
 
-示例在提取器外逐条调用 [validate_memory](../src/symposion/agent/structured_memory.py)，并使用示例编号 1。若候选格式正确但引文虚构，只拒绝该条并展示原因。Source checked 表示程序检查了字段、来源与标签约束。否定词被截掉仍可能通过，语义质量需要另行评估。
+示例在提取器外逐条调用 [validate_memory](../src/symposion/memory/structured.py)，并使用示例编号 1。若候选格式正确但引文虚构，只拒绝该条并展示原因。Source checked 表示程序检查了字段、来源与标签约束。否定词被截掉仍可能通过，语义质量需要另行评估。
 
 ## 复习实验
 

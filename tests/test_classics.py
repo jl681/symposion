@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
 from symposion.agent.philosopher import PhilosopherAgent
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.import_classics import EDITIONS, sections

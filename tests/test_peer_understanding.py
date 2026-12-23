@@ -4,23 +4,17 @@ from contextlib import redirect_stdout, redirect_stderr
 from dataclasses import asdict
 from io import StringIO
 from unittest.mock import Mock
-
 from examples.peer_understanding import cases
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.independent import Participant
 from symposion.mas.understanding import read_peer
 from symposion.paths import PACKAGE
-from tests.test_llm_policy import response
-from tests.test_structured_exchange import structured_turn, structured_call
 
-
-def summary(ref="p1", reason="Private assessment"):
-    result = response("read_peer", focus_ref=ref, thesis="Reported thesis", reason=reason,
-                      qualifications="", uncertainty="")
-    result["usage"] = dict(prompt_tokens=10, completion_tokens=5)
-    return result
+from tests.fixtures.debates import structured_call, structured_turn, summary
+from tests.fixtures.responses import response
 
 
 class PeerUnderstandingTests(unittest.TestCase):

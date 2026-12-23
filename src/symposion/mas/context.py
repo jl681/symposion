@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from symposion.mas.response import DebateResponse
 from symposion.mas.messages import AssignmentMessage, DebateMessage, Message, MessageKind, supporting_claims
 
 
@@ -73,6 +74,9 @@ class AgentContext:
     @property
     def peers(self) -> tuple[DebateMessage, ...]:
         return tuple(m for m in self.inbox if isinstance(m, DebateMessage))
+
+    def response_policy(self) -> DebateResponse:
+        return DebateResponse(self.peers, self)
 
     def check(self, question: str, agent_id: str):
         if self.question != question or self.agent_id != agent_id:

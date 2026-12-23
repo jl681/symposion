@@ -1,6 +1,6 @@
 # 02.6.3.3 · Communication Ablation
 
-[固定输入](54-fixed-opening-evidence.md) · [实验控制与配对](../src/symposion/evaluation/topology_ablation.py) · [请求构造](../src/symposion/agent/dialogue.py) · [测试](../tests/test_topology_evaluation.py)
+[固定输入](54-fixed-opening-evidence.md) · [实验控制与配对](../src/symposion/evaluation/topology_ablation.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/test_topology_ablation.py)
 
 ## 一次只改变一个条件
 

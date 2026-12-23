@@ -7,15 +7,15 @@ from unittest.mock import Mock
 
 from symposion.agent.dialogue import DEBATE_INTENT
 from symposion.agent.philosopher import PhilosopherAgent
-from symposion.agent.profile import EPICTETUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE
 from symposion.agent.tool_registry import tools_for
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.context import AgentContext
 from symposion.mas.independent import run_stage
 from symposion.mas.messages import AssignmentMessage, CHALLENGES, DebateMessage
 from symposion.paths import PACKAGE
-from tests.test_argument import valid_argument
-from tests.test_structured_exchange import structured_call, structured_turn
+from tests.fixtures.arguments import valid_argument
+from tests.fixtures.debates import structured_call, structured_turn
 
 
 class AgentContextTests(unittest.TestCase):
@@ -44,6 +44,15 @@ class AgentContextTests(unittest.TestCase):
                       dict(inbox=(self.task, self.peer))):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 replace(self.context, **patch)
+
+    def test_peer_inbox_without_stage_still_validates_response_targets(self):
+        self.client.complete.side_effect = (
+            structured_turn(self.key, "Invalid", ("q1",))
+            + [structured_call("Repaired", self.key, ("p1",))])
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            answer = self.agent.ask("Pain?", inbox=(self.peer,), task_intent=DEBATE_INTENT)
+        self.assertEqual(answer.target_refs, ("p1",))
+        self.assertEqual(self.client.complete.call_count, 4)
 
     def test_wrong_question_agent_or_duplicate_inbox_stops_before_call(self):
         for context, inbox in ((replace(self.context, question="Another?"), ()),

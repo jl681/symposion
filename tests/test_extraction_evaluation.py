@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from symposion.agent.structured_memory import MemoryCandidate
+from symposion.memory.structured import MemoryCandidate
 from symposion.cli import main
 from symposion.evaluation.extraction import evaluate, score_turn, summarize
 from symposion.evaluation.memory_dataset import load_pilot

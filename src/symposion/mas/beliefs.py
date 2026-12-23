@@ -5,8 +5,8 @@ import sys
 from dataclasses import asdict, dataclass, replace
 from enum import Enum
 
-from symposion.agent.tool_schema import tool
-from symposion.mas.argument import ArgumentBasis, NodeRole
+from symposion.models.tool_schema import tool
+from symposion.domain.argument import ArgumentBasis, NodeRole
 from symposion.mas.private_call import decode_call
 
 

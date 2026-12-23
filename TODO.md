@@ -1,5 +1,22 @@
 # Deferred work
 
+## 02.6.5 · Architecture Cleanup
+
+P0 is complete. Continue with 02.7.1. See [plan](plan.md) for scope and checks.
+
+- [x] **P0 · 02.6.5.1** Extracted [shared fixtures](tests/fixtures/) and split topology and structured exchange tests. All 313 tests passed.
+- [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
+- [x] **P0 · 02.6.5.3** Separated request building and recovery from turn execution. Verified offline request parity and retry limits.
+- [x] **P0 · 02.6.5.4** Verified [synchronous round commits](docs/45-shared-orchestration-runtime.md) and rollback for private histories and message delivery.
+- [x] **P0 · 02.6.5.5** Moved reusable capabilities into [memory](src/symposion/memory/). Verified legacy imports, SQLite session loading and cached vector reuse.
+- [ ] **P1 · 02.6.5.6** Split tool implementations by capability.
+- [ ] **P1 · 02.6.5.7** Group evaluation modules and consolidate experiment contracts.
+- [ ] **P1 · 02.6.5.8** Separate CLI adapters and demos. See [teaching examples](#separate-teaching-examples-from-the-agent-package).
+- [ ] **P1 · 02.6.5.9** Isolate the replay UI and test offline export.
+- [ ] **P2 · 02.6.5.10** Refresh the repository map and documentation index.
+
+- [ ] **Test resource cleanup** Verify explicit cleanup of the simulated HTTP 400 response in the memory answer tests. The offline suite reported a ResourceWarning.
+
 ## Phase 01 closeout and MAS handoff
 
 [Single-agent review](docs/29-single-agent-review.md) closes Phase 01 with the Mill prototype. The items below do not block the first multi-agent experiment.
@@ -82,7 +99,7 @@
 Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are complete. Keep fresh runs isolated by default. See [plan](plan.md).
 
 - [ ] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
-- [ ] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Restore private sessions and committed rounds on explicit resume.
+- [ ] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Commit private turns and public round state in one transaction. Restore only committed rounds and matching private histories on explicit resume.
 - [ ] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
 - [ ] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Inject only authorized memories into AgentContext and check Inbox boundaries.
 - [ ] **02.7.5 · Evaluation** — Test restart, fresh-run isolation, cross-user and cross-agent leakage, attribution and stale beliefs. Compare continuity and cost against the in-memory baseline.
@@ -109,12 +126,12 @@ See the [evaluation guide](docs/07-retrieval-evaluation.md) for grading criteria
 
 ## 01.4.4.5 · Semantic accuracy of structured memories
 
-- [ ] Revisit cases where [validate_memory](src/symposion/agent/structured_memory.py) accepts a verbatim excerpt that misrepresents the speaker's stance. For example, extracting “freedom means no interference” from “I do not believe freedom means no interference” can incorrectly label the claim as endorsed.
+- [ ] Revisit cases where [validate_memory](src/symposion/memory/structured.py) accepts a verbatim excerpt that misrepresents the speaker's stance. For example, extracting “freedom means no interference” from “I do not believe freedom means no interference” can incorrectly label the claim as endorsed.
   - Test negation, hypotheticals and reported speech against the full source turn. Track false endorsements separately from structural validation errors.
 
 ## 01.4.4.4–5 · Memory ranking and context selection
 
-The [cosine baseline](src/symposion/agent/semantic_retrieval.py) returns up to K results without a relevance cutoff. Agentic recall also supports explicit subject, kind, literal-term and temporal constraints. These heuristics do not establish relevance or resolve conflicting commitments.
+The [cosine baseline](src/symposion/memory/retrieval.py) returns up to K results without a relevance cutoff. Agentic recall also supports explicit subject, kind, literal-term and temporal constraints. These heuristics do not establish relevance or resolve conflicting commitments.
 
 - [ ] Reduce unrelated recent context in answers. R05 sometimes mentions education even when the inheritance-tax recall is empty. Check relevance separately from recall hits.
 - [ ] Suppress unnecessary recall. In the [E5 pilot](docs/18-memory-retrieval-evaluation.md), M09 had no evidence about inheritance tax, yet T4 and T6 scored 0.87525 and 0.85138. M10 was answerable from the recent window alone, yet T2 and T1 scored 0.85014 and 0.83519. Compare a calibrated relevance cutoff with skipping retrieval when recent history suffices. Check that M09 elicits uncertainty and M10 uses T9. Track missed evidence on M01–M08.

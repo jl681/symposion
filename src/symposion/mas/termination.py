@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict, dataclass, replace
 from http.client import HTTPException
 
-from symposion.agent.tool_schema import tool
+from symposion.models.tool_schema import tool
 from symposion.instrumentation import Meter
 from symposion.mas.private_call import decode_call
 

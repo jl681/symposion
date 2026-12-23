@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Iterable
 
 from symposion.mas.acts import DialogueAct
-from symposion.mas.argument import Argument, NodeRole, is_argument_id
+from symposion.domain.argument import Argument, NodeRole, is_argument_id
 
 
 class MessageKind(str, Enum):
@@ -124,6 +124,13 @@ class DebateMessage(MessageEnvelope):
                 raise ValueError("A structured response must target a node or inference")
         elif self.target_refs:
             raise ValueError("Target references require a structured argument")
+
+    @staticmethod
+    def response_policy(inbox):
+        """Support callers passing peer messages without an AgentContext."""
+        from symposion.mas.response import DebateResponse
+
+        return DebateResponse(tuple(inbox))
 
     @property
     def payload(self) -> Argument | str:

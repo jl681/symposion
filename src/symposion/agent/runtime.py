@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from symposion.agent.actions import Answer, AnswerFromMemory, RecallMemory
 from symposion.agent.execution import available_actions, plan
-from symposion.agent.structured_memory import Memory
+from symposion.memory.structured import Memory
 from symposion.agent.state import Observation, State
 from symposion.agent.intent import TaskIntent
 from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidRetrieval, ToolContext

@@ -4,9 +4,9 @@ import json
 from dataclasses import asdict, dataclass, replace
 from http.client import HTTPException
 
-from symposion.agent.tool_schema import tool
+from symposion.models.tool_schema import tool
 from symposion.instrumentation import Meter
-from symposion.mas.argument import NodeRole
+from symposion.domain.argument import NodeRole
 from symposion.mas.runtime import OrchestrationRuntime, RoutingError
 from symposion.mas.messages import CHALLENGES, AssignmentMessage, MessageKind, build_inbox, supporting_claims
 from symposion.mas.private_call import decode_call

@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.6.3.4 已完成同预算复测，下一步为 02.7.1 记忆归属与权限。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.6.4 已完成回放 UI。02.6.5.5 记忆模块整理及 P0 已完成，下一步进入 02.7.1 记忆归属与权限。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -144,6 +144,19 @@
     - [ ] **修正诊断** — 保留两次尝试的追问数量，区分缺失和多余追问，检查未连接论题的节点和无效结论 ID。
     - [ ] **开场检索控制** — 记录查询词与命中段落，检查 T02 词形覆盖，并比较固定证据下的开场成功率。
 - [x] **02.6.4 · 辩论回放 UI** — 用本地页面逐步查看执行顺序、可见上下文、论证、预算与盲评，按题次比较四种拓扑。
+- [ ] **02.6.5 · Architecture Cleanup** — P0 prepares the runtime for 02.7. P1 and P2 can follow independently.
+  - [x] **P0 · Before MAS Memory**
+    - [x] **02.6.5.1 · Test fixtures and suites** — Remove imports between test modules and split broad suites by behavior. Preserve all test bodies and discovery.
+    - [x] **02.6.5.2 · Dependency direction** — Isolate shared models and keep debate-specific decisions in MAS so single-agent execution can evolve independently.
+    - [x] **02.6.5.3 · Turn execution** — Separate request construction, debate constraints and recovery from dialogue execution. Verify request parity and retry limits.
+    - [x] **02.6.5.4 · Commit boundaries** — Define what survives partial rounds. Verify private turn and public round consistency after a speaker fails.
+    - [x] **02.6.5.5 · Memory organization** — Group reusable history, extraction, retrieval and storage while preserving existing sessions and cache behavior.
+  - [ ] **P1 · Module boundaries**
+    - [ ] **02.6.5.6 · Tools** — Group schemas, validation and execution by capability. Verify registry and batch behavior.
+    - [ ] **02.6.5.7 · Evaluation** — Group evaluation domains and extract shared experiment contracts. Check existing reports and replay.
+    - [ ] **02.6.5.8 · CLI and demos** — Separate command adapters, packaged demos and standalone examples. Verify installed commands and offline examples.
+    - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
+  - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
 - [ ] **02.7 · MAS Memory** — 完成 02.5 Hybrid Debate 和 02.6 Topology Evaluation 后再启动。支持用户返回讨论，同时保持新实验默认相互独立。
   - [ ] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
   - [ ] **02.7.2 · SQLite 持久化与恢复** — 复用 Phase 01 存储能力，按用户、讨论和 Agent 隔离私有历史、结构化记忆及向量缓存。显式续接时恢复各自的会话和已提交轮次。
@@ -430,3 +443,34 @@
 - **证据** — 评测记录分散在 transcript、主持指派和评分文件中，用户希望在 UI 中看到过程。
 - **原计划与决定** — 在 02.7.1 前补充 02.6.4，使用 symposion ui 导出离线回放。按步骤显示可见内容和计量，按场次跳转失败位置。
 - **验证** — 在 Chrome 检查三批 72 场共 309 步，核对四种拓扑切换、预算与评分展示。
+
+### 2026-12-23 · 02.6.5 Architecture Cleanup before MAS Memory
+
+- **Evidence** — 54 imports between test modules, a 790-line topology suite and mixed turn and debate responsibilities make isolation harder. Private turns can advance before public round publication.
+- **Previous plan and decision** — After 02.6.4, insert 02.6.5.1–5 before 02.7.1. Keep 02.7.1–5 in order. Schedule 02.6.5.6–10 separately. The teaching-example cleanup maps to 02.6.5.8.
+- **Verification** — Compare the 313-test baseline and test bodies, run split suites independently and check lesson links. For later steps, verify CLI behavior, recovery, publication boundaries and session compatibility before adding persistence.
+- **02.6.5.1 verified** — All 313 offline tests passed before and after the split with identical test method syntax trees. The seven topology and three structured exchange modules passed independently. No test modules import other test modules. Updated lesson links resolve.
+
+### 2026-12-23 · 02.6.5.2 Agent and MAS dependency direction
+
+- **Evidence** — Agent actions and tools imported the graph from MAS. Turn execution imported dialogue acts, chair challenges and message validation while MAS itself invoked the agent.
+- **Decision** — Move the graph to [domain](src/symposion/domain/argument.py), keep the previous import path compatible and supply [debate rules](src/symposion/mas/response.py) through AgentContext or a legacy peer inbox. Retain Turn with its agent actions. General request construction and recovery remain scheduled for 02.6.5.3.
+- **Verification** — All 315 offline tests passed. A fresh interpreter imported chat and philosopher without loading MAS. Compared 2,829 successful request builds in the offline suite against the previous builder, including controlled responses and self-critique. All matched.
+
+### 2026-12-23 · 02.6.5.3 Turn execution refactoring
+
+- **Evidence** — After 02.6.5.2, dialogue still assembled step requests and managed retrieval feedback, conflicting calls and answer repair inside turn execution.
+- **Decision** — Keep execute_turn and its public imports in [dialogue](src/symposion/agent/dialogue.py). Move request assembly to [turn_request](src/symposion/agent/turn_request.py) and retry feedback and correction schemas to [recovery](src/symposion/agent/recovery.py). The runtime bounds retrieval replanning, TurnRecovery bounds conflict retries per turn and each model decision allows one answer correction. CLI and demo separation remains in 02.6.5.8.
+- **Verification** — 315 offline tests passed. The multiset of 2,661 serialized model requests including retries matched the 02.6.5.2 baseline. Scripted run with trace, chat and three-round structured decentralized debate completed.
+
+### 2026-12-23 · 02.6.5.4 Private turns and public rounds
+
+- **Evidence** — Regression tests reproduced early private writes when one speaker failed, while the next speaker was running and when publication rejected a frozen opening.
+- **Previous plan and decision** — The 02.4.4.4 runtime gated public delivery alone. Under 02.6.5.4 it stages generated and replayed turns, validates publications and commits the entire in-memory round. Partial answers and costs remain auditable. Standalone chat and run_stage commit immediately. Durable multi-session transactions and restoration remain in 02.7.2.
+- **Verification** — 319 offline tests passed, including interruption after the second private append, failed publication and independent history without delivery. All four matched CLI previews returned four answers each. See [round boundaries](docs/45-shared-orchestration-runtime.md).
+
+### 2026-12-23 · 02.6.5.5 Memory organization
+
+- **Evidence** — The SQLite reader reconstructs Turn and Answer. Importing those types from the agent package loads the execution loop, which itself imports memory types.
+- **Previous plan and decision** — Revise the 02.6.5.2 decision to keep Turn with agent actions. Share Turn, Answer and AgentProfile through [domain](src/symposion/domain/). Move history, extraction, validation, recall intent, retrieval, storage and embedding cache to [memory](src/symposion/memory/) and the tool schema builder to models. Keep old imports available. Session still coordinates writes under 02.6.5.4. MAS ownership and persistence remain in 02.7.1–2.
+- **Verification** — 321 offline tests passed, including [import isolation and compatibility](tests/test_memory_package.py). A SQLite sample created before the move restored one turn and two excerpts. Both cached vectors were reused with only the query sent to the mock encoder.

@@ -1,7 +1,7 @@
 """Preview identities and recall schemas offline without generating a historical answer."""
 
 from symposion.agent.dialogue import build_request
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.agent.state import State
 
 

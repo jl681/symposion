@@ -10,8 +10,7 @@ from symposion.agent.session import Session
 from symposion.evaluation.costs import analyze, estimate
 from symposion.instrumentation import Meter, usage_totals
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 USAGE = dict(prompt_tokens=100, completion_tokens=10, prompt_cache_hit_tokens=40,
              prompt_cache_miss_tokens=60)

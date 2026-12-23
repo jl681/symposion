@@ -5,8 +5,8 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from symposion.agent.tool_schema import tool
-from symposion.mas.argument import Argument, NodeRole, is_argument_id
+from symposion.models.tool_schema import tool
+from symposion.domain.argument import Argument, NodeRole, is_argument_id
 from symposion.mas.messages import CHALLENGES, allowed_target_refs
 
 RUBRIC_VERSION = 1

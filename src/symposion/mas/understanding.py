@@ -4,7 +4,7 @@ import json
 import sys
 from dataclasses import asdict, dataclass
 
-from symposion.agent.tool_schema import tool
+from symposion.models.tool_schema import tool
 from symposion.mas.messages import DebateMessage, allowed_target_refs, validate_target_refs
 
 

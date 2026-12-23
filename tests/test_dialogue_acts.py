@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.acts import DialogueAct, _decode
@@ -15,13 +15,9 @@ from symposion.mas.decentralized import run_decentralized
 from symposion.mas.independent import Participant
 from symposion.mas.messages import DebateMessage, build_inbox
 from symposion.paths import PACKAGE
-from tests.test_llm_policy import response
-from tests.test_peer_understanding import summary
-from tests.test_structured_exchange import structured_turn
 
-
-def choose(act):
-    return response("select_act", act=act, reason=f"private-{act}", goal="private goal")
+from tests.fixtures.debates import choose, structured_turn, summary
+from tests.fixtures.responses import response
 
 
 class DialogueActTests(unittest.TestCase):

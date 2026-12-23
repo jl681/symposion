@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from symposion.mas.messages import AssignmentMessage, DebateMessage, build_inbox
-from tests.test_argument import valid_argument
+from tests.fixtures.arguments import valid_argument
 
 
 class RoutingTests(unittest.TestCase):

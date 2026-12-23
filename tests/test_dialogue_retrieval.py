@@ -3,7 +3,7 @@ from dataclasses import replace
 from unittest.mock import Mock
 
 from symposion.agent.actions import RecallMemory
-from symposion.agent.semantic_retrieval import retrieve_memories
+from symposion.memory.retrieval import retrieve_memories
 from symposion.evaluation.memory_dataset import load_pilot
 
 
@@ -72,7 +72,7 @@ class DialogueRetrievalTests(unittest.TestCase):
                 self.assertEqual(hits[0].memory, expected)
 
     def test_kind_and_source_filter_before_encoding(self):
-        from symposion.agent.structured_memory import MemoryKind
+        from symposion.memory.structured import MemoryKind
         definition = replace(self.old, kind=MemoryKind.DEFINITION)
         encode = Mock(return_value=[[1], [1]])
         retrieve_memories("topic", [definition, replace(definition, source_field="application"),

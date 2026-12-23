@@ -8,8 +8,8 @@ from time import monotonic
 from urllib.error import HTTPError
 
 from symposion.agent.dialogue import STEPS, execute_turn
-from symposion.agent.tool_schema import tool
-from symposion.agent.structured_memory import MemoryCandidate, validate_memory
+from symposion.models.tool_schema import tool
+from symposion.memory.structured import MemoryCandidate, validate_memory
 from symposion.instrumentation import Meter
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient, add_model_options

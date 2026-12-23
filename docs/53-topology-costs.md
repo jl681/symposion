@@ -1,6 +1,6 @@
 # 02.6.3.1 · Cost Analysis
 
-[配对质量](52-quality-improvement.md) · [成本分析实现](../src/symposion/evaluation/topology_costs.py) · [测试](../tests/test_topology_evaluation.py)
+[配对质量](52-quality-improvement.md) · [成本分析实现](../src/symposion/evaluation/topology_costs.py) · [测试](../tests/test_topology_costs.py)
 
 ## 一场讨论需要多少 tokens？
 

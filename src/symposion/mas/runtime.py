@@ -7,9 +7,9 @@ from time import monotonic
 from symposion.agent.actions import Answer, StructuredAnswer
 from symposion.agent.intent import TaskIntent
 from symposion.agent.philosopher import PhilosopherAgent
-from symposion.agent.profile import AgentProfile
+from symposion.domain.profile import AgentProfile
 from symposion.agent.tool_registry import ToolRegistry, tools_for
-from symposion.agent.turn import Turn
+from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
 from symposion.mas.context import AgentContext
 from symposion.mas.messages import (
@@ -71,7 +71,16 @@ def prepare_agents(question, participants, client, *, structured=False):
 
 def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None,
               peer_understanding=False, dialogue_acts=False, beliefs=None):
-    """Reuse private history while measuring only the current contribution."""
+    """Execute and commit a standalone contribution immediately."""
+    result, _ = _execute_stage(
+        agent, actions, context, trace=trace, script=script, peer_understanding=peer_understanding,
+        dialogue_acts=dialogue_acts, beliefs=beliefs, commit=True)
+    return result
+
+
+def _execute_stage(agent, actions, context, *, trace, script, peer_understanding, dialogue_acts,
+                   beliefs, commit) -> tuple[StageResult, Turn | None]:
+    """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
     question, stage = context.question, context.stage
     context.check(question, key)
@@ -80,7 +89,7 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
     actions.clear()
     print(f"{stage.title()} | {key}")
     start = monotonic()
-    answer = error = None
+    turn = error = None
     revision = revision_meter = None
     corrections = []
     reading = reading_meter = decision = act_meter = None
@@ -101,12 +110,16 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
                 decision = select_act(act_meter, agent.profile, question, reading, inbox[-1],
                                       agent.session.turns[-1].answer.argument, revision=revision,
                                       trace=trace, scripted=script is not None)
-        answer = agent.session.ask(question, agent.corpus, meter, trace=trace, script=script,
-                                   task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
-                                   on_correction=corrections.append, reading=reading,
-                                   decision=decision, revision=revision)
+        turn = agent.session.prepare_turn(
+            question, agent.corpus, meter, trace=trace, script=script,
+            task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
+            on_correction=corrections.append, reading=reading, decision=decision, revision=revision)
+        if commit:
+            agent.session.commit_turn(turn, meter, trace=trace)
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
+        turn = None
         error = f"{type(exc).__name__}: {exc}"
+    answer = turn.answer if turn is not None else None
     elapsed = round((monotonic() - start) * 1000, 2)
     metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy())
     if context.fixed_passage_ids:
@@ -126,17 +139,16 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
         metrics["dialogue_act"] = dict(act_meter.report(), valid=decision is not None)
     if revision_meter is not None:
         metrics["belief_revision"] = dict(revision_meter.report(), valid=revision is not None)
-    return StageResult(key, answer, error, metrics, reading, decision, revision)
+    return StageResult(key, answer, error, metrics, reading, decision, revision), turn
 
 
 def _replay_opening(agent, turn):
-    """Restore private history. The current topology publishes its own messages."""
-    agent.session.turns.append(turn)
+    """Stage a frozen opening under the same commit rules as a generated turn."""
     key = agent.profile.agent_id
     meter = Meter(agent.model, agent_id=key, stage="opening")
     metrics = dict(meter.report(), replayed=True, turn_ms=0, actions=[], first_pass_valid=None,
                    correction_count=0, correction_reasons=[], recovered=None)
-    return StageResult(key, turn.answer, None, metrics)
+    return StageResult(key, turn.answer, None, metrics), turn
 
 
 class RoutingError(ValueError):
@@ -263,19 +275,24 @@ class OrchestrationRuntime:
             raise RoutingError(str(exc)) from exc
 
         # All speakers see the same snapshot, even when executed sequentially.
-        # Once execution starts, private sessions may change. Only a complete batch can advance.
+        # A failed batch remains auditable but cannot feed another round.
+        if any(agent.session.store is not None or agent.session.structured_memory
+               for agent, _ in self.agents):
+            raise RuntimeError("Round commits require in-memory sessions without extraction")
         self.failed = True
         if self.fixed and self.next_round == 1:
-            results = tuple(_replay_opening(agent, self.fixed[agent.profile.agent_id])
-                            for agent, _ in self.agents)
+            staged = tuple(_replay_opening(agent, self.fixed[agent.profile.agent_id])
+                           for agent, _ in self.agents)
         else:
-            results = tuple(
-                run_stage(agent, actions, context, trace=self.trace,
-                          script=script_for(context) if script_for else None,
-                          peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
-                          beliefs=beliefs.get(context.agent_id) if beliefs else None)
+            staged = tuple(
+                _execute_stage(
+                    agent, actions, context, trace=self.trace, commit=False,
+                    script=script_for(context) if script_for else None,
+                    peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
+                    beliefs=beliefs.get(context.agent_id) if beliefs else None)
                 for (agent, actions), context in zip(self.agents, contexts)
             )
+        results, turns = zip(*staged)
         messages = tuple(
             _publication(context, result, recipients[context.agent_id] if recipients else None,
                          self.structured)
@@ -283,7 +300,23 @@ class OrchestrationRuntime:
         )
         batch = RoundResult(contexts, results, messages)
         if batch.complete:
-            self.completed += tuple(m for m in messages if m is not None)
-            self.next_round += 1
-            self.failed = False
+            self._commit_round(turns, messages)
         return batch
+
+    def _commit_round(self, turns, messages):
+        """Commit in-memory histories and routing state together in this synchronous runtime."""
+        previous = self.completed
+        round_id = self.next_round
+        sizes = [len(agent.session.turns) for agent, _ in self.agents]
+        try:
+            for (agent, _), turn in zip(self.agents, turns):
+                agent.session.commit_turn(turn, agent.model, trace=self.trace)
+            self.completed = previous + tuple(m for m in messages if m is not None)
+            self.next_round = round_id + 1
+            self.failed = False
+        finally:
+            if self.failed:
+                for (agent, _), size in zip(self.agents, sizes):
+                    del agent.session.turns[size:]
+                self.completed = previous
+                self.next_round = round_id

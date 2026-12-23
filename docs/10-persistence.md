@@ -1,6 +1,6 @@
 # 01.4.3 · Persistent Memory
 
-[学习目录](README.md) · [Session](../src/symposion/agent/session.py) · [SQLite 存储](../src/symposion/agent/storage.py) · [测试](../tests/test_storage.py)
+[学习目录](README.md) · [Session](../src/symposion/agent/session.py) · [SQLite 存储](../src/symposion/memory/storage.py) · [测试](../tests/test_storage.py)
 
 ## 实验：关掉进程再问一次
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.beliefs import initialize
@@ -15,10 +15,8 @@ from symposion.mas.decentralized import run_decentralized
 from symposion.mas.independent import Participant
 from symposion.mas.messages import DebateMessage
 from symposion.paths import PACKAGE
-from tests.test_dialogue_acts import choose
-from tests.test_llm_policy import response
-from tests.test_peer_understanding import summary
-from tests.test_structured_exchange import structured_call, structured_turn
+from tests.fixtures.debates import choose, structured_call, structured_turn, summary
+from tests.fixtures.responses import response
 
 
 def proposal(agent, op, text=""):

@@ -90,7 +90,7 @@ ID 只在单条消息内唯一。不同发言都可以有 `a1`，需要结合消
 | 节点绑定本轮已读引用，至少一个非问题节点有引用 | 可以追踪原文出处，防止仅在追问挂引用就通过 | 不保证每条推论都有证据，更不能证明引用支持了该命题。 |
 | 当前质疑和回应仅能指向前提、假设或推论 | 要求发言者定位可讨论的理由 | 直接回答同伴的开放问题需要其他行为规则。 |
 
-代码阅读顺序建议从 [Argument 的结构约束](../src/symposion/mas/argument.py) 开始，再看 [消息及目标校验](../src/symposion/mas/messages.py) 与 [请求构建和修正](../src/symposion/agent/dialogue.py)。模型负责提出论证，程序决定是否接受其结构。通过校验后，Inbox 只给模型传图和必要元数据，完整正文留给 CLI 与回放。
+代码阅读顺序建议从 [Argument 的结构约束](../src/symposion/domain/argument.py) 开始，再看 [消息及目标校验](../src/symposion/mas/messages.py)、[辩论回应约束](../src/symposion/mas/response.py) 与 [请求构建](../src/symposion/agent/turn_request.py) 和 [修正](../src/symposion/agent/recovery.py)。模型负责提出论证，程序决定是否接受其结构。通过校验后，Inbox 只给模型传图和必要元数据，完整正文留给 CLI 与回放。
 
 ## 5. 真实试跑改变了我们对问题的理解
 

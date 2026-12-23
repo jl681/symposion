@@ -1,6 +1,6 @@
 # 02.6.2.4 · Quality Improvement Analysis
 
-[盲评](51-blind-judge.md) · [配对分析](../src/symposion/evaluation/topology_quality.py) · [测试](../tests/test_topology_evaluation.py)
+[盲评](51-blind-judge.md) · [配对分析](../src/symposion/evaluation/topology_quality.py) · [测试](../tests/test_topology_quality.py)
 
 ## 交流之后，论证有没有变好？
 

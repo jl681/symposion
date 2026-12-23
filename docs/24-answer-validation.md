@@ -9,7 +9,7 @@ R06 的三次基线试验都进入了 Search 和 Read。第 1、3 次在解析�
 ## 一次修正发生在哪里
 
 1. [Policy](../src/symposion/agent/policy.py) 解析工具参数，遇到格式错误抛出 InvalidAnswer，例如 Expected nonempty answer.interpretation。
-2. [Dialogue](../src/symposion/agent/dialogue.py) 仅在 agentic 模式且已开放 answer 时捕获这类错误。在同一决策中保留原问题、历史、已读原文和剩余步数，给模型提供具体错误并只开放 answer。模型根据证据重新生成，原失败输出不进入历史。
+2. [Dialogue](../src/symposion/agent/dialogue.py) 仅在 agentic 模式且已开放 answer 时捕获这类错误。[correction_request](../src/symposion/agent/recovery.py) 在同一决策中保留原问题、历史、已读原文和剩余步数，给模型提供具体错误并只开放 answer。模型根据证据重新生成，原失败输出不进入历史。
 3. 第二次解析仍失败或改选其他工具就停止。无效回答没有执行，修正请求消耗一次 LLM 调用，没有额外的 Runtime 动作。多工具冲突的原有重试机制独立计算。
 4. [Runtime](../src/symposion/agent/runtime.py) 对初次和修正后的回答执行相同的引用检查。重复或未读的引用 ID 直接拒绝，不进入格式修正。
 

@@ -3,7 +3,7 @@
 import json
 from dataclasses import asdict
 
-from symposion.mas.argument import Argument
+from symposion.domain.argument import Argument
 from symposion.mas.centralized import ChairResult, chair
 from symposion.mas.messages import AssignmentMessage, supporting_claims
 

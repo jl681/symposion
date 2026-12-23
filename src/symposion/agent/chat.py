@@ -9,7 +9,7 @@ from symposion.agent.session import Session
 from symposion.agent.dialogue import (
     QUESTION, add_dialogue_options, demo, setup,
 )
-from symposion.agent.storage import SessionStore
+from symposion.memory.storage import SessionStore
 from symposion.paths import ROOT
 
 SESSION_DB = ROOT / "data/sessions/chat.sqlite3"

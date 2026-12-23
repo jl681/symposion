@@ -8,11 +8,11 @@ from symposion.agent.actions import (
     EVIDENCE_SCOPES, RECALL_KINDS, TEMPORAL_INTENTS,
     Answer, AnswerFromMemory, Read, RecallMemory, Search, StructuredAnswer,
 )
-from symposion.agent.profile import MILL_PROFILE
+from symposion.domain.profile import MILL_PROFILE
 from symposion.agent.state import Observation, SearchObservation, State
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.retrieval import WORD
-from symposion.mas.argument import Argument, ArgumentBasis, ArgumentNode, NodeRole, is_argument_id
+from symposion.domain.argument import Argument, ArgumentBasis, ArgumentNode, NodeRole, is_argument_id
 
 
 @dataclass(frozen=True)

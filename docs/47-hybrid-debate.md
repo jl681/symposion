@@ -26,7 +26,7 @@ sequenceDiagram
 1. [run_hybrid](../src/symposion/mas/hybrid.py) 复用 [run_chaired](../src/symposion/mas/centralized.py) 的两轮调度。第一轮分别把开场交给 Chair 和对方。Chair 从对方的非问题节点中选一个，分配 scope、assumption、counterexample 或 evidence。
 2. [Runtime](../src/symposion/mas/runtime.py) 和 [build_inbox](../src/symposion/mas/messages.py) 在任何一方回应前核对接收者、来源轮次、节点与逐字摘录。若一份任务被篡改，两位都不会开始回应。
 3. [AgentContext](../src/symposion/mas/context.py) 按消息类型提取 peers 和 assignment。两者必须指向同一份开场。判断消息类型不依赖它在 Inbox 中的位置。
-4. [build_request](../src/symposion/agent/dialogue.py) 在 inbox 中保留完整论证图，去掉重复的渲染文本与主持摘录。任务保留 source_message、source_node 和 challenge。主持理由与另一份任务不进入哲学家的请求。
+4. [build_request](../src/symposion/agent/turn_request.py) 在 inbox 中保留完整论证图，去掉重复的渲染文本与主持摘录。任务保留 source_message、source_node 和 challenge。主持理由与另一份任务不进入哲学家的请求。
 5. Hybrid 的 target_refs 必须只含指定节点，例如 `["a2"]`。Chair 可以选主论点 t1，普通去中心化质疑仍只允许前提、假设或推理。模型可以支持、反驳、限定该节点，或解释为什么找不到符合条件的反例。引用仍需来自本轮自己读过的原著。
 
 **验收分两层。** 节点 ID 一致可以自动核对。要判断回答有没有歪曲对方的条件、是否真的回应了主持问题，还要读论证内容。后者属于 02.6 的评测。

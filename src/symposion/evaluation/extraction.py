@@ -4,8 +4,8 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from symposion.agent.memory_extractor import extract_memories
-from symposion.agent.structured_memory import validate_memory
+from symposion.memory.extraction import extract_memories
+from symposion.memory.structured import validate_memory
 from symposion.instrumentation import Meter
 from symposion.models.client import ModelClient, add_model_options
 from .memory_dataset import load_pilot

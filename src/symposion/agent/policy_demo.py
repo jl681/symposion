@@ -6,7 +6,7 @@ from symposion.agent.demo import MILL, QUESTION
 from symposion.agent.policy import parse_action
 from symposion.agent.runtime import run
 from symposion.agent.state import State
-from symposion.agent.tool_schema import tool
+from symposion.models.tool_schema import tool
 from symposion.models.client import ModelClient, add_model_options
 
 

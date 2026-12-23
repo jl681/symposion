@@ -1,7 +1,7 @@
 """Format completed answers for the terminal."""
 
 from symposion.agent.actions import StructuredAnswer
-from symposion.agent.profile import MILL_PROFILE
+from symposion.domain.profile import MILL_PROFILE
 
 
 def display(answer, profile=MILL_PROFILE):

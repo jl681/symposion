@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.centralized import chair
@@ -15,8 +15,8 @@ from symposion.mas.hybrid import run_hybrid
 from symposion.mas.independent import run_self_critique
 from symposion.mas.runtime import Participant
 from symposion.paths import PACKAGE
-from tests.test_llm_policy import response
-from tests.test_structured_exchange import structured_call, structured_turn
+from tests.fixtures.debates import structured_call, structured_turn
+from tests.fixtures.responses import response
 
 
 class HybridTests(unittest.TestCase):

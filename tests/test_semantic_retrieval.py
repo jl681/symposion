@@ -7,10 +7,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from symposion.agent.actions import Answer
-from symposion.agent.turn import Turn
-from symposion.agent.semantic_retrieval import retrieve_memories
-from symposion.agent.storage import SessionStore, read_memories
-from symposion.agent.structured_memory import Memory, MemoryKind, Commitment
+from symposion.domain.turn import Turn
+from symposion.memory.retrieval import retrieve_memories
+from symposion.memory.storage import SessionStore, read_memories
+from symposion.memory.structured import Memory, MemoryKind, Commitment
 from symposion.models.embeddings import MultilingualE5
 
 

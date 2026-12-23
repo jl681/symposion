@@ -12,11 +12,10 @@ from symposion.agent.session import Session
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.runtime import available_actions, run
 from symposion.agent.state import Observation, State
-from symposion.agent.storage import SessionStore
+from symposion.memory.storage import SessionStore
 from symposion.evaluation.memory_dataset import load_pilot
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 class AgenticRoutingTests(unittest.TestCase):

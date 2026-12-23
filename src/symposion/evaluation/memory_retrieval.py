@@ -5,8 +5,8 @@ from dataclasses import asdict
 from pathlib import Path
 from statistics import mean
 
-from symposion.agent.semantic_retrieval import retrieve_memories
-from symposion.agent.structured_memory import MemoryCandidate, validate_memory
+from symposion.memory.retrieval import retrieve_memories
+from symposion.memory.structured import MemoryCandidate, validate_memory
 from symposion.models.embeddings import MultilingualE5
 from .memory_dataset import load_pilot
 from .metrics import score

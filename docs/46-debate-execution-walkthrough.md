@@ -65,13 +65,13 @@ symposion debate \
 
 1. [cli.main](../src/symposion/cli.py) 将 `debate` 子命令交给 [debate.main](../src/symposion/mas/debate.py#L159)。后者检查参数和语料目录，为两位哲学家创建 Participant，并配置 ModelClient。
 2. [centralized_debate](../src/symposion/mas/debate.py#L96) 调用 [run_centralized](../src/symposion/mas/centralized.py#L90)。这里决定先开场，再交给 Chair，最后做定向回应。
-3. [OrchestrationRuntime](../src/symposion/mas/runtime.py#L169) 调用 [prepare_agents](../src/symposion/mas/runtime.py#L49)，将参与者配置变成可运行的哲学家，并初始化 `next_round=1` 和空的 `completed`。
+3. [OrchestrationRuntime](../src/symposion/mas/runtime.py#L196) 调用 [prepare_agents](../src/symposion/mas/runtime.py#L51)，将参与者配置变成可运行的哲学家，并初始化 `next_round=1` 和空的 `completed`。
 
 | 对象 | 它负责什么 | Epictetus 的例子 |
 | --- | --- | --- |
-| [AgentProfile](../src/symposion/agent/profile.py) | 提供身份、作者约束和角色提示 | 以爱比克泰德的文本为依据 |
+| [AgentProfile](../src/symposion/domain/profile.py) | 提供身份、作者约束和角色提示 | 以爱比克泰德的文本为依据 |
 | [Corpus](../src/symposion/knowledge/corpus.py) | 搜索和读取指定作者的语料 | 《手册》 |
-| [Participant](../src/symposion/mas/runtime.py#L24) | 把身份配置与语料配成一组 | Epictetus 的 Profile 和 Corpus |
+| [Participant](../src/symposion/mas/runtime.py#L25) | 把身份配置与语料配成一组 | Epictetus 的 Profile 和 Corpus |
 | [PhilosopherAgent](../src/symposion/agent/philosopher.py) | 检查作者匹配，持有模型、语料和私有 Session | 只积累自己的问答 |
 | [ToolRegistry](../src/symposion/agent/tool_registry.py) | 定义可用工具、参数、校验和执行函数 | 允许查阅自己的原著并提交论证 |
 | [ModelClient](../src/symposion/models/client.py#L39) | 适配模型提供方并发送请求 | 双方和 Chair 共用客户端 |
@@ -80,7 +80,7 @@ symposion debate \
 
 ## 3. 放大 Epictetus 的第一次发言
 
-第一轮的收件人是 Chair。调用 [run_round](../src/symposion/mas/runtime.py#L205) 时，Runtime 先确定所有发言者的上下文，再逐个执行 [run_stage](../src/symposion/mas/runtime.py#L70)。Epictetus 的输入可以写成：
+第一轮的收件人是 Chair。调用 [run_round](../src/symposion/mas/runtime.py#L250) 时，Runtime 先确定所有发言者的上下文，再逐个执行 [_execute_stage](../src/symposion/mas/runtime.py#L81)。Epictetus 的输入可以写成：
 
 ```python
 AgentContext(
@@ -92,11 +92,11 @@ AgentContext(
 )
 ```
 
-`run_stage` 用 Meter 包装模型客户端，然后直接调用 `agent.session.ask(...)`。从这一行开始，控制权进入 Phase 01 的单 Agent 执行流程。
+`_execute_stage` 用 Meter 包装模型客户端，然后直接调用 `agent.session.prepare_turn(...)`。从这一行开始，控制权进入 Phase 01 的单 Agent 执行流程。
 
 ```mermaid
 flowchart TD
-    A[Session.ask] --> B[execute_turn]
+    A[Session.prepare_turn] --> B[execute_turn]
     B --> C[agent.runtime.run]
     C --> D[State]
     D --> E[decide and build_request]
@@ -108,17 +108,17 @@ flowchart TD
     I -->|Search or Read| J[ToolRegistry and Corpus]
     J -->|Update observations| D
     I -->|StructuredAnswer| K[Turn]
-    K --> L[Session history and StageResult]
+    K --> L[Pending turn and StageResult]
 ```
 
 ### 一次决策如何变成一次原著检索
 
-1. [Session.ask](../src/symposion/agent/session.py#L110) 选取自己的历史。第一次发言没有历史。它调用 [execute_turn](../src/symposion/agent/dialogue.py#L355)，后者定义决策函数 `decide(state)`，再把它交给 [agent.runtime.run](../src/symposion/agent/runtime.py#L15)。
+1. [Session.prepare_turn](../src/symposion/agent/session.py#L140) 选取自己的历史。第一次发言没有历史。它调用 [execute_turn](../src/symposion/agent/dialogue.py#L133)，后者定义决策函数 `decide(state)`，再把它交给 [agent.runtime.run](../src/symposion/agent/runtime.py#L15)。
 2. 单 Agent Runtime 创建 [State](../src/symposion/agent/state.py)。初始状态没有搜索结果和已读段落。按本次任务的工具规则，第一步只能 Search。
-3. [build_request](../src/symposion/agent/dialogue.py#L83) 组装系统提示、原问题、轮次、当前状态、历史和可用的工具定义。真实运行时，[Meter.complete](../src/symposion/instrumentation.py#L35) 计量并转交 [ModelClient.complete](../src/symposion/models/client.py#L91)。到这里才发出第一条模型请求。
+3. [build_request](../src/symposion/agent/turn_request.py) 组装系统提示、原问题、轮次、当前状态、历史和可用的工具定义。辩论时，AgentContext 提供 [DebateResponse](../src/symposion/mas/response.py)，按本轮可见内容补充提示和工具约束。真实运行时，[Meter.complete](../src/symposion/instrumentation.py#L35) 计量并转交 [ModelClient.complete](../src/symposion/models/client.py#L91)。到这里才发出第一条模型请求。
 4. 假设模型选择 `Search(query="virtue happiness pain")`。[parse_action](../src/symposion/agent/policy.py) 将工具调用解码为 Python 对象。[执行策略](../src/symposion/agent/execution.py) 检查动作组合和预算，Runtime 校验参数后调用 [Search 处理函数](../src/symposion/agent/tool_registry.py#L204)，由 [Corpus.search](../src/symposion/knowledge/corpus.py#L48) 执行 [BM25 检索](BM25.md)。
 5. 候选段落进入 `State.searches`。下一次决策可以选择 Read。[Read 处理函数](../src/symposion/agent/tool_registry.py#L231) 取回原文，写入 `State.observations`。**搜到段落和读过段落是两件事**，本轮可引用的 ID 来自已读结果。
-6. 模型提交 [StructuredAnswer](../src/symposion/agent/actions.py)，其中的 [Argument](../src/symposion/mas/argument.py) 包含论点、前提、假设、问题和推理。程序校验引用及论证结构。结构合法仍不能证明哲学推理成立。
+6. 模型提交 [StructuredAnswer](../src/symposion/agent/actions.py)，其中的 [Argument](../src/symposion/domain/argument.py) 包含论点、前提、假设、问题和推理。程序校验引用及论证结构。结构合法仍不能证明哲学推理成立。
 
 ### 哪些信息跨步骤或跨轮保留
 
@@ -126,22 +126,22 @@ flowchart TD
 | --- | --- | --- |
 | [AgentContext](../src/symposion/mas/context.py) | 原问题、收件人、轮次、阶段、Inbox 固定 | 按新一轮可见消息重新构造 |
 | State | 每次执行动作后更新搜索、阅读和步数 | 从新状态开始，上一轮读过的段落不会自动成为本轮证据 |
-| [Turn](../src/symposion/agent/turn.py) | 成功结束时生成，包含原问题和最终回答 | 作为该 Agent 自己的历史记录 |
+| [Turn](../src/symposion/domain/turn.py) | 成功结束时生成，包含原问题和最终回答 | 整轮提交后进入该 Agent 自己的历史记录 |
 | Session | 持有之前的 Turn | 继续使用，同一场讨论中各位哲学家的历史彼此隔离 |
 
 ## 4. 私有结果怎样变成对外消息
 
-`execute_turn` 返回 `Turn(question, answer)`。Session 保存 Turn，再把回答返回给 run_stage。这里同一份回答会出现在三种不同用途的对象里。
+`execute_turn` 返回 `Turn(question, answer)`。_execute_stage 将候选 Turn 和 StageResult 一起交还给调度器。这里同一份回答会出现在三种不同用途的对象里。
 
 | 对象 | 谁使用 | 内容 |
 | --- | --- | --- |
-| [StageResult](../src/symposion/mas/runtime.py#L30) | 调度与审计 | 一位发言者的回答、错误、成本，以及启用时的私有分析 |
+| [StageResult](../src/symposion/mas/runtime.py#L32) | 调度与审计 | 一位发言者的回答、错误、成本，以及启用时的私有分析 |
 | [DebateMessage](../src/symposion/mas/messages.py#L70) | 获准接收的角色 | 公开论证、引用、消息 ID、发送者和收件人 |
-| [RoundResult](../src/symposion/mas/runtime.py#L133) | 拓扑控制流程 | 本轮所有 AgentContext、StageResult 和候选消息 |
+| [RoundResult](../src/symposion/mas/runtime.py#L159) | 拓扑控制流程 | 本轮所有 AgentContext、StageResult 和候选消息 |
 
-两位哲学家都成功后，Runtime 将 `1-epictetus` 和 `1-epicurus` 加入 `completed`。它们的收件人都是 `chair`。此时两位哲学家仍然看不到对方的开场。
+两位哲学家都成功且消息校验通过后，Runtime 提交双方私有 Turn，并将 `1-epictetus` 和 `1-epicurus` 加入 `completed`。它们的收件人都是 `chair`。此时两位哲学家仍然看不到对方的开场。
 
-如果一位失败，成功者的结果和成本仍可查看，但本轮候选消息不会发布，Chair 也不会启动。这个规则保护的是跨轮通信。已经写入成功者私有 Session 的 Turn 不会回滚。
+如果一位失败，成功者的结果和成本仍可查看，但本轮候选消息不会发布，Chair 也不会启动。两位哲学家的私有历史都停留在上一轮提交的位置。
 
 ## 5. 追踪 Epicurus 的 a2，直到 Epictetus 收到它
 

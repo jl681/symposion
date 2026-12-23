@@ -9,12 +9,12 @@ from dataclasses import asdict
 from pathlib import Path
 
 from symposion.agent.dialogue import STEPS
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.evaluation import topology_ablation, topology_fixed
 from symposion.evaluation.reports import write_json
 from symposion.instrumentation import BudgetedClient
 from symposion.knowledge.corpus import Corpus
-from symposion.mas.argument import ARGUMENT_SCHEMA_VERSION
+from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION
 from symposion.mas.centralized import run_chaired
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.independent import run_self_critique

@@ -1,11 +1,5 @@
-"""A completed question-answer exchange shared by dialogue, history and storage."""
+"""Compatibility exports for symposion.domain.turn."""
 
-from dataclasses import dataclass
+from symposion.domain.turn import Answer, Turn
 
-from symposion.agent.actions import Answer
-
-
-@dataclass(frozen=True)
-class Turn:
-    question: str
-    answer: Answer
+__all__ = ["Answer", "Turn"]

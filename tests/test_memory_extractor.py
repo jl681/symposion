@@ -4,13 +4,13 @@ from dataclasses import asdict, fields
 from unittest.mock import Mock
 
 from symposion.agent.actions import Answer
-from symposion.agent.turn import Turn
-from symposion.agent.memory_extractor import (
+from symposion.domain.turn import Turn
+from symposion.memory.extraction import (
     build_extraction_request, extract_memories, parse_candidates,
 )
-from symposion.agent.structured_memory import MemoryCandidate, validate_memory
+from symposion.memory.structured import MemoryCandidate, validate_memory
 from symposion.models.client import ModelClient
-from tests.test_llm_policy import response
+from tests.fixtures.responses import response
 
 
 class MemoryExtractorTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 # 02.6.2.1 · Evaluation Dataset Builder
 
-[前一节](48-topology-evaluation.md) · [实现](../src/symposion/evaluation/topology_dataset.py) · [测试](../tests/test_topology_evaluation.py)
+[前一节](48-topology-evaluation.md) · [实现](../src/symposion/evaluation/topology_dataset.py) · [测试](../tests/test_topology_dataset.py)
 
 ## 为什么把一场辩论拆成两种样本
 

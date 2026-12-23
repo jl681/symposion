@@ -9,8 +9,7 @@ from symposion.agent.dialogue import execute_turn
 from symposion.agent.tool_registry import InvalidRetrieval
 from symposion.evaluation import routing
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 def read(key):

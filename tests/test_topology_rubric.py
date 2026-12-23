@@ -1,7 +1,6 @@
 import json
 import unittest
 from contextlib import redirect_stdout
-from dataclasses import asdict
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,24 +8,9 @@ from unittest.mock import patch
 
 from symposion.cli import main
 from symposion.evaluation.topology_rubric import RUBRIC_VERSION, rubric_for
-from symposion.mas.argument import Argument
 from symposion.mas.messages import CHALLENGES
 
-
-def graph(question=True):
-    nodes = [
-        dict(id="t1", role="thesis", basis="interpretation", text="Choice matters.", citations=[]),
-        dict(id="p1", role="premise", basis="textual", text="One can choose.", citations=["source_1"]),
-    ]
-    if question:
-        nodes.append(dict(id="q1", role="question", basis="application",
-                          text="What would limit choice?", citations=[]))
-    return asdict(Argument.from_submission(dict(
-        nodes=nodes, inferences=[dict(premises=["p1"], conclusion="t1", warrant="Choice allows action.")])))
-
-
-def entry(*refs, score=1):
-    return dict(score=score, reason="The inference is only partially supported.", evidence_refs=list(refs))
+from tests.fixtures.arguments import graph, entry
 
 
 class TopologyRubricTests(unittest.TestCase):

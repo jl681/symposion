@@ -2,8 +2,8 @@ import unittest
 from dataclasses import replace
 
 from symposion.agent.actions import Answer
-from symposion.agent.turn import Turn
-from symposion.agent.structured_memory import (
+from symposion.domain.turn import Turn
+from symposion.memory.structured import (
     Commitment, MemoryCandidate, MemoryKind, validate_memory,
 )
 

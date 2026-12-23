@@ -6,13 +6,7 @@ from symposion.agent.runtime import run
 from symposion.agent.policy import parse_action
 from symposion.agent.policy_demo import build_request
 
-
-def response(name, **args):
-    return {"choices": [{"finish_reason": "tool_calls", "message": {
-        "tool_calls": [{"type": "function", "function": {
-            "name": name, "arguments": json.dumps(args),
-        }}],
-    }}]}
+from tests.fixtures.responses import response
 
 
 class PolicyTests(unittest.TestCase):

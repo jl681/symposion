@@ -1,6 +1,6 @@
 # 01.4.1 · Multi-turn Conversation
 
-[学习目录](README.md) · [会话](../src/symposion/agent/session.py) · [请求构造](../src/symposion/agent/dialogue.py) · [测试](../tests/test_chat.py)
+[学习目录](README.md) · [会话](../src/symposion/agent/session.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/test_chat.py)
 
 ## 先观察第二轮
 
@@ -86,7 +86,7 @@ sequenceDiagram
 | [chat.main](../src/symposion/agent/chat.py) | setup 只执行一次。循环内的普通输入交给 ask，斜杠命令在本地处理。 |
 | [Session.ask](../src/symposion/agent/session.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
 | [execute_turn](../src/symposion/agent/dialogue.py) | 内层 decide 通过闭包读取 history 和 client。run 每步只传入当前 State。 |
-| [build_request](../src/symposion/agent/dialogue.py#L31-L66) | 历史决定前面的消息，本轮状态决定最后一条消息、剩余预算和工具枚举。 |
+| [build_request](../src/symposion/agent/turn_request.py) | 历史决定前面的消息，本轮状态决定最后一条消息、剩余预算和工具枚举。 |
 | [runtime.run](../src/symposion/agent/runtime.py) | 每次调用初始化新 State，执行动作并校验引用。成功后返回 State 和 Answer。 |
 
 ### 哪些对象会变化？

@@ -8,20 +8,20 @@ from dataclasses import asdict, dataclass, field
 from http.client import HTTPException
 from time import monotonic
 
-from symposion.agent.actions import Answer, RecallMemory
-from symposion.agent.memory import select_history
+from symposion.agent.dialogue import execute_turn
 from symposion.agent.intent import TaskIntent
 from symposion.agent.tool_registry import ToolRegistry, tools_for
-from symposion.agent.profile import AgentProfile, MILL_PROFILE
-from symposion.agent.dialogue import execute_turn
-from symposion.agent.turn import Turn
-from symposion.agent.embedding_cache import CachedEncoder
-from symposion.agent.semantic_retrieval import retrieve_memories
-from symposion.models.embeddings import MultilingualE5
-from symposion.agent.memory_extractor import extract_memories
-from symposion.agent.storage import SessionStore
-from symposion.agent.structured_memory import Memory, validate_memory
+from symposion.domain.profile import AgentProfile, MILL_PROFILE
+from symposion.domain.turn import Answer, Turn
 from symposion.instrumentation import Meter
+from symposion.memory.embedding_cache import CachedEncoder
+from symposion.memory.extraction import extract_memories
+from symposion.memory.history import select_history
+from symposion.memory.intent import RecallMemory
+from symposion.memory.retrieval import retrieve_memories
+from symposion.memory.storage import SessionStore
+from symposion.memory.structured import Memory, validate_memory
+from symposion.models.embeddings import MultilingualE5
 
 
 @dataclass
@@ -110,16 +110,12 @@ class Session:
     def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False,
             task_intent: TaskIntent | None = None, inbox=(), agent_context=None,
             on_correction=None, reading=None, decision=None, revision=None):
-        if agent_context is not None:
-            agent_context.check(question, self.profile.agent_id)
-            if inbox:
-                raise ValueError("Supply the inbox through AgentContext only")
-        if task_intent is not None and not self.agentic:
-            raise ValueError("Task intent requires an agentic session")
+        options = dict(trace=trace, script=script, task_intent=task_intent, inbox=inbox,
+                       agent_context=agent_context, decision=decision, revision=revision,
+                       reading=reading, on_correction=on_correction)
         if not metrics:
-            return self._ask(question, corpus, client, client, trace, script, task_intent=task_intent,
-                             inbox=inbox, agent_context=agent_context, decision=decision,
-                             revision=revision, reading=reading, on_correction=on_correction)
+            turn = self.prepare_turn(question, corpus, client, **options)
+            return self.commit_turn(turn, client, trace=trace)
         answer = Meter(client, agent_id=self.profile.agent_id, stage="answer")
         extraction = Meter(client, agent_id=self.profile.agent_id, stage="extraction")
         start = monotonic()
@@ -131,19 +127,26 @@ class Session:
             goal["goal_check"] = asdict(check)
 
         try:
-            return self._ask(question, corpus, answer, extraction, trace, script, recall_hits,
-                             lambda event: rejected.append(event["code"]),
-                             task_intent=task_intent, on_goal_check=report_goal, inbox=inbox, agent_context=agent_context,
-                             decision=decision, revision=revision, reading=reading, on_correction=on_correction)
+            turn = self.prepare_turn(question, corpus, answer, recall_hits=recall_hits,
+                                     on_rejection=lambda event: rejected.append(event["code"]),
+                                     on_goal_check=report_goal, **options)
+            return self.commit_turn(turn, extraction, trace=trace)
         finally:
             print(json.dumps(dict(turn_ms=round((monotonic() - start) * 1000, 2),
                                   answer=answer.report(), extraction=extraction.report(),
                                   recall_hits=recall_hits, rejected_actions=rejected, **goal)),
                   file=sys.stderr)
 
-    def _ask(self, question, corpus, client, extractor, trace, script, recall_hits=None,
-             on_rejection=None, *, task_intent=None, on_goal_check=None, inbox=(), agent_context=None,
-             on_correction=None, reading=None, decision=None, revision=None):
+    def prepare_turn(self, question, corpus, client, *, trace=False, script=None, recall_hits=None,
+                     on_rejection=None, task_intent=None, on_goal_check=None, inbox=(), agent_context=None,
+                     on_correction=None, reading=None, decision=None, revision=None) -> Turn:
+        """Generate a candidate without appending history or extracting memories."""
+        if agent_context is not None:
+            agent_context.check(question, self.profile.agent_id)
+            if inbox:
+                raise ValueError("Supply the inbox through AgentContext only")
+        if task_intent is not None and not self.agentic:
+            raise ValueError("Task intent requires an agentic session")
         history = select_history(self.turns, self.window_size)
         total = len(self.turns)
         omitted = total - len(history)
@@ -172,6 +175,10 @@ class Session:
                             decision=decision, revision=revision, reading=reading, on_correction=on_correction,
                             recall=recall if self.agentic and self.recall and omitted else None,
                             trace=trace, script=script)
+        return turn
+
+    def commit_turn(self, turn: Turn, extractor, *, trace=False):
+        """Save a completed turn before any optional memory extraction."""
         turn_id = self.store.append(turn) if self.store is not None else len(self.turns) + 1
         self.turns.append(turn)
         if self.structured_memory:

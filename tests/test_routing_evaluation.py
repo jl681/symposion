@@ -9,8 +9,7 @@ from unittest.mock import Mock, patch
 from symposion.cli import main
 from symposion.evaluation import routing
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 class RoutingEvaluationTests(unittest.TestCase):

@@ -24,8 +24,8 @@ context = AgentContext(
 flowchart TD
     R[build_inbox] --> C[AgentContext]
     Q[Original question] --> C
-    C --> S[run_stage]
-    S --> A[Session.ask]
+    C --> S[_execute_stage]
+    S --> A[Session.prepare_turn]
     A --> T[execute_turn]
     T --> B[build_request]
     H[Private history] --> B
@@ -40,13 +40,13 @@ flowchart TD
 | --- | --- | --- |
 | AgentContext | 哪位哲学家在第几轮、哪个阶段，针对什么问题、哪些消息发言？ | 下一次发言时重新构造 |
 | State | 已经搜索和阅读了哪些段落，还剩几步？ | 执行动作后更新 |
-| Session | 这位哲学家已经完成过哪些问答？ | 回答成功后追加 Turn |
+| Session | 这位哲学家已经完成过哪些问答？ | MAS 整轮成功后追加 Turn |
 
-[run_stage](../src/symposion/mas/runtime.py) 在调用私有阅读或立场修订之前先核对收件人。AgentContext 固定收件快照，拒绝同轮及未来消息。消息的来源真实性和拓扑权限仍由 [build_inbox](../src/symposion/mas/messages.py) 校验。手工创建 AgentContext 无法替代这一步。
+[_execute_stage](../src/symposion/mas/runtime.py) 在调用私有阅读或立场修订之前先核对收件人。AgentContext 固定收件快照，拒绝同轮及未来消息。消息的来源真实性和拓扑权限仍由 [build_inbox](../src/symposion/mas/messages.py) 校验。手工创建 AgentContext 无法替代这一步。
 
 ## LLM 每一步看见什么
 
-[build_request](../src/symposion/agent/dialogue.py) 从 State 取得原始 question，核对它与 AgentContext 一致，再写入 round_id 和 stage。模型收到的其他字段取决于可见消息。
+[build_request](../src/symposion/agent/turn_request.py) 从 State 取得原始 question，核对它与 AgentContext 一致，再写入 round_id 和 stage。模型收到的其他字段取决于可见消息。
 
 - **开场** 没有同行目标或主持任务。
 - **同行回应** 收到 inbox 和 target_message_id。结构化回答中的 target_refs 指向获准引用的同行论证节点或推理。

@@ -1,0 +1,53 @@
+from tests.fixtures.responses import response
+
+
+def opening(key, tokens):
+    calls = [response("search", query="pain"), response("read", passage_id=key),
+             response("answer", interpretation=f"Private interpretation of {key}",
+                      clarification="What counts as happiness?", application="", citations=[key])]
+    for call in calls:
+        call["usage"] = dict(prompt_tokens=tokens, completion_tokens=2)
+    return calls
+
+
+def structured_call(text, citation, refs=(), *, include_question=True):
+    nodes = [
+        {"id": "t1", "role": "thesis", "basis": "interpretation", "text": text,
+         "citations": []},
+        {"id": "p1", "role": "premise", "basis": "textual",
+         "text": f"Evidence from {citation}.", "citations": [citation]},
+    ]
+    if include_question:
+        nodes.append({"id": "q1", "role": "question", "basis": "interpretation",
+                      "text": "Which premise should we examine?", "citations": []})
+    return response(
+        "answer",
+        argument={
+            "nodes": nodes,
+            "inferences": [{"premises": ["p1"], "conclusion": "t1",
+                            "warrant": "The cited passage supports the thesis."}],
+        },
+        target_refs=list(refs),
+    )
+
+
+def structured_turn(key, text, refs=(), tokens=4):
+    calls = [
+        response("search", query="pain"),
+        response("read", passage_id=key),
+        structured_call(text, key, refs),
+    ]
+    for call in calls:
+        call["usage"] = dict(prompt_tokens=tokens, completion_tokens=2)
+    return calls
+
+
+def summary(ref="p1", reason="Private assessment"):
+    result = response("read_peer", focus_ref=ref, thesis="Reported thesis", reason=reason,
+                      qualifications="", uncertainty="")
+    result["usage"] = dict(prompt_tokens=10, completion_tokens=5)
+    return result
+
+
+def choose(act):
+    return response("select_act", act=act, reason=f"private-{act}", goal="private goal")

@@ -7,9 +7,9 @@ from pathlib import Path
 
 from symposion.agent.actions import Answer, Read, Search, StructuredAnswer
 from symposion.agent.display import display
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.knowledge.corpus import Corpus
-from symposion.mas.argument import (
+from symposion.domain.argument import (
     Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
 )
 from symposion.mas.termination import TerminationPolicy

@@ -13,8 +13,7 @@ from symposion.agent.runtime import run
 from symposion.agent.state import State
 from symposion.agent.tool_registry import DEFAULT_TOOLS, ToolRegistry, ToolSpec
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 @dataclass(frozen=True)

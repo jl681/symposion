@@ -5,7 +5,7 @@ import sys
 from dataclasses import asdict, dataclass
 from enum import Enum
 
-from symposion.agent.tool_schema import tool
+from symposion.models.tool_schema import tool
 from symposion.mas.beliefs import Operation
 from symposion.mas.private_call import decode_call
 

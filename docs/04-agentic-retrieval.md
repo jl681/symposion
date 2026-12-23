@@ -36,7 +36,7 @@ step       = completed searches + completed reads + 1
 
 ## 2. Policy 看到哪些动作？
 
-[build_request](../src/symposion/agent/dialogue.py) 把 State 序列化进请求，附上剩余决策次数。search 始终可用。存在未读候选时才加入 read，并将允许的 ID 写进 enum。有阅读记录后才加入 answer，引用数组的候选值只包含已读 ID。
+[build_request](../src/symposion/agent/turn_request.py) 把 State 序列化进请求，附上剩余决策次数。search 始终可用。存在未读候选时才加入 read，并将允许的 ID 写进 enum。有阅读记录后才加入 answer，引用数组的候选值只包含已读 ID。
 
 ```mermaid
 flowchart LR

@@ -1,15 +1,15 @@
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
+from symposion.domain.turn import Turn
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.centralized import run_centralized
 from symposion.mas.runtime import OrchestrationRuntime, Participant, RoutingError
 from symposion.paths import PACKAGE
-from tests.test_independent import opening
-from tests.test_structured_exchange import structured_turn
+from tests.fixtures.debates import opening, structured_turn
 
 
 class OrchestrationTests(unittest.TestCase):
@@ -34,6 +34,9 @@ class OrchestrationTests(unittest.TestCase):
         first = runtime.run_round("opening", recipients=self.routes)
         self.assertTrue(first.complete)
         self.assertEqual(runtime.completed, first.messages)
+        histories = [agent.session.turns for agent, _ in runtime.agents]
+        expected = [[Turn("Pain?", result.answer)] for result in first.results]
+        self.assertEqual(histories, expected)
         second = runtime.run_round("objection", recipients=self.routes)
         self.assertFalse(second.complete)
         self.assertEqual(second.contexts[0].inbox, (first.messages[1],))
@@ -41,11 +44,51 @@ class OrchestrationTests(unittest.TestCase):
         self.assertIsNone(second.messages[0])
         self.assertIsNotNone(second.messages[1])
         self.assertEqual(second.results[1].metrics["llm_calls"], 3)
+        self.assertEqual(histories, expected)
         self.assertEqual(runtime.completed, first.messages)
         self.assertEqual(runtime.next_round, 2)
         with self.assertRaises(RuntimeError):
             runtime.run_round("reply", recipients=self.routes)
         self.assertEqual(self.client.complete.call_count, 10)
+
+    def test_first_success_stays_pending_while_second_speaker_runs(self):
+        runtime = self.runtime()
+        calls = iter(opening(self.a, 1))
+
+        def complete(request):
+            for agent, _ in runtime.agents:
+                self.assertEqual(agent.session.turns, [])
+            response = next(calls, None)
+            if response is None:
+                raise OSError("offline")
+            return response
+
+        self.client.complete.side_effect = complete
+        batch = runtime.run_round("opening", recipients=self.routes)
+        self.assertFalse(batch.complete)
+        self.assertIsNotNone(batch.messages[0])
+        self.assertIn("offline", batch.results[1].error)
+        self.assertEqual(runtime.completed, ())
+        self.assertEqual(runtime.next_round, 1)
+        for agent, _ in runtime.agents:
+            self.assertEqual(agent.session.turns, [])
+
+    def test_failed_publication_does_not_commit_fixed_openings(self):
+        source = self.runtime("centralized")
+        self.client.complete.side_effect = structured_turn(self.a, "A") + structured_turn(self.b, "B")
+        routes = dict.fromkeys(source.ids, "chair")
+        source.run_round("opening", recipients=routes)
+        fixed = [Participant(a.profile, a.corpus, a.session.turns[0]) for a, _ in source.agents]
+        replay = OrchestrationRuntime("Pain?", fixed, self.client, topology="centralized", structured=True)
+        with patch("symposion.mas.runtime._publication", side_effect=ValueError("invalid message")):
+            with self.assertRaisesRegex(ValueError, "invalid message"):
+                replay.run_round("opening", recipients=routes)
+        self.assertTrue(replay.failed)
+        self.assertEqual(replay.completed, ())
+        self.assertEqual(replay.next_round, 1)
+        for agent, _ in replay.agents:
+            self.assertEqual(agent.session.turns, [])
+        self.assertEqual(self.client.complete.call_count, 6)
 
     def test_invalid_routes_block_all_calls(self):
         for topology, routes in (
@@ -57,6 +100,36 @@ class OrchestrationTests(unittest.TestCase):
                 self.runtime(topology).run_round("opening", recipients=routes)
         self.client.complete.assert_not_called()
 
+    def test_interrupted_commit_restores_both_private_histories_and_public_round(self):
+        runtime = self.runtime()
+        self.client.complete.side_effect = (opening(self.a, 1) + opening(self.b, 1)
+                                            + opening(self.a, 2) + opening(self.b, 2))
+        first = runtime.run_round("opening", recipients=self.routes)
+        sessions = [agent.session for agent, _ in runtime.agents]
+        histories = [tuple(session.turns) for session in sessions]
+        commit = sessions[1].commit_turn
+
+        def interrupt_after_append(*args, **kwargs):
+            commit(*args, **kwargs)
+            raise RuntimeError("interrupted")
+
+        with patch.object(sessions[1], "commit_turn", side_effect=interrupt_after_append):
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                runtime.run_round("objection", recipients=self.routes)
+        self.assertEqual([tuple(s.turns) for s in sessions], histories)
+        self.assertEqual(runtime.completed, first.messages)
+        self.assertEqual(runtime.next_round, 2)
+        self.assertTrue(runtime.failed)
+
+    def test_round_rejects_nontransactional_side_effects_before_execution(self):
+        for option in ({"store": Mock()}, {"structured_memory": True}):
+            runtime = self.runtime()
+            with self.subTest(option=option), patch.multiple(runtime.agents[1][0].session, **option):
+                with self.assertRaisesRegex(RuntimeError, "in-memory"):
+                    runtime.run_round("opening", recipients=self.routes)
+            self.assertFalse(runtime.failed)
+        self.client.complete.assert_not_called()
+
     def test_independent_results_are_private(self):
         runtime = self.runtime("independent")
         self.client.complete.side_effect = opening(self.a, 2) + opening(self.b, 1)
@@ -65,6 +138,8 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(batch.messages, (None, None))
         self.assertEqual(runtime.completed, ())
         self.assertEqual([r.agent_id for r in batch.results], list(runtime.ids))
+        for (agent, _), result in zip(runtime.agents, batch.results):
+            self.assertEqual(agent.session.turns, [Turn("Pain?", result.answer)])
 
     def test_failed_opening_never_reaches_chair(self):
         self.client.complete.side_effect = structured_turn(self.a, "A") + [OSError("offline")]

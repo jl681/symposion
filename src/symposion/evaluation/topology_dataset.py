@@ -11,7 +11,7 @@ from symposion.evaluation import topology_ablation, topology_fixed
 from symposion.evaluation.reports import write_json
 from symposion.evaluation.topology import PROFILES, corpus_hashes, schedule
 from symposion.knowledge.corpus import Corpus
-from symposion.mas.argument import ARGUMENT_SCHEMA_VERSION, Argument
+from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION, Argument
 from symposion.mas.messages import (
     CHALLENGES, Assignment, AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
 )

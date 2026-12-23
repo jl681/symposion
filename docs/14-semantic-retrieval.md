@@ -1,6 +1,6 @@
 # 01.4.4.4.1 · Semantic Memory Retrieval
 
-[学习目录](README.md) · [检索器](../src/symposion/agent/semantic_retrieval.py) · [编码器](../src/symposion/models/embeddings.py) · [实验](../examples/retrieve_memory.py) · [测试](../tests/test_semantic_retrieval.py)
+[学习目录](README.md) · [检索器](../src/symposion/memory/retrieval.py) · [编码器](../src/symposion/models/embeddings.py) · [实验](../examples/retrieve_memory.py) · [测试](../tests/test_semantic_retrieval.py)
 
 ## 默认模型与复现实验
 
@@ -59,7 +59,7 @@ flowchart LR
 
 ## 进阶实验 · SQLite 向量缓存
 
-[缓存实现](../src/symposion/agent/embedding_cache.py) · [存储结构](../src/symposion/agent/storage.py) · [测试](../tests/test_embedding_cache.py)
+[缓存实现](../src/symposion/memory/embedding_cache.py) · [存储结构](../src/symposion/memory/storage.py) · [测试](../tests/test_embedding_cache.py)
 
 模型权重和记忆向量分开保存。前者用于把任意文本编码，后者只复用已经计算过的引文表示。默认检索示例仍只读。加 --cache 才按需填充 memory_embeddings。省略 --session 时使用四条示例和独立的 runs/retrieval-demo.sqlite3，无需提前创建聊天记录。首次运行通常新增四条向量，后续换问题时应命中四条。
 

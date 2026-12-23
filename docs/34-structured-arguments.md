@@ -80,10 +80,10 @@ symposion debate --topology decentralized --structured-arguments --live --metric
 
 ## 跟着代码读
 
-1. [argument.py](../src/symposion/mas/argument.py) 定义节点、推论、图级校验和确定性渲染。
+1. [argument.py](../src/symposion/domain/argument.py) 定义节点、推论、图级校验和确定性渲染。
 2. [actions.py](../src/symposion/agent/actions.py) 的 `StructuredAnswer` 把结构作为唯一内容来源。
 3. [tool_registry.py](../src/symposion/agent/tool_registry.py) 提供结构化 `answer` 工具 schema、解码器与校验；`tools_for(structured=True)` 切换模式。
-4. [dialogue.py](../src/symposion/agent/dialogue.py) 构造结构化提示，检查本轮已读引用、目标 ID 和追问节点，并复用一次修正。
+4. [turn_request.py](../src/symposion/agent/turn_request.py) 构造请求，[dialogue.py](../src/symposion/agent/dialogue.py) 检查本轮已读引用，[recovery.py](../src/symposion/agent/recovery.py) 构造修正请求。[DebateResponse](../src/symposion/mas/response.py) 提供辩论提示、目标 ID 和追问节点约束。
 5. [messages.py](../src/symposion/mas/messages.py) 校验结构化消息的渲染正文、聚合引用与目标引用。
 6. [decentralized.py](../src/symposion/mas/decentralized.py) 在结构化模式下只提交结构化回答并记录图；[debate.py](../src/symposion/mas/debate.py) 增加命令行开关、离线示例和 transcript 版本字段。
-7. [论证与消息测试](../tests/test_argument.py) 和 [结构化交换测试](../tests/test_structured_exchange.py) 覆盖拒绝路径、请求隔离、修正与回放。
+7. [论证与消息测试](../tests/test_argument.py)、[解码测试](../tests/test_structured_decoding.py)、[修正测试](../tests/test_structured_correction.py) 和 [结构化交换测试](../tests/test_structured_exchange.py) 覆盖拒绝路径、请求隔离、修正与回放。

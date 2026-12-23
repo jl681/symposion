@@ -4,8 +4,8 @@ import json
 from dataclasses import dataclass
 
 from symposion.agent.actions import Answer
-from symposion.agent.turn import Turn
-from symposion.agent.structured_memory import Memory, MemoryCandidate, validate_memory
+from symposion.domain.turn import Turn
+from symposion.memory.structured import Memory, MemoryCandidate, validate_memory
 from symposion.paths import PACKAGE
 
 PILOT = PACKAGE / "data/memory_pilot.json"

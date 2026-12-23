@@ -7,7 +7,7 @@ from symposion.mas.centralized import chair
 from symposion.mas.messages import (
     AssignmentMessage, DebateMessage, MessageEnvelope, build_inbox, decode_message,
 )
-from tests.test_argument import valid_argument
+from tests.fixtures.arguments import valid_argument
 
 
 class MessageProtocolTests(unittest.TestCase):

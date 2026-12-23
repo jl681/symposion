@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 from symposion.agent.actions import RecallMemory
 from symposion.agent.intent import TaskIntent
-from symposion.agent.structured_memory import Memory
+from symposion.memory.structured import Memory
 from symposion.knowledge.retrieval import SearchResult
 
 

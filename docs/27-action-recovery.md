@@ -18,7 +18,7 @@ R06 和 R07 在 V2 共执行六次，其中三次因 Read 参数不合法而终�
 
 - [Tool Registry](../src/symposion/agent/tool_registry.py) 将可恢复的问题标记为 InvalidRetrieval。repeated_read 是已读，undiscovered_read 是未被本轮搜索发现，unavailable_read 是已有候选但当前不能 Read。重复搜索和不含英文检索词的查询分别为 repeated_search 和 invalid_query。
 - [Runtime](../src/symposion/agent/runtime.py) 只在执行前的计划和校验阶段处理这种异常。若批次中的一个参数无效，整批均不运行。重新决策时不会自动补执行被丢弃的其他工具。
-- [Dialogue](../src/symposion/agent/dialogue.py) 的 agentic 模型路径只给下一次请求附加固定错误提示。模型返回的未知 ID 不拼到系统指令。可用动作继续由 Execution Policy 决定。脚本和旧模式不自动恢复。
+- [TurnRecovery](../src/symposion/agent/recovery.py) 在 agentic 模型路径中只给下一次请求附加固定错误提示。模型返回的未知 ID 不拼到系统指令。可用动作继续由 Execution Policy 决定。脚本和旧模式不自动恢复。
 - [Answer 修正](24-answer-validation.md) 只允许重新生成 Answer。检索恢复允许改选合法动作。这两项与多工具冲突重试独立计数。未读引用、工具执行阶段的异常、无可用步骤等不会触发这次恢复。
 
 ## 验证 V2 的失败案例

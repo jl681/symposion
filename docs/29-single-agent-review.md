@@ -48,7 +48,7 @@ flowchart TD
 | Session | 哪些内容跨轮保留？ | [session.py](../src/symposion/agent/session.py) 的 ask 和 _ask |
 | Turn | 本轮用户说了什么，最后回答了什么？ | [dialogue.py](../src/symposion/agent/dialogue.py) 的 Turn 和 execute_turn |
 | State | 这一步已经掌握哪些信息？ | [state.py](../src/symposion/agent/state.py) 的 read_ids 和 unread_ids |
-| Policy | 给模型哪些上下文？如何解释模型提出的动作？ | [dialogue.py](../src/symposion/agent/dialogue.py) 的 build_request、[policy.py](../src/symposion/agent/policy.py) 的 parse_action |
+| Policy | 给模型哪些上下文？如何解释模型提出的动作？ | [turn_request.py](../src/symposion/agent/turn_request.py) 的 build_request、[policy.py](../src/symposion/agent/policy.py) 的 parse_action |
 | Execution Policy | 当前能做什么？哪些工具可以同批执行？ | [execution.py](../src/symposion/agent/execution.py) 的 available_actions、compatible、plan |
 | Runtime | 谁在循环、校验、执行并决定何时停止？ | [runtime.py](../src/symposion/agent/runtime.py) 的 run |
 | Tool Registry | 工具需要什么、可以写什么、具体调用谁？ | [tool_registry.py](../src/symposion/agent/tool_registry.py) 的 ToolSpec 和 DEFAULT_TOOLS |
@@ -67,7 +67,7 @@ flowchart TD
 
 **两条检索路径解决不同问题。** [BM25](BM25.md) 用英文关键词搜索哲学著作，Search 产生候选，Read 获取原文。[语义记忆检索](14-semantic-retrieval.md) 把问题和用户摘录编码成向量，SQLite 可缓存摘录向量。按需召回还能使用[结构化意图](22-structured-retrieval-intent.md)过滤主体、类型和字面词，再按时间要求选择。相似度、时间顺序和用户是否认可某句话是三个独立判断。
 
-**写入也有两个阶段。** [SessionStore](../src/symposion/agent/storage.py) 先提交 Turn。若开启结构化记忆，模型再提出 MemoryCandidate，经过[校验](11-structured-memory.md)才生成 Memory。提取失败仍保留本轮对话。逐字匹配只能证明摘录出现在指定字段中，截掉否定词仍可能误读立场。对话回答的助手复述不会作为本轮新立场再次提取。
+**写入也有两个阶段。** [SessionStore](../src/symposion/memory/storage.py) 先提交 Turn。若开启结构化记忆，模型再提出 MemoryCandidate，经过[校验](11-structured-memory.md)才生成 Memory。提取失败仍保留本轮对话。逐字匹配只能证明摘录出现在指定字段中，截掉否定词仍可能误读立场。对话回答的助手复述不会作为本轮新立场再次提取。
 
 ## 4. 目标、动作与恢复
 

@@ -7,12 +7,11 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from symposion.agent.session import Session
-from symposion.agent.storage import SCHEMA, SessionStore
-from symposion.agent.structured_memory import Commitment, MemoryKind
+from symposion.memory.storage import SCHEMA, SessionStore
+from symposion.memory.structured import Commitment, MemoryKind
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
-from tests.test_chat import replies
-from tests.test_llm_policy import response
+from tests.fixtures.responses import replies, response
 
 
 class MemoryIntegrationTests(unittest.TestCase):

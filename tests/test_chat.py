@@ -7,16 +7,8 @@ from unittest.mock import Mock, patch
 from symposion.agent.session import Session
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
-from tests.test_llm_policy import response
 
-
-def replies(key):
-    return [
-        response("search", query="opinion"),
-        response("read", passage_id=key),
-        response("answer", clarification="Who decides?", interpretation="We can err.",
-                 application="Allow objections.", citations=[key]),
-    ]
+from tests.fixtures.responses import replies
 
 
 class ChatTests(unittest.TestCase):
