@@ -1,0 +1,67 @@
+# 02.5 · Hybrid Debate 与同轮次对照
+
+## 用同一个节点检验两条通信路径
+
+假设 Epicurus 的开场把痛苦分为长期可忍受的疾病和持续剧痛。Chair 选中假设 a2，要求 Epictetus 检查它的适用范围。只读 a2 时，回应者可能错过前文对痛苦的限定。只读整篇开场时，回应者又可能避开 a2。Hybrid 让两种信息同时可见，便于观察这些条件是否真正进入回应。
+
+```mermaid
+sequenceDiagram
+    participant A as Epictetus
+    participant C as Chair
+    participant B as Epicurus
+    Note over A,B: Both openings complete before delivery
+    A->>C: Opening A
+    B->>C: Opening B
+    C->>A: Assignment on B / a2
+    B->>A: Full opening B
+    C->>B: Assignment on A / t1
+    A->>B: Full opening A
+    Note over A,B: Each sees one peer graph and one assignment
+```
+
+图中的箭头表示信息可见性。程序只创建两份开场消息，每份有两个收件人。Chair 和同行读的是同一份已完成开场。两位发言者在第二轮开始前各自获得完整的收件快照，互相看不到本轮尚未完成的回应。
+
+## 对照代码
+
+1. [run_hybrid](../src/symposion/mas/hybrid.py) 复用 [run_chaired](../src/symposion/mas/centralized.py) 的两轮调度。第一轮分别把开场交给 Chair 和对方。Chair 从对方的非问题节点中选一个，分配 scope、assumption、counterexample 或 evidence。
+2. [Runtime](../src/symposion/mas/runtime.py) 和 [build_inbox](../src/symposion/mas/messages.py) 在任何一方回应前核对接收者、来源轮次、节点与逐字摘录。若一份任务被篡改，两位都不会开始回应。
+3. [AgentContext](../src/symposion/mas/context.py) 按消息类型提取 peers 和 assignment。两者必须指向同一份开场。判断消息类型不依赖它在 Inbox 中的位置。
+4. [build_request](../src/symposion/agent/dialogue.py) 在 inbox 中保留完整论证图，去掉重复的渲染文本与主持摘录。任务保留 source_message、source_node 和 challenge。主持理由与另一份任务不进入哲学家的请求。
+5. Hybrid 的 target_refs 必须只含指定节点，例如 `["a2"]`。Chair 可以选主论点 t1，普通去中心化质疑仍只允许前提、假设或推理。模型可以支持、反驳、限定该节点，或解释为什么找不到符合条件的反例。引用仍需来自本轮自己读过的原著。
+
+**验收分两层。** 节点 ID 一致可以自动核对。要判断回答有没有歪曲对方的条件、是否真的回应了主持问题，还要读论证内容。后者属于 02.6 的评测。
+
+## 运行与检查
+
+离线演示使用内置题目和脚本决策，不访问模型 API。以下命令为四组分别生成新文件，已有文件不会被覆盖。
+
+```bash
+out=$(mktemp -d)
+for topology in independent decentralized centralized hybrid; do
+  symposion debate --topology "$topology" --matched-rounds \
+    --metrics --transcript "$out/$topology.jsonl"
+done
+echo "$out"
+```
+
+| 拓扑 | 第一轮 | 对照模式的第二轮 | 第二轮可见的外部信息 |
+| --- | --- | --- | --- |
+| independent | 独立开场 | self_critique | 无，只复查自己的开场 |
+| decentralized | 独立开场 | objection | 对方完整开场 |
+| centralized | 独立开场 | response | 主持任务和选中摘录 |
+| hybrid | 独立开场 | response | 主持任务和对方完整开场 |
+
+`--matched-rounds` 使用两位哲学家和结构化论证，禁用额外的私有同行阅读、对话行为、立场修订及动态终止。省略时 independent 仍只开场，decentralized 默认三轮，centralized 和 hybrid 都是两轮。
+
+保存的四份 transcript 各自保留原始开场。两组有 Chair 的实验各多一行 assignment。对照模式匹配的是每人发言次数。四次独立运行会重新生成开场，无法保证开场内容、模型调用次数和 Token 成本相同。固定开场回放及预算对照留给 02.6。
+
+真实试跑需要已导入语料和已配置的 DeepSeek 密钥。请选择一个未使用的输出路径。
+
+```bash
+symposion debate --agents epictetus epicurus --topology hybrid \
+  --live --provider deepseek --model deepseek-flash --matched-rounds \
+  --metrics --transcript runs/hybrid-01.jsonl \
+  "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
+```
+
+复习时，从第三行的 chair.assignments 找到接收者和来源节点，再查看对应回应的 inbox_ids、target_message_id 和 result.answer.target_refs。回到来源开场，检查回应是否保留了原论证的条件。相关离线用例见 [test_hybrid.py](../tests/test_hybrid.py)。

@@ -88,22 +88,30 @@ def chair(question, openings, client, *, scripted=False, trace=False):
 
 
 def run_centralized(question, participants, client, *, trace=False, script_factory=None):
-    runtime = OrchestrationRuntime(question, participants, client, topology="centralized",
+    return run_chaired(question, participants, client, topology="centralized",
+                       trace=trace, script_factory=script_factory)
+
+
+def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None):
+    runtime = OrchestrationRuntime(question, participants, client, topology=topology,
                                    structured=True, trace=trace)
     if len(runtime.ids) != 2:
-        raise ValueError("Centralized debate requires exactly two participants")
+        raise ValueError("Chaired debate requires exactly two participants")
 
     def script_for(context):
         return script_factory(context.assignment.payload if context.assignment else None)
 
     preview = script_for if script_factory else None
-    first = runtime.run_round("opening", recipients=dict.fromkeys(runtime.ids, "chair"),
+    a, b = runtime.ids
+    routes = ({a: ("chair", b), b: ("chair", a)} if topology == "hybrid"
+              else dict.fromkeys(runtime.ids, "chair"))
+    first = runtime.run_round("opening", recipients=routes,
                               script_for=preview)
     openings = first.results
     if not first.complete:
         return openings, None, ()
     chair_inbox = build_inbox("chair", runtime.completed, round_id=runtime.next_round,
-                              topology="centralized")
+                              topology=topology)
     addressed = {m.sender_id: m for m in chair_inbox}
     ordered = tuple(addressed[key] for key in runtime.ids)
     plan = chair(question, ordered, client, scripted=script_factory is not None, trace=trace)

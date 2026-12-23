@@ -28,11 +28,20 @@ class AgentContext:
             if self.stage != "opening" or self.inbox:
                 raise ValueError("An opening requires an empty inbox")
             return
+        if self.stage == "self_critique" and self.round_id == 2 and not self.inbox:
+            return
         if not self.inbox or self.inbox[-1].round_id != self.round_id - 1:
             raise ValueError("Expected a target from the preceding round")
-        if any(isinstance(m, AssignmentMessage) for m in self.inbox):
-            if len(self.inbox) != 1 or self.stage != "response":
-                raise ValueError("Expected an isolated chair assignment for a response")
+        if self.assignment:
+            if self.stage != "response" or len(self.inbox) != len(self.peers) + 1 or len(self.peers) > 1:
+                raise ValueError("Expected one assignment and at most one peer opening")
+            if self.peers:
+                peer = self.peers[0]
+                task = self.assignment.payload
+                if (peer.round_id != self.assignment.round_id or
+                        AssignmentMessage.from_opening(peer, self.agent_id, task.source_node,
+                                                       task.challenge).payload != task):
+                    raise ValueError("Chair assignment does not match the peer opening")
             return
         allowed = {
             MessageKind.OPENING: ("objection", "response"),
@@ -44,9 +53,7 @@ class AgentContext:
 
     @property
     def assignment(self) -> AssignmentMessage | None:
-        if self.inbox and isinstance(self.inbox[0], AssignmentMessage):
-            return self.inbox[0]
-        return None
+        return next((m for m in self.inbox if isinstance(m, AssignmentMessage)), None)
 
     @property
     def peers(self) -> tuple[DebateMessage, ...]:

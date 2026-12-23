@@ -192,15 +192,20 @@ def decode_message(data: dict) -> Message:
         raise ValueError("Invalid message fields") from exc
 
 
-def _check_centralized(by_id):
+def _check_chaired(by_id, hybrid):
     """Only structured openings go to the chair. Only verified claims go back."""
     speakers = {(m.round_id, m.sender_id) for m in by_id.values() if isinstance(m, DebateMessage)}
     assigned = set()
     for message in by_id.values():
         if isinstance(message, DebateMessage):
+            expected = {"chair"}
+            if hybrid:
+                expected.update(key for n, key in speakers if n == message.round_id and key != message.sender_id)
+                if len(expected) != 2:
+                    raise ValueError("Hybrid requires two speakers")
             if (message.kind is not MessageKind.OPENING or message.argument is None
-                    or message.recipient_ids != ("chair",)):
-                raise ValueError("Centralized openings must go exclusively to the chair")
+                    or set(message.recipient_ids) != expected):
+                raise ValueError("Invalid chaired opening or recipients")
             continue
         task = message.payload
         source = by_id.get(task.source_message)
@@ -223,7 +228,7 @@ def build_inbox(recipient_id: str, completed: Iterable[Message], *, round_id: in
     """Project a completed snapshot onto one recipient at the next round boundary."""
     if type(round_id) is not int or round_id < 1:
         raise ValueError("round_id must be a positive integer")
-    if topology not in ("decentralized", "centralized"):
+    if topology not in ("decentralized", "centralized", "hybrid"):
         raise ValueError("Unsupported inbox topology")
     messages = tuple(completed)
     if any(not isinstance(m, (DebateMessage, AssignmentMessage)) for m in messages):
@@ -233,8 +238,8 @@ def build_inbox(recipient_id: str, completed: Iterable[Message], *, round_id: in
         raise ValueError("Completed messages must have unique IDs")
     visible = tuple(sorted((m for m in by_id.values() if recipient_id in m.recipient_ids),
                            key=lambda m: (m.round_id, m.id)))
-    if topology == "centralized":
-        _check_centralized(by_id)
+    if topology in ("centralized", "hybrid"):
+        _check_chaired(by_id, topology == "hybrid")
     else:
         if any(not isinstance(m, DebateMessage) or "chair" in m.recipient_ids
                for m in by_id.values()):

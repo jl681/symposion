@@ -42,6 +42,11 @@
 - [x] **02.4.4.2 · Unified inbox and routing**. Verified topology boundaries, source checks, atomic delivery and legacy replay offline. See [lesson](docs/43-unified-inbox-routing.md).
 - [x] **02.4.4.3 · Agent context**. Verified recipient and round checks, chair assignment repair, peer targets and original question retention offline. See [lesson](docs/44-agent-context.md).
 - [x] **02.4.4.4 · Shared orchestration runtime**. Verified preflight, partial results, publication boundaries and scripted topology runs offline. See [lesson](docs/45-shared-orchestration-runtime.md).
+- [x] **02.5.1 · Hybrid routing** — Verified peer graph delivery, chair focus, excerpt deduplication and isolation offline.
+- [x] **02.5.2 · Matched rounds** — Verified two structured turns per speaker and private self-critique in [all four modes](docs/47-hybrid-debate.md).
+- [x] **02.5 · Hybrid live pilot** — Reviewed hybrid-01. Both assigned references matched. All four arguments completed after two repairs.
+- [ ] **02.6.2 · Hybrid response quality** — Score engagement separately from reference matching. Check retained qualifications and support from current citations. Use hybrid-01 for target drift and unsupported claims.
+- [ ] **02.6.1, 02.6.3 · Topology comparison** — Compare matched runs, then hold openings fixed and account for chair overhead.
 - [ ] **02.6.2 · Challenge validity**. Check whether counterexamples satisfy the target assumptions and contradict the conclusion. Compare 2-epicurus/t1 with p3 in centralized-01.
 - [ ] **02.6.2 · Progress evaluator**. Measure invalid references and uncertain classifications across repeated paired trials.
 - [ ] **02.3.5.6 · Live verification**. Replay termination-01 and beliefs-02 with schema v2. Check shared ambiguity, classification and an actual semantic stop.

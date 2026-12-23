@@ -19,8 +19,10 @@ class Contribution:
 
 
 def run_decentralized(question, participants, client, *, trace=False, script_factory=None,
-                      structured=False, peer_understanding=False, dialogue_acts=False,
+                      structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
                       belief_revision=False, termination: TerminationPolicy | None = None):
+    if matched_rounds and (not structured or peer_understanding or termination):
+        raise ValueError("Matched rounds require fixed structured exchange")
     if termination and not dialogue_acts:
         raise ValueError("Dynamic termination requires dialogue acts")
     previous = None
@@ -38,7 +40,7 @@ def run_decentralized(question, participants, client, *, trace=False, script_fac
     a, b = runtime.ids
     recipients = {a: b, b: a}
     transcript = []
-    limit = termination.max_rounds if termination else 3
+    limit = 2 if matched_rounds else (termination.max_rounds if termination else 3)
     while runtime.next_round <= limit:
         round_id = runtime.next_round
         if round_id == 1:

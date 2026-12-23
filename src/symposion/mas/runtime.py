@@ -158,7 +158,8 @@ def _publication(context, result, recipient, structured):
         body = "\n\n".join(filter(None, (answer.interpretation, answer.application, answer.clarification)))
     return DebateMessage(
         id=f"{context.round_id}-{context.agent_id}", round_id=context.round_id,
-        sender_id=context.agent_id, recipient_ids=(recipient,), kind=MessageKind(context.stage),
+        sender_id=context.agent_id, kind=MessageKind(context.stage),
+        recipient_ids=recipient if isinstance(recipient, tuple) else (recipient,),
         body=body, passage_ids=answer.citations, target_message_id=target.id if target else None,
         argument=answer.argument if structured else None,
         target_refs=answer.target_refs if structured else (),
@@ -170,9 +171,9 @@ class OrchestrationRuntime:
     """One debate. The topology selects stages and recipients and decides when to stop."""
 
     def __init__(self, question, participants, client, *, topology, structured=False, trace=False):
-        if topology not in ("independent", "decentralized", "centralized"):
+        if topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown debate topology")
-        if topology == "centralized" and not structured:
+        if topology in ("centralized", "hybrid") and not structured:
             raise ValueError("The chair requires structured arguments")
         self.agents = prepare_agents(question, participants, client, structured=structured)
         self.ids = tuple(agent.profile.agent_id for agent, _ in self.agents)
@@ -187,8 +188,10 @@ class OrchestrationRuntime:
         self.failed = False
 
     def _check_routes(self, recipients, assignments):
+        if self.topology == "hybrid" and self.next_round == 2 and not assignments:
+            raise RoutingError("Hybrid requires chair assignments")
         if assignments:
-            if (self.topology != "centralized" or len(assignments) != len(self.ids)
+            if (self.topology not in ("centralized", "hybrid") or len(assignments) != len(self.ids)
                     or not all(isinstance(m, AssignmentMessage) for m in assignments)):
                 raise RoutingError("Expected one chair assignment per speaker")
         if recipients is None:
@@ -200,6 +203,10 @@ class OrchestrationRuntime:
                 continue
             if self.topology == "centralized" and dest == "chair" and self.next_round == 1:
                 continue
+            if (self.topology == "hybrid" and self.next_round == 1 and len(self.ids) == 2
+                    and isinstance(dest, tuple) and len(dest) == 2
+                    and set(dest) == {"chair", *self.ids} - {sender}):
+                continue
             raise RoutingError("Invalid message destination for this topology")
 
     def run_round(self, stage, *, recipients=None, assignments=(), script_for=None,
@@ -207,6 +214,8 @@ class OrchestrationRuntime:
         if self.failed:
             raise RuntimeError("Cannot advance after an incomplete round")
         recipients = dict(recipients) if recipients is not None else None
+        if stage == "self_critique" and (self.topology != "independent" or not self.structured):
+            raise RoutingError("Self-critique requires independent structured openings")
         assignments = tuple(assignments)
         self._check_routes(recipients, assignments)
         snapshot = self.completed + assignments
@@ -217,6 +226,9 @@ class OrchestrationRuntime:
                              if snapshot else ())
                 for key in self.ids
             )
+            if assignments and any(not ctx.assignment or bool(ctx.peers) != (self.topology == "hybrid")
+                                   for ctx in contexts):
+                raise ValueError("Incomplete chaired delivery")
         except ValueError as exc:
             raise RoutingError(str(exc)) from exc
 

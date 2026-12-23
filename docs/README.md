@@ -56,5 +56,6 @@
 | [02.4.4.2 · 统一收件箱与消息路由](43-unified-inbox-routing.md) | 同一份消息记录如何按拓扑、收件人和轮次生成不同的 Inbox？ |
 | [02.4.4.3 · Agent Context](44-agent-context.md) | 如何让主持任务跨步骤保留，同时避免它被记录为用户原话？ |
 | [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 如何让三种拓扑共享轮次执行与失败处理，同时保留各自的决策？ |
+| [02.5 · Hybrid Debate 与同轮次对照](47-hybrid-debate.md) | 如何同时看到同行论证与主持任务？为什么两轮对照仍需单独比较成本？ |
 
 实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

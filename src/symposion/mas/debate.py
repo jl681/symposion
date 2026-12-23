@@ -14,9 +14,10 @@ from symposion.mas.argument import (
 )
 from symposion.mas.termination import TerminationPolicy
 from symposion.mas.centralized import CHALLENGES, run_centralized
+from symposion.mas.hybrid import run_hybrid
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.messages import MessageKind, allowed_target_refs
-from symposion.mas.independent import run_independent
+from symposion.mas.independent import run_independent, run_self_critique
 from symposion.mas.runtime import Participant
 from symposion.models.client import ModelClient, add_model_options
 from symposion.paths import PACKAGE, ROOT
@@ -53,7 +54,7 @@ def exchange_demo(kind, inbox):
     return decide
 
 
-def structured_exchange_demo(kind, inbox):
+def structured_exchange_demo(kind, inbox, *, focus=None):
     def decide(state):
         action = demo(state)
         if not isinstance(action, Answer):
@@ -67,6 +68,8 @@ def structured_exchange_demo(kind, inbox):
             refs = (ref,)
         else:
             refs = ()
+        if focus:
+            refs = (focus,)
         if kind is MessageKind.OPENING:
             thesis = f"Scripted thesis grounded in {key}."
         elif kind is MessageKind.RESPONSE:
@@ -93,13 +96,27 @@ def structured_exchange_demo(kind, inbox):
     return decide
 
 
-def centralized_debate(args, participants, client):
-    def preview(task):
-        return structured_exchange_demo(MessageKind.OPENING if task is None else MessageKind.RESPONSE, ())
+def two_round_debate(args, participants, client):
+    hybrid = args.topology == "hybrid"
 
-    openings, plan, replies = run_centralized(
-        args.question, participants, client, trace=args.trace,
-        script_factory=None if args.live else preview)
+    def preview(task):
+        return structured_exchange_demo(MessageKind.OPENING if task is None else MessageKind.RESPONSE,
+                                        (), focus=task.source_node if hybrid and task else None)
+
+    if args.topology == "independent":
+        def private_preview(context):
+            kind = MessageKind.OPENING if context.round_id == 1 else MessageKind.RESPONSE
+            return structured_exchange_demo(kind, ())
+
+        plan = None
+        openings, replies = run_self_critique(
+            args.question, participants, client, trace=args.trace,
+            script_for=None if args.live else private_preview)
+    else:
+        run = run_hybrid if hybrid else run_centralized
+        openings, plan, replies = run(
+            args.question, participants, client, trace=args.trace,
+            script_factory=None if args.live else preview)
     rows = []
     for round_id, results in enumerate((openings, replies), 1):
         if round_id == 2 and plan:
@@ -110,11 +127,19 @@ def centralized_debate(args, participants, client):
             if args.metrics:
                 print(json.dumps(plan.metrics), file=sys.stderr)
             rows.append(dict(stage="assignment", chair=plan.transcript()))
+            if hybrid:
+                rows[-1]["assignment_ids"] = {m.payload.recipient: m.id for m in plan.messages}
         for result in results:
             stage = result.metrics["stage"]
             print(f"Round {round_id} | {stage} | {result.agent_id}")
             rows.append(dict(stage=stage, id=f"{round_id}-{result.agent_id}",
                              round_id=round_id, result=asdict(result)))
+            if hybrid:
+                rows[-1]["inbox_ids"] = []
+                if round_id == 2:
+                    task = next(m for m in plan.messages if result.agent_id in m.recipient_ids)
+                    rows[-1]["inbox_ids"] = sorted([task.id, task.payload.source_message])
+                    rows[-1]["target_message_id"] = task.payload.source_message
             if args.metrics:
                 print(json.dumps(result.metrics), file=sys.stderr)
             if result.error:
@@ -125,10 +150,14 @@ def centralized_debate(args, participants, client):
         args.transcript.parent.mkdir(parents=True, exist_ok=True)
         with args.transcript.open("x", encoding="utf-8") as stream:
             for row in rows:
+                if args.matched_rounds:
+                    row["matched_rounds"] = True
+                    if args.topology == "independent":
+                        row["inbox_ids"] = []
                 row.update(question=args.question, topology=args.topology, live=args.live,
                            provider=args.provider, argument_schema_version=ARGUMENT_SCHEMA_VERSION)
                 print(json.dumps(row, ensure_ascii=False), file=stream)
-    if not plan or plan.error or any(r.error for r in replies):
+    if not replies or (plan and plan.error) or any(r.error for r in replies):
         raise SystemExit(1)
 
 
@@ -136,7 +165,9 @@ def configure(parser):
     add_model_options(parser)
     parser.add_argument("question", nargs="?", default=QUESTION)
     parser.add_argument("--agents", nargs="+", choices=PROFILES, default=["epictetus", "epicurus"])
-    parser.add_argument("--topology", choices=["independent", "decentralized", "centralized"], default="independent")
+    parser.add_argument("--topology", choices=["independent", "decentralized", "centralized", "hybrid"], default="independent")
+    parser.add_argument("--matched-rounds", action="store_true",
+                        help="Use two structured turns per speaker, with private self-critique for independent")
     parser.add_argument("--dynamic-termination", action="store_true",
                         help="Assess progress after completed dialogue rounds")
     parser.add_argument("--min-rounds", type=int, help="First eligible round including opening (default 2)")
@@ -157,6 +188,10 @@ def configure(parser):
 
 
 def main(args):
+    if args.matched_rounds:
+        if len(args.agents) != 2 or args.peer_understanding or args.dynamic_termination:
+            args.parser.error("--matched-rounds requires two speakers and fixed stages without peer reading")
+        args.structured_arguments = True
     termination = None
     if args.dynamic_termination:
         if not args.dialogue_acts:
@@ -174,12 +209,12 @@ def main(args):
         args.parser.error("--dialogue-acts requires --peer-understanding")
     if args.peer_understanding and not args.structured_arguments:
         args.parser.error("--peer-understanding requires --structured-arguments")
-    if args.topology == "centralized" and args.peer_understanding:
+    if args.topology in ("centralized", "hybrid") and args.peer_understanding:
         args.parser.error("Peer reading and dialogue acts require decentralized exchange")
-    if args.transcript and args.topology == "independent":
-        args.parser.error("--transcript requires decentralized or centralized debate")
-    if args.structured_arguments and args.topology == "independent":
-        args.parser.error("--structured-arguments requires decentralized or centralized debate")
+    if args.transcript and args.topology == "independent" and not args.matched_rounds:
+        args.parser.error("--transcript requires exchange or --matched-rounds")
+    if args.structured_arguments and args.topology == "independent" and not args.matched_rounds:
+        args.parser.error("--structured-arguments requires exchange or --matched-rounds")
     if args.transcript and args.transcript.exists():
         args.parser.error("Transcript already exists. Choose a new path.")
     if not args.live and args.question != QUESTION:
@@ -204,8 +239,8 @@ def main(args):
                                  "or specify --directory.")
             participants.append(Participant(PROFILES[key], Corpus(path)))
         client = ModelClient.configure(args.provider, args.model, live=args.live)
-        if args.topology == "centralized":
-            centralized_debate(args, participants, client)
+        if args.topology in ("centralized", "hybrid") or (args.matched_rounds and args.topology == "independent"):
+            two_round_debate(args, participants, client)
             return
         if args.topology == "decentralized":
             script_factory = None
@@ -214,7 +249,7 @@ def main(args):
                                   else exchange_demo)
             events = run_decentralized(args.question, participants, client, trace=args.trace,
                                        script_factory=script_factory,
-                                       structured=args.structured_arguments,
+                                       structured=args.structured_arguments, matched_rounds=args.matched_rounds,
                                        peer_understanding=args.peer_understanding,
                                        dialogue_acts=args.dialogue_acts,
                                        belief_revision=args.belief_revision, termination=termination)
@@ -228,6 +263,9 @@ def main(args):
                                    argument_schema_version=(
                                        ARGUMENT_SCHEMA_VERSION if args.structured_arguments else None),
                                    live=args.live, provider=args.provider, **asdict(event))
+                        if args.matched_rounds:
+                            row.update(matched_rounds=True, stage=event.result.metrics["stage"],
+                                       id=f"{event.round_id}-{event.result.agent_id}")
                         if termination:
                             row["termination_policy"] = asdict(termination)
                         if event.termination is None:
