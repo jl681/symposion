@@ -57,6 +57,17 @@ Run `topology-budget` on that directory without `--budgets` and supply its match
 
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 
+## Debate replay UI
+
+Run `symposion ui` to generate [the local viewer](runs/symposion.html) from available
+pilot, communication ablation and budget runs (the recorded 01 batches). Open the HTML
+file in a browser. Select a debate, play its stages or use the arrow keys. The comparison
+table links to the first failure or final response. Regenerate after recording new data.
+
+For another completed experiment use `symposion ui --run runs/my-run --output runs/my-run.html`.
+Include matching `--dataset` and `--judge` directories to show scores and reasons.
+The offline file embeds the selected transcripts and grades. Keep it private.
+
 ## Quick start
 
 Use Python 3.10+ from the repository root. The offline demo and tests use

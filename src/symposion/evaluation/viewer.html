@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Symposion · 辩论回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#1c342f;font:14px/1.65 system-ui,"PingFang SC",sans-serif}
+header,.row,nav,.controls,.chip,.person{display:flex;align-items:center;gap:12px}header{background:#fffef9;border-bottom:1px solid #dedfd6;height:70px;justify-content:space-between;padding:0 max(4vw,(100vw - 1240px)/2)}
+.logo{font:600 27px Georgia;letter-spacing:-1px}.logo svg{color:#177061}main{width:92%;max-width:1240px;margin:30px auto 70px}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #d7dcd3;background:#fffef9;border-radius:8px;padding:8px 14px}button:hover,select:hover{background:#e8eee7}button:disabled{opacity:.35;cursor:default}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #e3995b}
+nav button,.switch button{background:none;border:0;color:#68756f}nav .on,.switch .on{color:#145447;font-weight:650;background:#e5efe7}
+.space{justify-content:space-between}.controls{flex-wrap:wrap;margin-bottom:22px}.switch{display:flex;background:#e8eae1;padding:4px;border-radius:10px}.switch button{padding:6px 15px}.switch .on{background:white;box-shadow:0 1px 4px #19392919}
+h1{font:600 clamp(22px,2vw,30px)/1.55 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.02em;margin:8px 0 24px;max-width:1080px}
+small,.muted,.meta{color:#687972;font-size:13px}.meta{font:12px ui-monospace,monospace;letter-spacing:.05em}.chip{gap:6px;font-size:12px;color:#187261;background:#e2efe5;border-radius:16px;padding:3px 10px}.chip:before{content:'';width:6px;height:6px;background:currentColor;border-radius:50%}.bad{color:#aa4324;background:#fbe9dd}
+.track{padding:20px 26px 24px;color:#eaf3ec;background:radial-gradient(#ffffff11 .85px, transparent .95px) 0 0/14px 14px,#123e36;border-radius:16px;box-shadow:0 4px 9px #162e2710}
+.track small{color:#b1c9bf}.track button{color:inherit;border-color:#ffffff38;background:#ffffff0a}.track button:hover{background:#ffffff23}.track .play{background:#e6efcd;color:#173e34;padding:6px 16px}.track .play:hover{background:white}.stepper button{padding:5px 12px}
+.flow{display:flex;align-items:stretch;margin-top:20px;gap:28px}.flow button{text-align:left;position:relative;flex:1;min-width:0;padding:14px 13px;border-radius:10px;background:#224d44}.flow button+button:before{content:"→";position:absolute;left:-25px;top:35%;color:#b1c9bf;font:20px Georgia}.flow button.selected{background:#fffdf3;color:#113d34;border-color:white;box-shadow:0 0 0 3px #abc69269}.flow .selected small{color:#5e7369}.flow .future{background:#143e37;border-style:dashed;color:#b1c9bf}
+.person{gap:9px;margin:10px 0;font-size:15px;font-weight:600}.avatar{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#c5dfcf;color:#1c5846;font:italic 600 18px Georgia;flex:none}.epicurus{color:#834522;background:#f5cba9}.chair{background:#d9d5ef;color:#51497b}.warn{color:#faac83}.selected .warn{color:#b54321}
+.layout{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(310px,1fr);gap:20px;margin-top:21px;align-items:start}
+.panel{background:#fffefa;border:1px solid #dedfd6;border-radius:14px;padding:22px 25px;min-width:0;overflow-wrap:anywhere}
+aside{display:grid;gap:16px}h2,h3,p{margin:0}h2{font-size:18px}h3{font-size:15px}p{margin:9px 0;line-height:1.85}article p{font-size:15px}.panel .avatar{width:42px;height:42px;font-size:24px}
+.line{border-top:1px solid #e4e6de;margin:17px 0}.label{font-size:12px;color:#387566;letter-spacing:.05em;font-weight:650;margin:18px 0 6px}
+blockquote{margin:13px 0 17px;padding:12px 16px;border-left:3px solid #cc8b56;background:#fbf4e8;color:#694630;border-radius:0 8px 8px 0}details{border-top:1px solid #e4e6de;padding:13px 0}summary{cursor:pointer;font-weight:550}details p,aside p{font-size:14px}.node{padding:10px 0}code{color:#356d5e;background:#eef1e9;padding:2px 5px;border-radius:4px;font-size:12px}
+.num{font:30px Georgia;margin:12px 0 9px;font-variant-numeric:tabular-nums}.bar{display:flex;height:9px;border-radius:7px;overflow:hidden;margin-bottom:12px;background:#eaece4}.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:8px}.stat{margin:6px 0;font-variant-numeric:tabular-nums}.score{color:#237461;font-weight:600;float:right}
+table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;border-bottom:1px solid #e0e4da;padding:12px}th{color:#586e63}td button{padding:4px 9px}tr:hover td{background:#f2f5ed}.scroll{overflow:auto}pre{white-space:pre-wrap;word-break:break-all;font:12px/1.6 monospace}
+@media(max-width:950px){.layout{grid-template-columns:1fr}.flow{overflow-x:auto;padding:5px}.flow button{min-width:162px}.controls{gap:8px}.switch{overflow:auto}.track{padding:16px}.panel{padding:18px}.desktop{display:none}}
+@media(max-width:620px){header{height:auto;flex-wrap:wrap;padding:12px 4%;gap:5px}.logo{font-size:23px}main{margin-top:18px}.row{gap:7px;flex-wrap:wrap}nav{gap:4px}nav button,.stepper button{padding:5px 8px}.controls select{max-width:100%}.switch button{font-size:13px;padding:6px 10px}.track .play{padding:6px 10px}.panel .avatar{width:34px;height:34px}.flow{gap:24px}}
+</style>
+<header><div class="logo row"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12L18 4 34 12ZM5 16H31M5 29H31M2 33H34M8 18V27M15 18V27M21 18V27M28 18V27"/></svg>Symposion</div><nav id="nav"></nav><span class="meta desktop">LOCAL / REPLAY</span></header>
+<main><div id="controls" class="controls space"></div><div id="view"></div></main>
+<script>
+const batches=/*DATA*/;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=n=>n==null?'未知':n.toLocaleString('en-US');
+const names={epictetus:'爱比克泰德',epicurus:'伊壁鸠鲁',chair:'主持人'};
+const stages={opening:'独立开场',assignment:'分配争点',response:'定向回应',objection:'同行质疑',self_critique:'自我质疑'};
+const roles={premise:'前提',question:'追问',assumption:'假设',thesis:'主张'};
+const dims={groundedness:'原著支持',logical_coherence:'逻辑连贯',question_quality:'追问质量',faithfulness:'复述忠实度',engagement:'回应针对性',self_critique:'自我质疑'};
+const modes=['independent','decentralized','centralized','hybrid'];
+const title=t=>t[0].toUpperCase()+t.slice(1);
+const stageLabel=r=>r.communication_ablation&&r.stage==='objection'?'自主选题回应':stages[r.stage];
+const result=r=>r.chair||r.result;
+const actor=r=>result(r).metrics.agent_id;
+const metrics=r=>r.source_metrics||result(r).metrics;
+const tokens=m=>m.input_tokens==null||m.output_tokens==null?null:m.input_tokens+m.output_tokens;
+const sum=xs=>xs.includes(null)?null:xs.reduce((a,b)=>a+b,0);
+const amount=d=>sum(d.rows.map(r=>tokens(metrics(r))));
+const avatar=a=>'<span class="avatar '+esc(a)+'">'+({epictetus:'Et',epicurus:'Eu',chair:'✦'}[a]||'?')+'</span>';
+const stat=(label,value)=>'<div class="row space stat"><span>'+label+'</span><b>'+value+'</b></div>';
+const badge=d=>'<span class="chip '+(d.completed?'':'bad')+'">'+(d.completed?'已完成':d.stop==='unknown_usage'?'用量未知':d.stop?'预算耗尽':'执行失败')+'</span>';
+let batch=batches[0],debate=batch.debates.find(d=>d.name==='T03-1-hybrid.jsonl')||batch.debates[0],step=Math.min(3,debate.rows.length-1),timer=null,overview=false;
+function stop(){clearInterval(timer);timer=null}
+function select(d,i=0){stop();debate=d;step=Math.min(i,d.rows.length-1);overview=false;render()}
+function play(){
+ if(timer){stop();render();return}
+ if(step===debate.rows.length-1)step=0;
+ timer=setInterval(()=>{step++;if(step===debate.rows.length-1)stop();render()},4000);
+ render()
+}
+function controls(){
+ const d=debate,all=batch.debates;
+ $('nav').innerHTML=['辩论回放','实验对比'].map((s,i)=>'<button class="'+(+overview===i?'on':'')+'" onclick="stop();overview=!!'+i+';render()">'+s+'</button>').join('');
+ const options=(list,current)=>list.map(([v,text])=>'<option value="'+v+'" '+(current===v?'selected':'')+'>'+esc(text)+'</option>').join('');
+ const groups=batches.map((b,i)=>[i,b.title+' · '+b.debates.length+' 场']);
+ const topics=all.map((v,i)=>[i,v]).filter(([i,v])=>v.topology===d.topology).map(([i,v])=>[i,v.probe+' · 第 '+v.iteration+' 次 · '+v.rows[0].question.slice(0,15)+'…']);
+ $('controls').innerHTML='<div class="row"><select aria-label="实验批次" onchange="changeBatch(+this.value)">'+options(groups,batches.indexOf(batch))+'</select>'+(overview?'':'<select aria-label="题目与重复次数" onchange="select(batch.debates[+this.value])">'+options(topics,all.indexOf(d))+'</select>')+'</div>'+(overview?'':'<div class="switch">'+modes.map(t=>'<button class="'+(t===d.topology?'on':'')+'" onclick="switchMode(\''+t+'\')">'+title(t)+'</button>').join('')+'</div>')
+}
+function changeBatch(i){
+ stop();batch=batches[i];debate=batch.debates.find(t=>t.name===debate.name)||batch.debates[0];step=0;render()
+}
+function switchMode(t){
+ const d=batch.debates.find(v=>v.probe===debate.probe&&v.iteration===debate.iteration&&v.topology===t);
+ const r=debate.rows[step],i=d.rows.findIndex(x=>x.round_id===r.round_id&&actor(x)===actor(r));
+ select(d,i<0?2:i)
+}
+function track(){
+ const rows=debate.rows;
+ return '<div class="track"><div class="row space"><div class="row"><b>执行顺序</b><small>步骤 '+(step+1)+' / '+rows.length+'</small></div><div class="row stepper"><button aria-label="上一步" onclick="select(debate,step-1)" '+(!step?'disabled':'')+'>←</button><button class="play" onclick="play()">'+(timer?'Ⅱ 暂停':step===rows.length-1?'↻ 重播':'▶ 播放')+'</button><button aria-label="下一步" onclick="select(debate,step+1)" '+(step===rows.length-1?'disabled':'')+'>→</button></div></div><div class="flow">'+rows.map((r,i)=>{
+ const a=actor(r),m=metrics(r);
+ return '<button onclick="select(debate,'+i+')" class="'+(i===step?'selected':i>step?'future':'')+'"><small>0'+(i+1)+'　'+esc(stageLabel(r))+'</small><div class="person">'+avatar(a)+esc(names[a])+'</div><small class="'+(result(r).error?'warn':'')+'">'+(result(r).error?(m.budget_stop?'预算停止':'执行失败'):fmt(tokens(m))+' tokens')+'</small></button>'
+ }).join('')+'</div></div>'
+}
+function details(label,body){return '<details><summary>'+label+'</summary>'+body+'</details>'}
+function target(r){
+ const a=actor(r),chair=debate.rows.find(x=>x.chair)?.chair;
+ if(r.round_id!==2)return '';
+ const peer=debate.rows.find(x=>x.round_id===1&&actor(x)!==a);
+ const task=chair?.assignments.find(x=>x.recipient===a);
+ const refs=task?[task.source_node]:result(r).answer?.target_refs||[];
+ const source=peer?.result.answer?.argument;
+ const inbox=({hybrid:'同行完整论证 + Chair 指派',centralized:'Chair 指定摘录',decentralized:'同行完整论证',independent:'自己的开场'})[debate.topology];
+ return '<div class="label">收到的上下文 · '+inbox+'</div>'+refs.map(id=>{
+ const node=[...(source?.nodes||[]),...(source?.inferences||[])].find(n=>n.id===id);
+ return '<blockquote><b>'+esc(names[actor(peer)])+' · '+esc(id)+'</b>　'+esc(task?.challenge)+'<p>'+esc(task?.excerpt||node?.text||node?.warrant)+'</p></blockquote>'
+ }).join('')+(r.inbox_ids?.length?'<small>Inbox　'+esc(r.inbox_ids.join(' · '))+'</small>':'')
+}
+function body(r){
+ const a=actor(r),res=result(r),answer=res.answer,g=answer?.argument,m=metrics(r);
+ let html='<div class="row space"><div class="row">'+avatar(a)+'<div><h2>'+esc(names[a])+'</h2><small>'+title(a)+' · '+esc(stageLabel(r))+'</small></div></div><span class="meta">'+esc(r.id||'Chair')+'</span></div>'+target(r);
+ if(r.chair){
+  html+='<div class="label">主持理由</div><p>'+esc(res.reason)+'</p>'+res.assignments.map(t=>'<blockquote><b>→ '+esc(names[t.recipient])+'</b>　'+esc(t.source_message)+' / '+esc(t.source_node)+' · '+esc(t.challenge)+'<p>'+esc(t.excerpt)+'</p></blockquote>').join('')
+ }
+ if(res.error)html+='<blockquote>'+esc(res.error)+'</blockquote>';
+ if(g){
+  for(const n of g.nodes.filter(n=>n.role==='thesis'||n.role==='question'))html+='<div class="label">'+roles[n.role]+' · '+esc(n.id)+'</div><p>'+esc(n.text)+'</p>';
+  html+='<div class="line"></div>'+g.nodes.filter(n=>!['thesis','question'].includes(n.role)).map(n=>'<div class="node"><code>'+esc(n.id)+'</code>　'+esc(roles[n.role]||n.role)+' · '+esc(n.basis)+'<p>'+esc(n.text)+'</p><small>'+esc(n.citations.join(' · '))+'</small></div>').join('');
+  html+=details('推理过程 · '+g.inferences.length,g.inferences.map(n=>'<p><code>'+esc(n.premises.join(' + ')+' → '+n.conclusion)+'</code> '+esc(n.warrant)+'</p>').join(''))+details('原著引用 · '+answer.citations.length,answer.citations.map(id=>'<p>'+esc(id)+'</p>').join(''))
+ }
+ return html+details('原始记录','<pre>'+esc(JSON.stringify(r,null,2))+'</pre>')
+}
+function sidebar(r){
+ const m=metrics(r),d=debate,used=sum(d.rows.slice(0,step+1).map(x=>tokens(metrics(x)))),total=amount(d),cap=batch.limit||total;
+ const colors=['#26795e','#cc8549','#9983b6','#26795e','#cc8549'];
+ const bar=d.rows.slice(0,step+1).map((x,i)=>'<span style="background:'+colors[i]+';width:'+100*tokens(metrics(x))/Math.max(1,cap,used)+'%"></span>').join('');
+ const budget='<section class="panel"><h3>累计用量 <small>· 独立运行</small></h3><div class="num">'+fmt(used)+' <small>/ '+fmt(cap)+(batch.limit?' 预算':' 全场')+'</small></div><div class="bar">'+bar+'</div>'+d.rows.slice(0,step+1).map((x,i)=>stat('<i class="dot" style="background:'+colors[i]+'"></i>'+esc(names[actor(x)])+' · '+esc(stageLabel(x)),fmt(tokens(metrics(x))))).join('')+(batch.limit&&used!=null?stat(used>cap?'超额':'余额',fmt(Math.abs(cap-used))):'')+'<div class="line"></div>'+stat('整场新增 tokens',fmt(d.new_tokens))+'</section>';
+ const usage='<section class="panel"><h3>本步调用 '+(r.source_metrics?'<small>· 复用历史记录</small>':'')+'</h3>'+stat('LLM 请求',m.llm_calls)+stat('输入 / 输出',fmt(m.input_tokens)+' / '+fmt(m.output_tokens))+(m.actions?.length?'<p class="muted">'+esc(m.actions.join(' → '))+'</p>':'')+(m.calls||[]).map((c,i)=>stat(i?'修正':'初次请求',fmt(tokens(c)))).join('')+(m.correction_reasons||[]).map(x=>'<blockquote>'+esc(x)+'</blockquote>').join('')+'</section>';
+ const grades=Object.entries(r.grades||{});
+ return budget+usage+(grades.length?'<section class="panel"><h3>盲评依据</h3><p class="muted">'+esc(batch.judge)+'</p>'+grades.map(([k,v])=>details('<span class="score">'+v.score+' / 2</span>'+esc(dims[k]),'<p>'+esc(v.reason)+'</p><small>'+esc(v.evidence_refs.join(' · '))+'</small>')).join('')+'</section>':'')
+}
+function compare(){
+ const all=batch.debates;
+ return '<h1>'+esc(batch.title)+' · 实验对比</h1><section class="panel scroll"><table><thead><tr><th>题次</th>'+modes.map(t=>'<th>'+title(t)+'</th>').join('')+'</tr></thead><tbody><tr><td>完整交付</td>'+modes.map(t=>'<td><b>'+all.filter(d=>d.topology===t&&d.completed).length+' / '+all.length/4+'</b></td>').join('')+'</tr>'+all.filter(d=>d.topology==='independent').map(d=>'<tr><td title="'+esc(d.rows[0].question)+'">'+esc(d.probe)+' · 第 '+d.iteration+' 次</td>'+modes.map(t=>{
+ const i=all.findIndex(v=>v.topology===t&&v.probe===d.probe&&v.iteration===d.iteration),x=all[i],fail=x.rows.findIndex(r=>result(r).error);
+ return '<td><button onclick="select(batch.debates['+i+'],'+(fail<0?x.rows.length-1:fail)+')">'+badge(x)+'<small>'+fmt(amount(x))+' tokens</small></button></td>'
+ }).join('')+'</tr>').join('')+'</tbody></table><p class="muted">按独立运行计入开场与主持用量。点击任意场次查看最后一步或首个失败步骤。</p></section>'
+}
+function render(){
+ controls();
+ const d=debate,r=d.rows[step];
+ $('view').innerHTML=overview?compare():'<div class="row"><span class="meta">'+esc(d.probe)+' / '+esc(batch.model)+'</span><small>整场</small>'+badge(d)+'</div><h1>'+esc(r.question)+'</h1>'+track()+'<div class="layout"><article class="panel">'+body(r)+'</article><aside>'+sidebar(r)+'</aside></div>';
+ const flow=document.querySelector('.flow'),active=document.querySelector('.selected');
+ if(flow&&active)flow.scrollLeft=active.offsetLeft-flow.offsetLeft-5;
+}
+document.addEventListener('keydown',e=>{
+ if(overview||e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowLeft'&&step)select(debate,step-1);
+ if(e.key==='ArrowRight'&&step<debate.rows.length-1)select(debate,step+1)
+});
+render()
+</script></html>
