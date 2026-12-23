@@ -18,7 +18,7 @@ class Contribution:
     termination: RoundDecision | None = None
 
 
-def run_decentralized(question, participants, client, *, trace=False, script_factory=None,
+def run_decentralized(question, participants, client, *, trace=False, script_factory=None, controlled=False,
                       structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
                       belief_revision=False, termination: TerminationPolicy | None = None):
     if matched_rounds and (not structured or peer_understanding or termination):
@@ -50,7 +50,7 @@ def run_decentralized(question, participants, client, *, trace=False, script_fac
         else:
             kind = MessageKind.OBJECTION if round_id == 2 else MessageKind.REPLY
         batch = runtime.run_round(
-            kind.value, recipients=recipients, beliefs=states,
+            kind.value, recipients=recipients, beliefs=states, controlled=controlled and round_id == 2,
             script_for=(lambda ctx: script_factory(kind, ctx.inbox)) if script_factory else None,
             peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
         )

@@ -10,7 +10,7 @@ from symposion.agent.display import display
 from symposion.agent.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.argument import (
-    ARGUMENT_SCHEMA_VERSION, Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
+    Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
 )
 from symposion.mas.termination import TerminationPolicy
 from symposion.mas.centralized import CHALLENGES, run_centralized
@@ -19,6 +19,7 @@ from symposion.mas.decentralized import run_decentralized
 from symposion.mas.messages import MessageKind, allowed_target_refs
 from symposion.mas.independent import run_independent, run_self_critique
 from symposion.mas.runtime import Participant
+from symposion.mas.transcript import exchange_row, two_round_rows
 from symposion.models.client import ModelClient, add_model_options
 from symposion.paths import PACKAGE, ROOT
 
@@ -117,7 +118,6 @@ def two_round_debate(args, participants, client):
         openings, plan, replies = run(
             args.question, participants, client, trace=args.trace,
             script_factory=None if args.live else preview)
-    rows = []
     for round_id, results in enumerate((openings, replies), 1):
         if round_id == 2 and plan:
             print("Chair |", plan.error or plan.reason)
@@ -126,20 +126,9 @@ def two_round_debate(args, participants, client):
                       f"{CHALLENGES[task.challenge]} {task.excerpt}")
             if args.metrics:
                 print(json.dumps(plan.metrics), file=sys.stderr)
-            rows.append(dict(stage="assignment", chair=plan.transcript()))
-            if hybrid:
-                rows[-1]["assignment_ids"] = {m.payload.recipient: m.id for m in plan.messages}
         for result in results:
             stage = result.metrics["stage"]
             print(f"Round {round_id} | {stage} | {result.agent_id}")
-            rows.append(dict(stage=stage, id=f"{round_id}-{result.agent_id}",
-                             round_id=round_id, result=asdict(result)))
-            if hybrid:
-                rows[-1]["inbox_ids"] = []
-                if round_id == 2:
-                    task = next(m for m in plan.messages if result.agent_id in m.recipient_ids)
-                    rows[-1]["inbox_ids"] = sorted([task.id, task.payload.source_message])
-                    rows[-1]["target_message_id"] = task.payload.source_message
             if args.metrics:
                 print(json.dumps(result.metrics), file=sys.stderr)
             if result.error:
@@ -149,13 +138,9 @@ def two_round_debate(args, participants, client):
     if args.transcript:
         args.transcript.parent.mkdir(parents=True, exist_ok=True)
         with args.transcript.open("x", encoding="utf-8") as stream:
-            for row in rows:
-                if args.matched_rounds:
-                    row["matched_rounds"] = True
-                    if args.topology == "independent":
-                        row["inbox_ids"] = []
-                row.update(question=args.question, topology=args.topology, live=args.live,
-                           provider=args.provider, argument_schema_version=ARGUMENT_SCHEMA_VERSION)
+            for row in two_round_rows(openings, plan, replies, question=args.question,
+                                      topology=args.topology, provider=args.provider,
+                                      live=args.live, matched_rounds=args.matched_rounds):
                 print(json.dumps(row, ensure_ascii=False), file=stream)
     if not replies or (plan and plan.error) or any(r.error for r in replies):
         raise SystemExit(1)
@@ -258,33 +243,11 @@ def main(args):
                 args.transcript.parent.mkdir(parents=True, exist_ok=True)
                 with args.transcript.open("x", encoding="utf-8") as stream:
                     for event in events:
-                        row = dict(question=args.question, topology=args.topology,
-                                   protocol="structured" if args.structured_arguments else "text",
-                                   argument_schema_version=(
-                                       ARGUMENT_SCHEMA_VERSION if args.structured_arguments else None),
-                                   live=args.live, provider=args.provider, **asdict(event))
-                        if args.matched_rounds:
-                            row.update(matched_rounds=True, stage=event.result.metrics["stage"],
-                                       id=f"{event.round_id}-{event.result.agent_id}")
-                        if termination:
-                            row["termination_policy"] = asdict(termination)
-                        if event.termination is None:
-                            row.pop("termination")
-                        if args.belief_revision:
-                            row["belief_revision"] = True
-                        else:
-                            row.pop("beliefs_after")
-                            row["result"].pop("revision")
-                        if args.dialogue_acts:
-                            row["dialogue_acts"] = True
-                        else:
-                            row["result"].pop("decision")
-                            if row["message"]:
-                                row["message"].pop("act")
-                        if args.peer_understanding:
-                            row["peer_understanding"] = True
-                        else:
-                            row["result"].pop("reading")
+                        row = exchange_row(
+                            event, question=args.question, provider=args.provider, live=args.live,
+                            structured=args.structured_arguments, matched_rounds=args.matched_rounds,
+                            termination=termination, belief_revision=args.belief_revision,
+                            dialogue_acts=args.dialogue_acts, peer_understanding=args.peer_understanding)
                         print(json.dumps(row, ensure_ascii=False), file=stream)
         else:
             results = run_independent(args.question, participants, client, trace=args.trace,

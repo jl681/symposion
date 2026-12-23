@@ -8,7 +8,7 @@ from symposion.agent.tool_schema import tool
 from symposion.instrumentation import Meter
 from symposion.mas.argument import NodeRole
 from symposion.mas.runtime import OrchestrationRuntime, RoutingError
-from symposion.mas.messages import CHALLENGES, AssignmentMessage, MessageKind, build_inbox
+from symposion.mas.messages import CHALLENGES, AssignmentMessage, MessageKind, build_inbox, supporting_claims
 from symposion.mas.private_call import decode_call
 
 
@@ -28,7 +28,7 @@ class ChairResult:
                     reason=self.reason, metrics=self.metrics, error=self.error)
 
 
-def chair(question, openings, client, *, scripted=False, trace=False):
+def chair(question, openings, client, *, scripted=False, trace=False, scope_only=False):
     meter = Meter(client, agent_id="chair", stage="assignment")
     if any(o.kind is not MessageKind.OPENING or "chair" not in o.recipient_ids
            or o.argument is None for o in openings):
@@ -40,14 +40,15 @@ def chair(question, openings, client, *, scripted=False, trace=False):
         graph = opening.argument
         public[opening.sender_id] = asdict(graph)
         recipient = next(o.sender_id for o in openings if o.sender_id != opening.sender_id)
-        claims = [node.id for node in graph.nodes if node.role != NodeRole.QUESTION]
+        claims = (sorted(supporting_claims(graph)) if scope_only else
+                  [node.id for node in graph.nodes if node.role != NodeRole.QUESTION])
         options[recipient] = (opening, claims)
         fields[recipient] = {
             "type": "object", "additionalProperties": False, "required": ["node", "challenge"],
             "properties": {
                 "node": {"type": "string", "enum": claims,
                          "description": f"Select a claim from {opening.sender_id} for {recipient} to examine."},
-                "challenge": {"type": "string", "enum": list(CHALLENGES)},
+                "challenge": {"type": "string", "enum": ["scope"] if scope_only else list(CHALLENGES)},
             },
         }
     schema = tool("assign_challenges", "Focus both speakers on a shared dispute.", fields)
@@ -61,6 +62,10 @@ def chair(question, openings, client, *, scripted=False, trace=False):
                            "in the original question's language. Do not rank participants.")),
                        dict(role="user", content=json.dumps(
                            dict(question=question, openings=public), ensure_ascii=False))])
+    if scope_only:
+        request["messages"][0]["content"] += (
+            " Both challenges are fixed to scope. Select a premise or assumption for each respondent "
+            "to test the conditions under which it holds or fails.")
     try:
         if scripted:
             data = {key: dict(node=claims[0], challenge="scope")
@@ -76,11 +81,13 @@ def chair(question, openings, client, *, scripted=False, trace=False):
         tasks = []
         for opening in openings:
             key = opening.sender_id
-            source, _ = options[key]
+            source, claims = options[key]
             item = data[key]
             if (not isinstance(item, dict) or set(item) != {"node", "challenge"}
                     or not all(isinstance(v, str) for v in item.values())):
                 raise ValueError(f"Invalid chair assignment for {key}")
+            if scope_only and (item["node"] not in claims or item["challenge"] != "scope"):
+                raise ValueError("Expected a scope challenge about a premise or assumption")
             tasks.append(AssignmentMessage.from_opening(source, key, item["node"], item["challenge"]))
         return ChairResult(tuple(tasks), data["reason"], meter.report())
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
@@ -92,7 +99,8 @@ def run_centralized(question, participants, client, *, trace=False, script_facto
                        trace=trace, script_factory=script_factory)
 
 
-def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None):
+def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None,
+                shared_plan=None):
     runtime = OrchestrationRuntime(question, participants, client, topology=topology,
                                    structured=True, trace=trace)
     if len(runtime.ids) != 2:
@@ -114,12 +122,14 @@ def run_chaired(question, participants, client, *, topology, trace=False, script
                               topology=topology)
     addressed = {m.sender_id: m for m in chair_inbox}
     ordered = tuple(addressed[key] for key in runtime.ids)
-    plan = chair(question, ordered, client, scripted=script_factory is not None, trace=trace)
+    plan = shared_plan(ordered) if shared_plan else chair(
+        question, ordered, client, scripted=script_factory is not None, trace=trace)
     if plan.error:
         return openings, plan, ()
 
     try:
-        second = runtime.run_round("response", assignments=plan.messages, script_for=preview)
+        second = runtime.run_round("response", assignments=plan.messages, script_for=preview,
+                                   controlled=shared_plan is not None)
     except RoutingError as exc:
         return openings, replace(plan, messages=(), error=f"Routing error: {exc}"), ()
     return openings, plan, second.results

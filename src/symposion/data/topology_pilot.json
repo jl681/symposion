@@ -1,0 +1,17 @@
+[
+  {
+    "id": "T01",
+    "category": "interpretation",
+    "question": "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
+  },
+  {
+    "id": "T02",
+    "category": "moral_dilemma",
+    "question": "朋友请求我替他隐瞒一次过错。说出真相能让无辜的同事免受处罚，却会让朋友失去工作。我应该说出真相吗？"
+  },
+  {
+    "id": "T03",
+    "category": "modern_application",
+    "question": "我的收入依赖社交平台上的关注度，但每天查看点赞数让我越来越焦虑。我该如何决定是否继续追求更多关注？"
+  }
+]

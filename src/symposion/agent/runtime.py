@@ -6,7 +6,7 @@ from dataclasses import replace
 from symposion.agent.actions import Answer, AnswerFromMemory, RecallMemory
 from symposion.agent.execution import available_actions, plan
 from symposion.agent.structured_memory import Memory
-from symposion.agent.state import State
+from symposion.agent.state import Observation, State
 from symposion.agent.intent import TaskIntent
 from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidRetrieval, ToolContext
 from symposion.knowledge.corpus import Corpus
@@ -15,9 +15,12 @@ from symposion.knowledge.corpus import Corpus
 def run(question: str, decide: Callable[[State], object],
         corpus: Mapping[str, str] | Corpus, max_steps: int = 3, *,
         agentic=False, recall: Callable[[RecallMemory], tuple[Memory, ...]] | None = None,
-        registry=DEFAULT_TOOLS, on_rejection=None, task_intent: TaskIntent | None = None) -> tuple[State, Answer]:
+        registry=DEFAULT_TOOLS, on_rejection=None, task_intent: TaskIntent | None = None,
+        fixed_passage_ids=()) -> tuple[State, Answer]:
     """Validate the whole decision, execute sequentially, then merge state updates."""
-    state = State(question, task_intent=task_intent)
+    observations = tuple(Observation(key, corpus.read(key).text if isinstance(corpus, Corpus) else corpus[key])
+                         for key in fixed_passage_ids)
+    state = State(question, task_intent=task_intent, observations=observations)
     replanned = False
     while state.step <= max_steps:
         remaining = max_steps - state.step + 1

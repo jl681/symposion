@@ -45,8 +45,25 @@
 - [x] **02.5.1 · Hybrid routing** — Verified peer graph delivery, chair focus, excerpt deduplication and isolation offline.
 - [x] **02.5.2 · Matched rounds** — Verified two structured turns per speaker and private self-critique in [all four modes](docs/47-hybrid-debate.md).
 - [x] **02.5 · Hybrid live pilot** — Reviewed hybrid-01. Both assigned references matched. All four arguments completed after two repairs.
-- [ ] **02.6.2 · Hybrid response quality** — Score engagement separately from reference matching. Check retained qualifications and support from current citations. Use hybrid-01 for target drift and unsupported claims.
-- [ ] **02.6.1, 02.6.3 · Topology comparison** — Compare matched runs, then hold openings fixed and account for chair overhead.
+- [x] **02.6.2.1 · Evaluation dataset** — Verified 76 contributions, 34 interaction pairs and 96 scheduled turns. See [dataset contract](docs/49-evaluation-dataset.md).
+- [x] **02.6.2.2 · Rubric v1** — Checked sample-specific grading schemas offline against 76 contributions and 34 interactions. See [scoring rules](docs/50-evaluation-rubric.md).
+- [x] **02.6.2.3 · Blind grading** — Verified 110 unique grades with DeepSeek Pro using the rubric JSON schema. Retained six invalid attempts separately. See [blind grading](docs/51-blind-judge.md).
+- [x] **02.6.2.4 · Quality improvement** — Verified 34 paired changes and three complete blocks against the pilot and judge records. See [analysis](docs/52-quality-improvement.md).
+- [ ] **02.6.2.5 · Optional human calibration** — Sample across scores and tasks. Check whether high scores survive independent review. Audit current.a2 vs peer.a2 in 12627907ad66b0d560c4db3a and speaker attribution in 12984d3b4b3486344af19111. Regrade the T02 Hybrid interaction ff551491674967d12578813f with current.a1 and peer.a1 explicitly separated.
+- [x] **02.6.2.3 · Hybrid response quality** — Reviewed both hybrid-01 targets against the responses and cited passages. Documented target drift and the missing §3 support separately from the live pilot.
+- [x] **02.6.1 · Topology pilot runner** — Compare matched rounds with per-stage failures and resumable transcripts. See [lesson](docs/48-topology-evaluation.md).
+- [x] **02.6.3.1 · Cost analysis** — Reconciled stage usage, failures, matched quality and separate judge costs across 24 debates. See [cost analysis](docs/53-topology-costs.md).
+- [x] **02.6.3.2 · Fixed opening and evidence** — Froze six pairs, audited six opening failures and checked all 24 deliveries offline with simulated completions. See [fixed inputs](docs/54-fixed-opening-evidence.md).
+- [x] **02.6.3.3 · Communication ablation** — Ran 24 trials with six shared chair decisions. Compared visibility and target selection separately and checked T02. See [results](docs/55-communication-ablation.md).
+- [x] **02.6.3.4 · Equal budgets** — Replayed 24 debates at three limits and ran 24 fresh trials at 40,000 tokens. Verified 80 blind grades and 22 eligible responses. See [results](docs/56-equal-budget.md).
+- [x] **02.6.3.4 · Per-call usage** — Verified the 74 requests, full shared chair charges, blocked requests, repairs, unknown usage and budget stops.
+- [ ] **02.6.3 · Speaker order and budget sensitivity** — Counterbalance speaker order on identical tasks. Eleven of twelve overruns affected the second speaker. Check whether 45,000 tokens improves matched coverage in a fresh run.
+- [ ] **02.6.3 · Opening retrieval** — Audit T02 query coverage. Record search queries and hit IDs for diagnostics, then test vocabulary variants or fixed passage sets. Track opening failures separately from exchange failures.
+- [x] **02.6.1 · Live pilot** — Verified 24 recorded trials, including 16 completed debates and three fully matched blocks. See [results](docs/48-topology-evaluation.md).
+- [x] **02.6.2.4 · Self-critique references** — T01-2-independent and T02-2-independent failed after repair with nonempty target_refs. Verified the empty-array constraint on initial and repair schemas offline.
+- [x] **02.6.2.4 · Question nodes** — Reviewed 16 question-edge repairs and distinguished a missing question from a low-scoring one in T03.
+- [x] **02.6.3 · Structural follow-up** — Rechecked 48 responses. No reported self-critique reference or question-edge violations. Two initial question-count errors and 19 graph errors required repair.
+- [ ] **02.6.3 · Repair diagnostics** — Distinguish zero from multiple questions on both attempts. Audit disconnected nodes and invalid conclusion IDs. T03-2 Centralized failed on the question count after a graph repair.
 - [ ] **02.6.2 · Challenge validity**. Check whether counterexamples satisfy the target assumptions and contradict the conclusion. Compare 2-epicurus/t1 with p3 in centralized-01.
 - [ ] **02.6.2 · Progress evaluator**. Measure invalid references and uncertain classifications across repeated paired trials.
 - [ ] **02.3.5.6 · Live verification**. Replay termination-01 and beliefs-02 with schema v2. Check shared ambiguity, classification and an actual semantic stop.

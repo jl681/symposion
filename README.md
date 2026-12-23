@@ -21,6 +21,40 @@ Run `symposion debate --topology hybrid --metrics` to combine full peer openings
 Add `--matched-rounds` to any topology for [two structured turns per speaker](docs/47-hybrid-debate.md), including private self-critique in independent mode.
 Omit `--live` for a scripted preview. Use a new transcript path for each run.
 
+Preview the [topology pilot](docs/48-topology-evaluation.md) with
+`symposion evaluate topology --repeat 2`. Add `--live --output runs/topology-pilot`
+to run 24 debates and record transcripts, completion, repairs and model usage.
+Build [offline evaluation samples](docs/49-evaluation-dataset.md) with
+`symposion evaluate topology-dataset --run runs/topology-pilot --output runs/topology-dataset`.
+Inspect the [grading rubric](docs/50-evaluation-rubric.md) offline with
+`symposion evaluate topology-rubric --dataset runs/topology-dataset`.
+Preview [blind grading](docs/51-blind-judge.md) with
+`symposion evaluate topology-judge --dataset runs/topology-dataset`.
+Add `--live --output runs/topology-judge --limit 5` for a paid pilot with
+`deepseek-v4-pro`. Add `--resume` and remove the limit to grade the remaining samples.
+Compare [paired quality changes](docs/52-quality-improvement.md) offline with
+`symposion evaluate topology-quality --dataset runs/topology-dataset --judge runs/topology-judge --run runs/topology-pilot --output runs/topology-quality`.
+Audit [debate costs](docs/53-topology-costs.md) offline with
+`symposion evaluate topology-costs --run runs/topology-pilot --output runs/topology-costs`.
+Add `--dataset runs/topology-dataset --judge runs/topology-judge` to compare costs against
+paired quality changes and report judge usage separately.
+
+Freeze [shared openings and evidence](docs/54-fixed-opening-evidence.md) offline with
+`symposion evaluate topology-freeze --run runs/topology-pilot --output runs/topology-fixed`.
+Preview with `symposion evaluate topology --fixed-inputs runs/topology-fixed`.
+Add `--live --output runs/topology-replay` to generate new assignments and second turns.
+Each author can cite only the passages in their own opening. The four deliveries share one opening grade per author and repetition.
+Add `--communication-ablation` to that fixed-input command for the
+[paired communication experiment](docs/55-communication-ablation.md). It shares one chair
+decision per opening pair and compares full peer context with an excerpt, then assigned
+with self-selected claims. Use a separate output directory for each experiment.
+Compare [equal token budgets](docs/56-equal-budget.md) offline with
+`symposion evaluate topology-budget --run runs/topology-ablation-01 --budgets 35000 40000 45000`.
+Add `--token-budget 40000` to a new fixed-input communication ablation to stop after
+each request that exceeds the allowance. The crossing request still incurs usage.
+Run `topology-budget` on that directory without `--budgets` and supply its matching
+`--dataset` and `--judge` directories for paired quality.
+
 [中文学习笔记](docs/README.md) · [Single-agent review](docs/29-single-agent-review.md) · [MAS experiment design](docs/mas-experiment.md) · [Deferred work](TODO.md)
 
 ## Quick start

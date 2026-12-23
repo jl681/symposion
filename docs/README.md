@@ -57,5 +57,14 @@
 | [02.4.4.3 · Agent Context](44-agent-context.md) | 如何让主持任务跨步骤保留，同时避免它被记录为用户原话？ |
 | [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 如何让三种拓扑共享轮次执行与失败处理，同时保留各自的决策？ |
 | [02.5 · Hybrid Debate 与同轮次对照](47-hybrid-debate.md) | 如何同时看到同行论证与主持任务？为什么两轮对照仍需单独比较成本？ |
+| [02.6.1 · Topology Evaluation](48-topology-evaluation.md) | 如何复跑四种拓扑，统计失败、修正和主持开销？ |
+| [02.6.2.1 · Evaluation Dataset Builder](49-evaluation-dataset.md) | 如何还原每次发言的引文和可见讨论内容，保留盲评配对信息？ |
+| [02.6.2.2 · Evaluation Rubric & Schema](50-evaluation-rubric.md) | 如何按任务选择评分维度、定义分值并检查证据引用？ |
+| [02.6.2.3 · Blind LLM-as-Judge](51-blind-judge.md) | 如何隔离评分请求、续跑失败样本，并识别引用有效但归属错误的评分？ |
+| [02.6.2.4 · Quality Improvement Analysis](52-quality-improvement.md) | 如何按同场同作者配对，比较自我质疑与三种交流结构的前后变化？ |
+| [02.6.3.1 · Cost Analysis](53-topology-costs.md) | 如何区分成功场次平均用量与含失败的摊销成本，定位主持和第二轮开销？ |
+| [02.6.3.2 · Fixed Opening & Evidence](54-fixed-opening-evidence.md) | 如何跨拓扑复用一对开场和各自的原文，同时隔离收件箱和盲评？ |
+| [02.6.3.3 · Communication Ablation](55-communication-ablation.md) | 共享一次主持指派后，怎样分别比较全文可见性与自主选题？ |
+| [02.6.3.4 · Equal Budget Evaluation](56-equal-budget.md) | 每场可用的 token 相同时，哪些辩论能交付，哪些成绩可以比较？ |
 
 实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

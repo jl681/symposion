@@ -16,11 +16,14 @@ class MessageKind(str, Enum):
     ASSIGNMENT = "assignment"
 
 
+def supporting_claims(argument: Argument):
+    return {node.id for node in argument.nodes
+            if node.role in (NodeRole.PREMISE, NodeRole.ASSUMPTION)}
+
+
 def allowed_target_refs(argument: Argument):
     """Both fixed debate responses address supporting claims or inference steps."""
-    claims = {node.id for node in argument.nodes
-              if node.role in (NodeRole.PREMISE, NodeRole.ASSUMPTION)}
-    return claims | {step.id for step in argument.inferences}
+    return supporting_claims(argument) | {step.id for step in argument.inferences}
 
 
 def validate_target_refs(refs, target: "DebateMessage"):

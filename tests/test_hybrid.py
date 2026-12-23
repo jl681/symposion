@@ -97,6 +97,23 @@ class HybridTests(unittest.TestCase):
             self.assertNotIn("B thesis" if i < 3 else "A thesis", str(messages))
             self.assertNotIn("inbox", json.loads(messages[-1]["content"]))
 
+    def test_self_critique_empty_refs_survive_single_step_graph_repair(self):
+        turn = structured_turn(self.a, "A revised")
+        fn = turn[-1]["choices"][0]["message"]["tool_calls"][0]["function"]
+        graph = json.loads(fn["arguments"])["argument"]
+        graph["inferences"][0]["premises"] = ["q1"]
+        fn["arguments"] = json.dumps(dict(argument=graph, target_refs=[]))
+        repair = response("answer", nodes=graph["nodes"], warrant="The premise supports it.", target_refs=[])
+        self.client.complete.side_effect = (
+            structured_turn(self.a, "A thesis") + structured_turn(self.b, "B thesis")
+            + turn + [repair] + structured_turn(self.b, "B revised"))
+        _, replies = run_self_critique("Pain?", self.roster, self.client)
+        self.assertTrue(replies[0].metrics["recovered"])
+        for call in self.client.complete.call_args_list[8:10]:
+            answer = next(t["function"] for t in call.args[0]["tools"] if t["function"]["name"] == "answer")
+            self.assertEqual(answer["parameters"]["properties"]["target_refs"]["maxItems"], 0)
+        self.assertEqual(replies[0].answer.argument.inferences[0].premises, ("p1",))
+
     def test_matched_transcripts_and_reversed_roster(self):
         with TemporaryDirectory() as folder:
             for topology in ("independent", "decentralized", "centralized", "hybrid"):

@@ -1,4 +1,4 @@
-"""Evaluate retrieval or structured memory extraction."""
+"""Evaluate retrieval, memory, routing and debate topologies."""
 
 import json
 from pathlib import Path
@@ -30,8 +30,17 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 def configure(parser):
     from . import costs, extraction, memory_retrieval, memory_answers, routing, termination
+    from . import topology, topology_budget, topology_costs, topology_dataset, topology_fixed, topology_rubric, topology_judge, topology_quality
 
     targets = parser.add_subparsers(dest="target", required=True)
+    topology.configure(targets.add_parser("topology", help=topology.__doc__))
+    topology_fixed.configure(targets.add_parser("topology-freeze", help=topology_fixed.__doc__))
+    topology_dataset.configure(targets.add_parser("topology-dataset", help=topology_dataset.__doc__))
+    topology_rubric.configure(targets.add_parser("topology-rubric", help=topology_rubric.__doc__))
+    topology_judge.configure(targets.add_parser("topology-judge", help=topology_judge.__doc__))
+    topology_quality.configure(targets.add_parser("topology-quality", help=topology_quality.__doc__))
+    topology_costs.configure(targets.add_parser("topology-costs", help=topology_costs.__doc__))
+    topology_budget.configure(targets.add_parser("topology-budget", help=topology_budget.__doc__))
     termination.configure(targets.add_parser("termination", help=termination.__doc__))
     routing.configure(targets.add_parser("routing", help=routing.__doc__))
     costs.configure(targets.add_parser("costs", help=costs.__doc__))

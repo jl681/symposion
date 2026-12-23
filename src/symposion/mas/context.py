@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from symposion.mas.messages import AssignmentMessage, DebateMessage, Message, MessageKind
+from symposion.mas.messages import AssignmentMessage, DebateMessage, Message, MessageKind, supporting_claims
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,8 @@ class AgentContext:
     round_id: int
     stage: str
     inbox: tuple[Message, ...] = ()
+    fixed_passage_ids: tuple[str, ...] = ()
+    controlled: bool = False
 
     def __post_init__(self):
         if not all(isinstance(s, str) and s.strip() for s in (self.question, self.agent_id)):
@@ -19,6 +21,13 @@ class AgentContext:
         if type(self.round_id) is not int or self.round_id < 1:
             raise ValueError("Expected a positive round ID")
         object.__setattr__(self, "inbox", tuple(self.inbox))
+        object.__setattr__(self, "fixed_passage_ids", tuple(self.fixed_passage_ids))
+        if self.controlled and not self.fixed_passage_ids:
+            raise ValueError("Controlled responses require fixed evidence")
+        if self.fixed_passage_ids and (
+                self.round_id != 2 or len(set(self.fixed_passage_ids)) != len(self.fixed_passage_ids)
+                or not all(isinstance(key, str) and key.strip() for key in self.fixed_passage_ids)):
+            raise ValueError("Fixed evidence requires distinct passage IDs in round two")
         for message in self.inbox:
             if not isinstance(message, (DebateMessage, AssignmentMessage)):
                 raise ValueError("Invalid inbox message")
@@ -50,6 +59,12 @@ class AgentContext:
         }
         if self.stage not in allowed.get(self.inbox[-1].kind, ()):
             raise ValueError("Peer stage does not match the target message")
+
+    @property
+    def eligible_claims(self):
+        if self.assignment:
+            return [self.assignment.payload.source_node]
+        return sorted(supporting_claims(self.peers[-1].argument)) if self.peers else []
 
     @property
     def assignment(self) -> AssignmentMessage | None:

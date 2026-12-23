@@ -9,6 +9,7 @@ from symposion.agent.intent import TaskIntent
 from symposion.agent.philosopher import PhilosopherAgent
 from symposion.agent.profile import AgentProfile
 from symposion.agent.tool_registry import ToolRegistry, tools_for
+from symposion.agent.turn import Turn
 from symposion.instrumentation import Meter
 from symposion.mas.context import AgentContext
 from symposion.mas.messages import (
@@ -24,6 +25,7 @@ from symposion.knowledge.corpus import Corpus
 class Participant:
     profile: AgentProfile
     corpus: Corpus
+    fixed_opening: Turn | None = None
 
 
 @dataclass(frozen=True)
@@ -107,6 +109,8 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
         error = f"{type(exc).__name__}: {exc}"
     elapsed = round((monotonic() - start) * 1000, 2)
     metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy())
+    if context.fixed_passage_ids:
+        metrics["fixed_passage_ids"] = list(context.fixed_passage_ids)
     if agent.session.registry.named("answer").action is StructuredAnswer:
         accepted = isinstance(answer, StructuredAnswer)
         attempted = script is None and (accepted or bool(corrections))
@@ -123,6 +127,16 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
     if revision_meter is not None:
         metrics["belief_revision"] = dict(revision_meter.report(), valid=revision is not None)
     return StageResult(key, answer, error, metrics, reading, decision, revision)
+
+
+def _replay_opening(agent, turn):
+    """Restore private history. The current topology publishes its own messages."""
+    agent.session.turns.append(turn)
+    key = agent.profile.agent_id
+    meter = Meter(agent.model, agent_id=key, stage="opening")
+    metrics = dict(meter.report(), replayed=True, turn_ms=0, actions=[], first_pass_valid=None,
+                   correction_count=0, correction_reasons=[], recovered=None)
+    return StageResult(key, turn.answer, None, metrics)
 
 
 class RoutingError(ValueError):
@@ -175,8 +189,20 @@ class OrchestrationRuntime:
             raise ValueError("Unknown debate topology")
         if topology in ("centralized", "hybrid") and not structured:
             raise ValueError("The chair requires structured arguments")
+        participants = tuple(participants)
         self.agents = prepare_agents(question, participants, client, structured=structured)
         self.ids = tuple(agent.profile.agent_id for agent, _ in self.agents)
+        self.fixed = {p.profile.agent_id: p.fixed_opening for p in participants if p.fixed_opening}
+        if self.fixed:
+            if not structured or self.fixed.keys() != set(self.ids):
+                raise ValueError("Fixed openings require a full structured roster")
+            for agent, _ in self.agents:
+                turn = self.fixed[agent.profile.agent_id]
+                if (turn.question != question or not isinstance(turn.answer, StructuredAnswer)
+                        or turn.answer.target_refs or not turn.answer.citations):
+                    raise ValueError("Invalid fixed opening")
+                for key in turn.answer.citations:
+                    agent.corpus.read(key)
         if "chair" in self.ids:
             raise ValueError("The chair ID is reserved")
         self.question = question
@@ -209,10 +235,12 @@ class OrchestrationRuntime:
                 continue
             raise RoutingError("Invalid message destination for this topology")
 
-    def run_round(self, stage, *, recipients=None, assignments=(), script_for=None,
+    def run_round(self, stage, *, recipients=None, assignments=(), script_for=None, controlled=False,
                   peer_understanding=False, dialogue_acts=False, beliefs=None):
         if self.failed:
             raise RuntimeError("Cannot advance after an incomplete round")
+        if self.fixed and self.next_round > 2:
+            raise RuntimeError("Fixed openings support two rounds only")
         recipients = dict(recipients) if recipients is not None else None
         if stage == "self_critique" and (self.topology != "independent" or not self.structured):
             raise RoutingError("Self-critique requires independent structured openings")
@@ -223,7 +251,9 @@ class OrchestrationRuntime:
             contexts = tuple(
                 AgentContext(self.question, key, self.next_round, stage,
                              build_inbox(key, snapshot, round_id=self.next_round, topology=self.topology)
-                             if snapshot else ())
+                             if snapshot else (),
+                             fixed_passage_ids=self.fixed[key].answer.citations
+                             if self.fixed and self.next_round == 2 else (), controlled=controlled)
                 for key in self.ids
             )
             if assignments and any(not ctx.assignment or bool(ctx.peers) != (self.topology == "hybrid")
@@ -235,13 +265,17 @@ class OrchestrationRuntime:
         # All speakers see the same snapshot, even when executed sequentially.
         # Once execution starts, private sessions may change. Only a complete batch can advance.
         self.failed = True
-        results = tuple(
-            run_stage(agent, actions, context, trace=self.trace,
-                      script=script_for(context) if script_for else None,
-                      peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
-                      beliefs=beliefs.get(context.agent_id) if beliefs else None)
-            for (agent, actions), context in zip(self.agents, contexts)
-        )
+        if self.fixed and self.next_round == 1:
+            results = tuple(_replay_opening(agent, self.fixed[agent.profile.agent_id])
+                            for agent, _ in self.agents)
+        else:
+            results = tuple(
+                run_stage(agent, actions, context, trace=self.trace,
+                          script=script_for(context) if script_for else None,
+                          peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
+                          beliefs=beliefs.get(context.agent_id) if beliefs else None)
+                for (agent, actions), context in zip(self.agents, contexts)
+            )
         messages = tuple(
             _publication(context, result, recipients[context.agent_id] if recipients else None,
                          self.structured)
