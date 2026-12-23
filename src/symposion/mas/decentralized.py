@@ -21,7 +21,7 @@ class Contribution:
 def run_decentralized(question, participants, client, *, trace=False, script_factory=None, controlled=False,
                       structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
                       belief_revision=False, termination: TerminationPolicy | None = None,
-                      checkpoint=None, resume=False):
+                      checkpoint=None, resume=False, on_event=None):
     if matched_rounds and (not structured or peer_understanding or termination):
         raise ValueError("Matched rounds require fixed structured exchange")
     if termination and not dialogue_acts:
@@ -39,7 +39,7 @@ def run_decentralized(question, participants, client, *, trace=False, script_fac
                    termination=asdict(termination) if termination else None, controlled=controlled)
     runtime = OrchestrationRuntime(question, participants, client, topology="decentralized",
                                    structured=structured, trace=trace, checkpoint=checkpoint,
-                                   resume=resume, exchange_options=options)
+                                   resume=resume, exchange_options=options, on_event=on_event)
     if len(runtime.ids) != 2:
         raise ValueError("Decentralized exchange requires exactly two participants")
     a, b = runtime.ids

@@ -94,15 +94,18 @@ def chair(question, openings, client, *, scripted=False, trace=False, scope_only
         return ChairResult((), "", meter.report(), f"{type(exc).__name__}: {exc}")
 
 
-def run_centralized(question, participants, client, *, trace=False, script_factory=None, checkpoint=None, resume=False):
+def run_centralized(question, participants, client, *, trace=False, script_factory=None,
+                    checkpoint=None, resume=False, on_event=None):
     return run_chaired(question, participants, client, topology="centralized",
-                       trace=trace, script_factory=script_factory, checkpoint=checkpoint, resume=resume)
+                       trace=trace, script_factory=script_factory,
+                       checkpoint=checkpoint, resume=resume, on_event=on_event)
 
 
 def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None,
-                shared_plan=None, checkpoint=None, resume=False):
+                shared_plan=None, checkpoint=None, resume=False, on_event=None):
     runtime = OrchestrationRuntime(question, participants, client, topology=topology,
-                                   structured=True, trace=trace, checkpoint=checkpoint, resume=resume)
+                                   structured=True, trace=trace,
+                                   checkpoint=checkpoint, resume=resume, on_event=on_event)
     if len(runtime.ids) != 2:
         raise ValueError("Chaired debate requires exactly two participants")
 
@@ -123,10 +126,19 @@ def run_chaired(question, participants, client, *, topology, trace=False, script
     chair_inbox = runtime.memory_access.inbox("chair")
     addressed = {m.sender_id: m for m in chair_inbox}
     ordered = tuple(addressed[key] for key in runtime.ids)
-    plan = shared_plan(ordered) if shared_plan else chair(
-        question, ordered, client, scripted=script_factory is not None, trace=trace)
+    runtime.events.emit("chair.started", agent_id="chair")
+    try:
+        plan = shared_plan(ordered) if shared_plan else chair(
+            question, ordered, client, scripted=script_factory is not None, trace=trace)
+    except Exception:
+        runtime.events.emit("chair.failed", agent_id="chair")
+        runtime.events.finish(False, "chair_failure")
+        raise
     if plan.error:
+        runtime.events.emit("chair.failed", agent_id="chair")
+        runtime.events.finish(False, "chair_failure")
         return openings, plan, ()
+    runtime.events.emit("chair.completed", agent_id="chair")
 
     try:
         second = runtime.run_round("response", chair_plan=plan, script_for=preview, final=True,

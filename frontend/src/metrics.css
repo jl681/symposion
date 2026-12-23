@@ -1,0 +1,35 @@
+.metrics { font-size: 13px; font-variant-numeric: tabular-nums }
+.metrics p { color: var(--muted); font-size: 12px; line-height: 1.6 }
+.totals { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px }
+.totals div { background: #eef4ee; border: 1px solid #dce7dc; border-radius: 10px; padding: 14px; font-size: 12px; color: var(--muted) }
+.totals strong { display: block; color: var(--green); margin-top: 5px; font: 560 clamp(18px,1.65vw,24px) var(--serif) }
+.timeline-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px }
+.timeline-controls button,.timeline-controls select { border: 1px solid var(--line); border-radius: 7px; padding: 8px; font: 500 12px Inter,sans-serif; background: white; color: var(--ink) }
+.timeline-controls [aria-pressed=true],.stage em { color: #80481e; background: #fbefdc }
+.metrics ol { padding: 0; list-style: none; max-height: 310px; overflow: auto; border-block: 1px solid var(--line) }
+.metrics li { display: grid; grid-template-columns: 74px 1fr auto; gap: 12px; align-items: baseline; line-height: 1.6 }
+.metrics time,.metrics li > span { font-size: 11px; color: var(--muted); text-align: right }
+.metrics li > div { border-left: 1px solid #d5dfd6; position: relative; padding: 9px 0 9px 16px; overflow-wrap: anywhere }
+.metrics li > div::before { content:''; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #609787; left: -4px; top: 16px }
+.metrics .issue { color: #9a461f; background: #fff7ec }
+.metrics .issue > div::before { background: #bd6525 }
+.metrics li small { display: block; font-size: 11px; background: none; padding: 0; color: var(--muted) }
+.round-usage { margin: 22px 0 }
+.round-usage button { color: var(--green); font-weight: 600; margin-bottom: 7px }
+.stage { border-bottom: 1px solid var(--line) }
+.stage summary { display: grid; grid-template-columns: 26px 115px 1fr 75px 14px; gap: 10px; padding: 10px 0 }
+.stage summary > span:nth-last-child(2) { text-align: right }
+.stage em { display: block; width: fit-content; padding: 2px 5px; border-radius: 5px; font: 500 11px Inter,sans-serif }
+.stage dl { gap: 9px; border: none; background: var(--sand); padding: 14px; font-size: 12px }
+.stage .track,.stage .track i { display: block; border-radius: 4px; height: 7px; background: #e9eee6 }
+.stage .track i { background: #528a79 }
+@media(max-width: 1250px) {
+  .totals { grid-template-columns: repeat(2,1fr) }
+}
+@media(max-width: 600px) {
+  .paper .tabs { justify-content: space-between; gap: 4px; flex-wrap: wrap }
+  .paper .tabs button { font-size: 12px }
+  .tabs small { display: none }
+  .stage summary { grid-template-columns: 26px 86px 1fr 63px 14px; gap: 6px; font-size: 12px }
+  .metrics li { grid-template-columns: 58px 1fr auto; gap: 6px; font-size: 12px }
+}

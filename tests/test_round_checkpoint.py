@@ -46,11 +46,14 @@ class CheckpointTests(unittest.TestCase):
                          for table in ("rounds", "turns", "messages"))
 
     def test_late_sql_failure_restores_last_round(self):
+        observed = []
         checkpoint = self.checkpoint()
         runtime = OrchestrationRuntime("Pain?", self.roster, self.client,
-                                       topology="decentralized", checkpoint=checkpoint)
+                                       topology="decentralized", checkpoint=checkpoint,
+                                       on_event=observed.append)
         self.assertEqual(runtime.memory_access.user_id, "alice")
         first = runtime.run_round("opening", recipients=self.routes, script_for=lambda ctx: demo)
+        observed.clear()
         with closing(self.store._connect()) as db:
             db.execute("""CREATE TRIGGER fail_finish BEFORE UPDATE OF status ON debates
                           BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
@@ -62,6 +65,10 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(runtime.next_round, 2)
         self.assertEqual([len(a.session.turns) for a, _ in runtime.agents], [1, 1])
         self.assertEqual(self.store.load("decentralized").status, "running")
+        names = [e.event for e in observed]
+        self.assertEqual(names[-2:], ["round.failed", "debate.failed"])
+        self.assertNotIn("round.committed", names)
+        self.assertNotIn("message.published", names)
 
     def test_overlapping_writers_cannot_both_commit(self):
         checkpoint = self.checkpoint()
@@ -83,9 +90,11 @@ class CheckpointTests(unittest.TestCase):
         self.assertTrue(all(not a.session.turns for a, _ in loser.agents))
 
     def test_failed_speaker_leaves_no_checkpoint(self):
+        observed = []
         checkpoint = self.checkpoint()
         runtime = OrchestrationRuntime("Pain?", self.roster, self.client,
-                                       topology="decentralized", checkpoint=checkpoint)
+                                       topology="decentralized", checkpoint=checkpoint,
+                                       on_event=observed.append)
 
         def fail(state):
             raise OSError("offline")
@@ -96,6 +105,10 @@ class CheckpointTests(unittest.TestCase):
         self.assertIsNotNone(batch.results[0].answer)
         self.assertEqual(self.counts(checkpoint), (0, 0, 0))
         self.assertTrue(all(not agent.session.turns for agent, _ in runtime.agents))
+        names = [e.event for e in observed]
+        self.assertEqual(names[-2:], ["round.failed", "debate.failed"])
+        self.assertNotIn("round.committed", names)
+        self.assertNotIn("message.published", names)
 
     def test_independent_has_no_publications(self):
         checkpoint = self.checkpoint("independent")
@@ -163,16 +176,27 @@ class CheckpointTests(unittest.TestCase):
             run_decentralized("Pain?", self.roster, self.client, resume=True,
                               checkpoint=RoundCheckpoint(reopened, "decentralized"),
                               **dict(options, termination=TerminationPolicy(2, 8)))
+        observed = []
         events = run_decentralized("Pain?", self.roster, self.client, resume=True,
+                                   on_event=observed.append,
                                    checkpoint=RoundCheckpoint(reopened, "decentralized"),
                                    script_factory=script, **options)
+        self.assertEqual(observed[0].event, "debate.resumed")
+        self.assertEqual(observed[0].round_id, 2)
+        self.assertEqual([e.message_id for e in observed if e.event == "message.published"],
+                         [item.message.id for item in events[4:]])
         self.assertEqual(len(calls), len(events) - 4)
         self.assertEqual(events[4].result.revision.before, events[2].beliefs_after)
         self.assertEqual(events[4].inbox_ids, ("1-epicurus", "2-epicurus"))
         self.assertEqual(events[-1].termination.stop_reason, "needs_user_input")
+        restored = []
         replay = run_decentralized("Pain?", self.roster, self.client, resume=True,
+                                   on_event=restored.append,
                                    checkpoint=RoundCheckpoint(reopened, "decentralized"), **options)
         self.assertEqual(replay, events)
+        self.assertEqual([e.event for e in restored], ["debate.resumed", "debate.completed"])
+        self.assertEqual(observed[0].debate_id, restored[0].debate_id)
+        self.assertNotEqual(observed[0].run_id, restored[0].run_id)
         self.client.complete.assert_not_called()
 
     def test_resume_independent_private_histories(self):

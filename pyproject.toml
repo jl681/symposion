@@ -14,3 +14,4 @@ symposion = "symposion.cli:main"
 
 [project.optional-dependencies]
 semantic = ["sentence-transformers>=3"]
+ui = ["fastapi>=0.115,<1", "pydantic>=2,<3", "uvicorn>=0.30,<1"]

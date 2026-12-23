@@ -3,129 +3,27 @@
 import json
 import sqlite3
 import sys
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
-from symposion.agent.actions import Answer, Read, Search, StructuredAnswer
 from symposion.agent.display import display
 from symposion.agent.philosopher import validate_corpus
-from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE
 from symposion.knowledge.corpus import Corpus
-from symposion.domain.argument import (
-    Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
-)
 from symposion.mas.checkpoint import RoundCheckpoint
 from symposion.mas.debate_sessions import (
-    configure_sessions, create_checkpoint, open_sessions, restore_options,
+    OPTIONS, configure_sessions, create_checkpoint, open_sessions, restore_options,
 )
 from symposion.mas.termination import TerminationPolicy
-from symposion.mas.centralized import CHALLENGES, run_centralized
-from symposion.mas.hybrid import run_hybrid
-from symposion.mas.decentralized import run_decentralized
-from symposion.mas.messages import MessageKind, allowed_target_refs
-from symposion.mas.independent import run_independent, run_self_critique
+from symposion.mas.messages import CHALLENGES
+from symposion.mas.runner import (
+    PROFILES, QUESTION, corpus_path, demo, exchange_demo, structured_exchange_demo, execute_debate,
+)
 from symposion.mas.runtime import Participant
 from symposion.mas.transcript import exchange_row, two_round_rows
 from symposion.models.client import ModelClient, add_model_options
-from symposion.paths import PACKAGE, ROOT
 
 
-PROFILES = {p.agent_id: p for p in (EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE)}
-QUESTION = "Can a perfectly virtuous person be happy despite lifelong suffering?"
-
-
-def demo(state):
-    """Exercise real retrieval without simulating a model's philosophical judgment."""
-    if not state.searches:
-        return Search("pain")
-    if not state.observations:
-        hits = state.searches[0].results
-        if not hits:
-            raise ValueError("The scripted demo requires a passage matching 'pain'")
-        return Read(hits[0].id)
-    passage = state.observations[0]
-    return Answer("", f"Scripted retrieval preview: {passage.text}", "", (passage.passage_id,))
-
-
-def exchange_demo(kind, inbox):
-    def decide(state):
-        action = demo(state)
-        if not isinstance(action, Answer) or kind == MessageKind.OPENING:
-            return action
-        target = inbox[-1]
-        if kind == MessageKind.OBJECTION:
-            text = f"Scripted objection to {target.id}: Does the cited passage cover lifelong pain?"
-        else:
-            text = f"Scripted reply to {target.id}: I limit my claim to the situation in the passage."
-        return replace(action, interpretation=text, application=state.observations[0].text)
-    return decide
-
-
-def structured_exchange_demo(kind, inbox, *, focus=None):
-    def decide(state):
-        action = demo(state)
-        if not isinstance(action, Answer):
-            return action
-        passage = state.observations[0]
-        key = passage.passage_id
-        target = inbox[-1] if inbox else None
-        if target is not None:
-            eligible = allowed_target_refs(target.argument)
-            ref = "p1" if "p1" in eligible else min(eligible)
-            refs = (ref,)
-        else:
-            refs = ()
-        if focus:
-            refs = (focus,)
-        if kind is MessageKind.OPENING:
-            thesis = f"Scripted thesis grounded in {key}."
-        elif kind is MessageKind.RESPONSE:
-            thesis = "Scripted clarification: the scope of pain needs to be specified."
-        elif kind is MessageKind.OBJECTION:
-            thesis = f"Scripted objection to {target.id}: the cited passage does not cover lifelong pain."
-        else:
-            thesis = f"Scripted reply to {target.id}: I limit the claim to the situation in the passage."
-        argument = Argument(
-            nodes=(
-                ArgumentNode("t1", NodeRole.THESIS, ArgumentBasis.INTERPRETATION, thesis),
-                ArgumentNode("p1", NodeRole.PREMISE, ArgumentBasis.TEXTUAL,
-                             f"Passage {key} says: {passage.text}", (key,)),
-                ArgumentNode("q1", NodeRole.QUESTION, ArgumentBasis.INTERPRETATION,
-                             "Does pain mean continuous pain?" if kind is MessageKind.RESPONSE
-                             else "Which part of the argument should the next turn address?"),
-            ),
-            inferences=(
-                Inference("i1", ("p1",), "t1",
-                          "The cited passage provides the stated textual support."),
-            ),
-        )
-        return StructuredAnswer("", "", "", argument.passage_ids, argument, refs)
-    return decide
-
-
-def two_round_debate(args, participants, client, checkpoint):
-    hybrid = args.topology == "hybrid"
-
-    def preview(task):
-        return structured_exchange_demo(MessageKind.OPENING if task is None else MessageKind.RESPONSE,
-                                        (), focus=task.source_node if hybrid and task else None)
-
-    if args.topology == "independent":
-        def private_preview(context):
-            kind = MessageKind.OPENING if context.round_id == 1 else MessageKind.RESPONSE
-            return structured_exchange_demo(kind, ())
-
-        plan = None
-        openings, replies = run_self_critique(
-            args.question, participants, client, trace=args.trace,
-            checkpoint=checkpoint, resume=args.resume is not None,
-            script_for=None if args.live else private_preview)
-    else:
-        run = run_hybrid if hybrid else run_centralized
-        openings, plan, replies = run(
-            args.question, participants, client, trace=args.trace,
-            checkpoint=checkpoint, resume=args.resume is not None,
-            script_factory=None if args.live else preview)
+def display_two_rounds(args, checkpoint, openings, plan, replies):
     for round_id, results in enumerate((openings, replies), 1):
         if round_id == 2 and plan:
             print("Chair |", plan.error or plan.reason)
@@ -242,12 +140,7 @@ def _run(args, store, checkpoint):
     print(f"{mode} | {args.topology} | {args.question}")
     participants = []
     for index, key in enumerate(args.agents):
-        root = args.directory or PACKAGE / "data"
-        if args.live and args.directory is None:
-            root = ROOT / "data/processed"
-            if key != "mill":
-                root = root / "classics"
-        path = root / key
+        path = args.directory / key if args.directory else corpus_path(key, args.live)
         if checkpoint is not None and args.directory is None:
             path = Path(checkpoint.debate.participants[index].corpus_id)
         print(f"{key} | {path}")
@@ -262,21 +155,14 @@ def _run(args, store, checkpoint):
         for p in participants:
             validate_corpus(p.profile, p.corpus)
         checkpoint = create_checkpoint(args, store, participants, client)
+    config = {key: getattr(args, key) for key in OPTIONS}
+    output = execute_debate(args.question, participants, client, args.topology, config,
+                            trace=args.trace, checkpoint=checkpoint, resume=args.resume is not None)
     if args.topology in ("centralized", "hybrid") or (args.matched_rounds and args.topology == "independent"):
-        two_round_debate(args, participants, client, checkpoint)
+        display_two_rounds(args, checkpoint, *output)
         return
     if args.topology == "decentralized":
-        script_factory = None
-        if not args.live:
-            script_factory = (structured_exchange_demo if args.structured_arguments
-                              else exchange_demo)
-        events = run_decentralized(args.question, participants, client, trace=args.trace,
-                                   checkpoint=checkpoint, resume=args.resume is not None,
-                                   script_factory=script_factory,
-                                   structured=args.structured_arguments, matched_rounds=args.matched_rounds,
-                                   peer_understanding=args.peer_understanding,
-                                   dialogue_acts=args.dialogue_acts,
-                                   belief_revision=args.belief_revision, termination=termination)
+        events = output
         results = [event.result for event in events]
         if args.transcript:
             args.transcript.parent.mkdir(parents=True, exist_ok=True)
@@ -289,9 +175,7 @@ def _run(args, store, checkpoint):
                         dialogue_acts=args.dialogue_acts, peer_understanding=args.peer_understanding)
                     print(json.dumps(row, ensure_ascii=False, sort_keys=checkpoint is not None), file=stream)
     else:
-        results = run_independent(args.question, participants, client, trace=args.trace,
-                                  checkpoint=checkpoint, resume=args.resume is not None,
-                                  script=None if args.live else demo)
+        results = output
 
     for index, result in enumerate(results):
         if args.topology == "decentralized":

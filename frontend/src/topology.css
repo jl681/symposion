@@ -1,0 +1,32 @@
+.topology { font-size: 12px }
+.topology h4 { margin-bottom: 12px }
+.network-title { display: flex; align-items: center; gap: 7px; color: var(--green); font-size: 14px; font-weight: 600 }
+.topology select { width: 100%; font: inherit; color: inherit; background: white; padding: 8px; margin-top: 12px; border-radius: 7px; border: 1px solid #ccd7cd }
+.network {
+  position: relative; margin-top: 10px; border: 1px solid #dce2d9; border-radius: 10px;
+  background: radial-gradient(#bfcebd88 .8px, transparent 1px) 0 0/11px 11px, #f5f7f1;
+}
+.network > svg { position: absolute; inset: 0; color: var(--green); fill: none; width: 100%; height: 100% }
+.network g { cursor: pointer }
+.network g:hover { opacity: 1 }
+.network button { position: absolute; transform: translate(-50%,-50%); border-radius: 50% }
+.network button > span:last-child {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  color: var(--ink); font-size: 11px; font-weight: 580; background: #f5f7f1;
+}
+.network .portrait { outline: 3px solid white; box-shadow: 0 0 0 4px #ccd9cd }
+.network button:hover .portrait,.network [aria-pressed=true] .portrait { box-shadow: 0 0 0 5px var(--green) }
+.network .working .portrait { box-shadow: 0 0 0 6px #d69743 }
+.working-label { padding-top: 10px; color: #855522 }
+.route-count,.route { display: flex; align-items: center; padding: 10px 1px; border-bottom: 1px solid var(--line) }
+.route-count { font-size: 11px; color: var(--muted) }
+.route-count button,.route svg:last-child { margin-left: auto }
+.route { width: 100%; color: var(--ink); font-weight: 550 }
+.route svg,.route:hover,.route[aria-expanded=true],.route-count button,.route-info button { color: var(--green) }
+.route-info { padding: 13px; background: #eef3ec; border-radius: 0 0 8px 8px; overflow-wrap: anywhere }
+.route-info p { font: 400 15px/1.55 var(--serif); max-height: 190px; overflow: auto }
+.route-info button { margin-top: 10px; text-align: left; font-weight: 550 }
+.route-info code { font-size: 11px; margin-top: 5px }
+.no-routes { color: var(--muted); line-height: 1.6 }
+.network button:disabled { opacity: 1; pointer-events: none }
+article[tabindex]:focus { outline: 2px solid #92b7a7; outline-offset: 4px; border-radius: 5px }

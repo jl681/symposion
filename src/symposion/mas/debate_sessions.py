@@ -51,15 +51,19 @@ def open_sessions(args):
     return store
 
 
-def restore_options(args, checkpoint, profiles):
-    debate = checkpoint.debate
-    config = debate.config
+def validate_config(config):
     if (set(config) != set(OPTIONS) or any(type(config[k]) is not bool for k in FLAGS)
             or not isinstance(config["provider"], str) or config["provider"] not in ENDPOINTS
             or not isinstance(config["model"], str)
             or any(config[k] is not None and type(config[k]) is not int
                    for k in ("min_rounds", "max_rounds"))):
         raise ValueError("Missing or invalid saved CLI configuration")
+
+
+def restore_options(args, checkpoint, profiles):
+    debate = checkpoint.debate
+    config = debate.config
+    validate_config(config)
     if config["live"] and not args.live and debate.status != "completed":
         raise ValueError("Continuing this live session requires --live")
     agents = [p.profile.agent_id for p in debate.participants]

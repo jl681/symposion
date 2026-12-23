@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，下一步进入 02.7.3 提取与更新。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，02.UI.1–8 实时工作台已完成，下一步恢复 02.7.3.1 Memory Schema & Provenance。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -157,6 +157,16 @@
     - [ ] **02.6.5.8 · CLI and demos** — Separate command adapters, packaged demos and standalone examples. Verify installed commands and offline examples.
     - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
   - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
+- [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
+  - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
+  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](README.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
+  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](README.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
+  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](README.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
+  - [x] **02.UI.5 · Agent Inspector** — [Inspect](README.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
+  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](README.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
+  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](README.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
+  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](README.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+
 - [ ] **02.7 · MAS Memory** — 完成 02.5 Hybrid Debate 和 02.6 Topology Evaluation 后再启动。支持用户返回讨论，同时保持新实验默认相互独立。
   - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
   - [x] **02.7.2 · SQLite 持久化与恢复** — 复用 Phase 01 存储能力，按用户、讨论和 Agent 隔离私有历史、结构化记忆及向量缓存。显式续接时恢复各自的会话和已提交轮次。
@@ -166,6 +176,11 @@
     - [x] **02.7.2.4 · Runtime Restoration** — Validate profiles and corpora, restore committed histories and decisions, and rebuild inboxes.
     - [x] **02.7.2.5 · CLI Resume & Integration Tests** — Support explicit creation, listing and resume. Verify process restart and fresh-run isolation.
   - [ ] **02.7.3 · 提取与更新** — 保留发言人、来源消息与轮次。区分转述、认可、修订和撤回，避免把私人判断或失败轮次写成共享结论。
+    - [ ] **02.7.3.1 · Memory Schema & Provenance** — Reuse Ownership to distinguish speaker, subject and reader. Link each record to its round, source message and argument reference where applicable.
+    - [ ] **02.7.3.2 · Private Memory Extraction** — Derive private records from existing Belief and PeerReading data without extra model calls. Keep peer interpretations separate from personal commitments.
+    - [ ] **02.7.3.3 · Memory Versioning & Updates** — Apply Revision to a stable belief ID. Link changed versions to their predecessors and triggers, preserve history on withdrawal and avoid duplicate versions on retain.
+    - [ ] **02.7.3.4 · Shared Memory & Agreement Validation** — Track public questions as issues. Require explicit public endorsement of the same claim from every speaker before recording agreement.
+    - [ ] **02.7.3.5 · Transactional Memory Integration** — Commit derived records with the round checkpoint. Verify rollback, visibility and duplicate-free resume.
   - [ ] **02.7.4 · 检索与上下文注入** — 先按身份、拓扑和消息可见性筛选，再检索排序。通过 AgentContext 提供获准内容，防止召回绕过 Inbox。
   - [ ] **02.7.5 · 隔离与效果评测** — 对照全新运行和显式续接，检查重启恢复、跨用户与跨角色泄漏、观点归属、回答连续性及额外成本。
 
@@ -521,3 +536,64 @@
 - **Evidence** — Restart tests found that restored metrics used a different key order than freshly generated metrics.
 - **Previous plan and decision** — Expose [named debate sessions](README.md#named-debate-sessions) through creation, listing and explicit resume. Use stable key ordering for session exports. Require explicit live mode for unfinished paid runs and allow completed replay without provider credentials. Store the resolved model and corpus paths. Use a local database override for isolated experiments.
 - **Verification** — 351 offline tests passed. [CLI tests](tests/test_debate_sessions.py) exit the process after the opening commit for all four topologies, resume in another process and compare transcript bytes with a completed replay. A mock provider covers live configuration and credential exclusion. Actual provider requests remain unverified.
+
+### 2026-12-23 · 02.7.3 Memory extraction and updates (planned)
+
+- **Evidence** — [Single-agent storage](src/symposion/memory/storage.py) appends validated excerpts. [Debate checkpoints](src/symposion/mas/serialization.py) already preserve private readings, revisions and belief snapshots when available. A peer reading can misrepresent the speaker's actual commitment.
+- **Previous plan and decision** — Split the single 02.7.3 item into 02.7.3.1–5. Derive queryable memories from existing structured records and preserve their access rules. Leave absent evidence unresolved. Keep single-agent extraction unchanged and defer retrieval and evaluation to 02.7.4–5.
+- **Verification criteria** — Compare model call counts with the same scripted debate. Check that a paraphrase cannot establish endorsement, a withdrawal preserves the original claim without keeping it active, and a failed or replayed round creates no extra records. Verify shared records only cite publications visible to their readers.
+
+### 2026-12-23 · 02.UI Live Debate Workspace
+
+- **Evidence** — The 02.6.4 viewer reads completed exports. Console traces report intermediate actions, while 02.7.2 checkpoints expose committed rounds. Neither supplies structured live progress to a browser.
+- **Previous plan and decision** — Insert 02.UI.1–8 between 02.7.2 and 02.7.3.1. Keep the existing memory milestones and 02.6.5.9 offline viewer cleanup. Start with an optional in-process observer. Target a usable browser at 02.UI.4.
+- **Verification criteria** — Observe ordered progress in all four topologies without affecting results. Failed rounds must publish nothing. Resume must not duplicate publications. Verify browser reconnection and access boundaries in 02.UI.2–5, then compare graphs and metrics with the underlying run in 02.UI.6–8.
+
+### 2026-12-23 · 02.UI.1 Runtime Event Protocol
+
+- **Evidence and decision** — An agent can finish while its peer or the SQLite commit still fails. The [runtime](src/symposion/mas/runtime.py) emits provisional progress immediately and releases publication references and belief change notifications only after successful commit.
+- **Scope** — The [protocol](src/symposion/mas/events.py) is an optional in-process callback. Delivery is best effort. Authorized snapshot reads, SSE and reconnect handling remain in 02.UI.2.
+- **Verification** — 356 offline tests passed. [Event tests](tests/test_runtime_events.py) check ordering, topology, metadata and observer failure. [Checkpoint tests](tests/test_round_checkpoint.py) cover failed speakers, rollback and resume without repeated publications. The offline example emitted 70 JSON events across three rounds.
+
+### 2026-12-23 · 02.UI.2 FastAPI and live event streaming
+
+- **Evidence** — A live HTTP reconnect timed out when subscribers shared a resettable notification. A slow reader can miss a change if another reader clears the signal before it waits.
+- **Previous plan and decision** — Keep the 02.UI.1 synchronous callback and move execution to a worker thread. Replace the shared resettable signal with a fresh notification on each append. Give each 02.UI.2 subscriber an independent cursor into a bounded buffer. The CLI and API use the same [runner](src/symposion/mas/runner.py).
+- **Scope** — One trusted local owner per server. Serve committed answers separately from metadata. In 02.UI.3–4, build the browser workspace and refresh snapshots on commit or stream reset. Private diagnostics remain in 02.UI.5.
+- **Verification** — 363 tests passed, including [loopback HTTP and buffer tests](tests/test_live_api.py). The seven service tests passed twice more. Checks cover all topologies, progress before commit, concurrent readers, cursor expiry, worker failure, owner isolation and restart from SQLite. No paid model requests were made.
+
+### 2026-12-23 · 02.UI.3 Frontend foundation and layout
+
+- **Evidence** — The API already provides a session catalog, committed answers and message references. A stored running session may have no active worker.
+- **Previous plan and decision** — Use those snapshots for the read-only [React workspace](frontend/src/main.tsx). Show inactive unfinished sessions as paused. Keep examples separate from stored sessions. Serve built assets on the same origin as the API. Leave browser execution and SSE subscription to 02.UI.4, private diagnostics to 02.UI.5 and interactive routing to 02.UI.6.
+- **Verification** — TypeScript and Vite built successfully. All 364 Python tests passed, including asset isolation and API coexistence. Playwright verified the workspace at 1440, 1200 and 390 pixels, including search, example selection, argument expansion, source navigation and the mobile drawers. No provider requests or session writes were needed.
+
+### 2026-12-23 · 02.UI.4 Live debate and session management
+
+- **Evidence** — A saved session can still say running after its worker exits. A quick scripted debate may finish before the first browser subscription.
+- **Previous plan and decision** — Extend the 02.UI.3 reader with a two-speaker launcher and resume confirmation. Subscribe to the selected run even if it has just finished. Use SSE for progress and SQLite snapshots for committed rounds. Leave private diagnostics to 02.UI.5.
+- **Verification** — TypeScript and Vite built successfully and 365 Python tests passed. Playwright observed a scripted hybrid run, a forced interruption before the second commit, a resume at round two and both rounds after a mobile-width reload. With live execution disabled, the saved model was visible and resume submission was blocked. Paid calls were not exercised.
+
+### 2026-12-23 · 02.UI.5 Agent Inspector
+
+- **Evidence** — The session overview and event feed lack a per-speaker view. Checkpoints retain executed action names, citations and private structured records. Search queries and hit lists are absent.
+- **Previous plan and decision** — Extend the 02.UI.4 workspace with a latest-round view and pinned contributions. Verify the corpus fingerprint before displaying excerpts. Require separate server permission and explicit per-turn requests for selected private fields. Keep query and hit capture under the existing 02.6.3 opening retrieval task.
+- **Verification** — All 366 Python tests passed, including pre-commit isolation, four topologies, owner boundaries, permission checks and changed corpora. TypeScript and Vite built successfully. Playwright verified live tools, committed citations, private reveal, speaker switching and mobile round selection with scripted sessions.
+
+### 2026-12-23 · 02.UI.6 Interactive topology visualization
+
+- **Evidence** — A static diagram cannot distinguish four hybrid opening deliveries from the two chair assignments committed later. Assignment IDs reference the opening and cannot determine the commit round.
+- **Previous plan and decision** — Replace the static Overview diagram with a projection of committed message recipients. Count each message once and draw one route per recipient. Follow the latest committed round or pin one, filter by participant and trace assignments to their sources. Keep provisional activity separate from saved routes.
+- **Verification** — 367 Python tests passed, including comparisons between SSE publications and snapshots across all four topologies. Three Node routing tests and the frontend build passed. Playwright verified the four scripted modes, hybrid fan-out, chair filtering and a mobile jump from a second-round assignment to its first-round source.
+
+### 2026-12-23 · 02.UI.7 Argument graph and belief evolution
+
+- **Evidence** — Argument IDs are local to a message. Changes in public wording alone cannot establish belief revision. A retraction preserves the earlier claim with an inactive flag.
+- **Previous plan and decision** — Extend the 02.UI.5 turn inspector and 02.UI.6 message links with an Arguments tab. Group joint premises by inference. Resolve references against the source message and speaker. Require separate consent for a single speaker's private history up to a committed round. Omit private reasons and uncommitted proposals.
+- **Verification** — The frontend build, 369 Python tests and five Node tests passed. Coverage includes withdrawal, retention, ownership, round bounds, joint premises and repeated local IDs. Playwright verified the scripted timeline, trigger navigation, citation labels and warrant selection on desktop and mobile layouts.
+
+### 2026-12-23 · 02.UI.8 Metrics and execution timeline
+
+- **Evidence** — Speaker meters include nested decisions. Resume starts a new clock, while SQLite retains earlier committed rounds. A failed checkpoint can leave events without a saved round.
+- **Previous plan and decision** — Refine the single metrics view planned for 02.UI.8. Use 02.7.2 snapshots for cumulative usage, count coordination meters once and use the 02.UI.1–2 event buffer for the latest execution. This completes 02.UI and returns the main track to 02.7.3.1.
+- **Verification** — 370 Python tests, eight Node tests and the frontend build passed. Playwright verified failure filtering, resume without duplicate rounds, mobile layout and a saved session after server restart. The interrupted attempt appeared only in the timeline.

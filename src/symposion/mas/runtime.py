@@ -13,6 +13,7 @@ from symposion.agent.tool_registry import ToolRegistry, tools_for
 from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
 from symposion.mas.context import AgentContext
+from symposion.mas.events import EventSink, RuntimeEvents
 from symposion.mas.ownership import MemoryAccess
 from symposion.mas.messages import (
     AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
@@ -42,16 +43,26 @@ class StageResult:
     revision: Revision | None = None
 
 
-def _record(spec, actions):
+def _record(spec, actions, events, agent_id):
     """Record executed handlers, including individual actions within a batch."""
     def handler(state, action, context):
         actions.append(spec.name)
-        return spec.handler(state, action, context)
+        if events is None:
+            return spec.handler(state, action, context)
+        fields = dict(agent_id=agent_id, tool=spec.name, step=len(actions))
+        events.emit("tool.started", **fields)
+        try:
+            result = spec.handler(state, action, context)
+        except Exception:
+            events.emit("tool.failed", **fields)
+            raise
+        events.emit("tool.completed", **fields)
+        return result
 
     return replace(spec, handler=handler)
 
 
-def prepare_agents(question, participants, client, *, structured=False):
+def prepare_agents(question, participants, client, *, structured=False, events=None):
     """Validate the roster and create a private session for each author."""
     if not question.strip():
         raise ValueError("Expected a nonempty question")
@@ -64,8 +75,10 @@ def prepare_agents(question, participants, client, *, structured=False):
     for participant in participants:
         profile = participant.profile
         actions = []
-        registry = ToolRegistry(_record(spec, actions) for spec in tools_for(profile, structured=structured)
-                                if spec.corpus_tool)
+        registry = ToolRegistry(
+            _record(spec, actions, events, profile.agent_id)
+            for spec in tools_for(profile, structured=structured) if spec.corpus_tool
+        )
         agent = PhilosopherAgent(profile, participant.corpus, client, registry=registry)
         agents.append((agent, actions))
 
@@ -82,7 +95,7 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
 
 
 def _execute_stage(agent, actions, context, *, trace, script, peer_understanding, dialogue_acts,
-                   beliefs, commit) -> tuple[StageResult, Turn | None]:
+                   beliefs, commit, events=None) -> tuple[StageResult, Turn | None]:
     """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
     question, stage = context.question, context.stage
@@ -95,6 +108,19 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
     turn = error = None
     revision = revision_meter = None
     corrections = []
+    rejections = 0
+
+    def corrected(reason):
+        corrections.append(reason)
+        if events:
+            events.emit("answer.retry", agent_id=key)
+
+    def rejected(event):
+        nonlocal rejections
+        rejections += 1
+        if events:
+            events.emit("decision.rejected", agent_id=key, step=event["step"], code=event["code"])
+
     reading = reading_meter = decision = act_meter = None
     try:
         if context.assignment and peer_understanding:
@@ -103,6 +129,8 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
             reading_meter = Meter(meter, agent_id=key, stage="peer_understanding")
             reading = read_peer(reading_meter, key, question, inbox[-1],
                                 trace=trace, scripted=script is not None)
+            if events:
+                events.emit("peer_reading.completed", agent_id=key)
             if dialogue_acts:
                 if beliefs is not None:
                     revision_meter = Meter(meter, agent_id=key, stage="belief_revision")
@@ -113,10 +141,12 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
                 decision = select_act(act_meter, agent.profile, question, reading, inbox[-1],
                                       agent.session.turns[-1].answer.argument, revision=revision,
                                       trace=trace, scripted=script is not None)
+                if events:
+                    events.emit("dialogue_act.selected", agent_id=key)
         turn = agent.session.prepare_turn(
             question, agent.corpus, meter, trace=trace, script=script,
             task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
-            on_correction=corrections.append, reading=reading, decision=decision, revision=revision)
+            on_correction=corrected, on_rejection=rejected, reading=reading, decision=decision, revision=revision)
         if commit:
             agent.session.commit_turn(turn, meter, trace=trace)
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
@@ -124,7 +154,8 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
         error = f"{type(exc).__name__}: {exc}"
     answer = turn.answer if turn is not None else None
     elapsed = round((monotonic() - start) * 1000, 2)
-    metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy())
+    metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy(),
+                   correction_count=len(corrections), rejection_count=rejections)
     if context.fixed_passage_ids:
         metrics["fixed_passage_ids"] = list(context.fixed_passage_ids)
     if agent.session.registry.named("answer").action is StructuredAnswer:
@@ -132,7 +163,6 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
         attempted = script is None and (accepted or bool(corrections))
         metrics.update(
             first_pass_valid=not corrections if attempted else None,
-            correction_count=len(corrections),
             correction_reasons=corrections,
             recovered=accepted if corrections else None,
         )
@@ -202,14 +232,17 @@ class OrchestrationRuntime:
     """One debate. The topology selects stages and recipients and decides when to stop."""
 
     def __init__(self, question, participants, client, *, topology, structured=False, trace=False,
-                 checkpoint=None, resume=False, exchange_options=None):
+                 checkpoint=None, resume=False, exchange_options=None, on_event: EventSink | None = None):
         if topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown debate topology")
         if topology in ("centralized", "hybrid") and not structured:
             raise ValueError("The chair requires structured arguments")
         participants = tuple(participants)
         self.client = client
-        self.agents = prepare_agents(question, participants, client, structured=structured)
+        self.debate_id = checkpoint.debate.debate_id if checkpoint is not None else uuid4().hex
+        self.events = RuntimeEvents(self.debate_id, topology, on_event)
+        self.agents = prepare_agents(question, participants, client, structured=structured,
+                                     events=self.events if on_event is not None else None)
         self.ids = tuple(agent.profile.agent_id for agent, _ in self.agents)
         self.fixed = {p.profile.agent_id: p.fixed_opening for p in participants if p.fixed_opening}
         if self.fixed:
@@ -226,7 +259,6 @@ class OrchestrationRuntime:
             raise ValueError("The chair ID is reserved")
         self.checkpoint = checkpoint
         self.user_id = "local"
-        self.debate_id = uuid4().hex
         if checkpoint is not None:
             debate = checkpoint.debate
             if (debate.question != question or debate.topology != topology
@@ -234,7 +266,6 @@ class OrchestrationRuntime:
                     or debate.config.get("structured", structured) != structured):
                 raise ValueError("Checkpoint does not match the debate")
             self.user_id = debate.user_id
-            self.debate_id = debate.debate_id
         self.question = question
         self.topology = topology
         self.structured = structured
@@ -253,6 +284,10 @@ class OrchestrationRuntime:
             if checkpoint is None:
                 raise ValueError("Resume requires a checkpoint")
             self.restored, self.restored_plan, self.finished = checkpoint.restore(self)
+            self.events.round_id = self.next_round - 1 or None
+        self.events.emit("debate.resumed" if resume else "debate.started")
+        if self.finished:
+            self.events.finish(True)
 
     @property
     def memory_access(self):
@@ -289,6 +324,23 @@ class OrchestrationRuntime:
             raise RuntimeError("Cannot advance a completed debate")
         if self.failed:
             raise RuntimeError("Cannot advance after an incomplete round")
+        self.events.round_id = self.next_round
+        self.events.emit("round.started", stage=stage)
+        try:
+            return self._run_round(stage, recipients, assignments, script_for, controlled,
+                                   peer_understanding, dialogue_acts, beliefs, termination,
+                                   previous, chair_plan, final)
+        except Exception as exc:
+            self._round_failed(stage, type(exc).__name__)
+            raise
+
+    def _round_failed(self, stage, code):
+        self.events.emit("round.failed", stage=stage, code=code)
+        self.events.finish(False, code)
+
+    def _run_round(self, stage, recipients, assignments, script_for, controlled,
+                   peer_understanding, dialogue_acts, beliefs, termination, previous,
+                   chair_plan, final):
         if self.checkpoint is not None:
             self.checkpoint.check_position(self.next_round)
         if self.fixed and self.next_round > 2:
@@ -325,18 +377,27 @@ class OrchestrationRuntime:
                for agent, _ in self.agents):
             raise RuntimeError("Round commits require in-memory sessions without extraction")
         self.failed = True
-        if self.fixed and self.next_round == 1:
-            staged = tuple(_replay_opening(agent, self.fixed[agent.profile.agent_id])
-                           for agent, _ in self.agents)
-        else:
-            staged = tuple(
-                _execute_stage(
-                    agent, actions, context, trace=self.trace, commit=False,
-                    script=script_for(context) if script_for else None,
-                    peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
-                    beliefs=beliefs.get(context.agent_id) if beliefs else None)
-                for (agent, actions), context in zip(self.agents, contexts)
-            )
+        staged = []
+        for (agent, actions), context in zip(self.agents, contexts):
+            key = context.agent_id
+            self.events.emit("agent.started", agent_id=key, stage=stage)
+            try:
+                if self.fixed and self.next_round == 1:
+                    result, turn = _replay_opening(agent, self.fixed[key])
+                else:
+                    result, turn = _execute_stage(
+                        agent, actions, context, trace=self.trace, commit=False, events=self.events,
+                        script=script_for(context) if script_for else None,
+                        peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
+                        beliefs=beliefs.get(key) if beliefs else None)
+            except Exception:
+                self.events.emit("agent.failed", agent_id=key, stage=stage)
+                raise
+            self.events.emit("agent.failed" if result.error else "agent.completed",
+                             agent_id=key, stage=stage, llm_calls=result.metrics["llm_calls"],
+                             input_tokens=result.metrics["input_tokens"],
+                             output_tokens=result.metrics["output_tokens"])
+            staged.append((result, turn))
         results, turns = zip(*staged)
         messages = tuple(
             _publication(context, result, recipients[context.agent_id] if recipients else None,
@@ -353,12 +414,17 @@ class OrchestrationRuntime:
                 }
                 batch = replace(batch, beliefs_after=updated)
             if termination is not None:
+                self.events.emit("assessment.started")
                 decision = termination.check(
                     self.client, self.question, self.completed + messages, previous,
                     trace=self.trace, scripted=script_for is not None)
+                self.events.emit("assessment.failed" if decision.error else "assessment.completed")
                 batch = replace(batch, termination=decision)
                 final = final or bool(decision.stop_reason)
             self._commit_round(turns, batch, beliefs, chair_plan, final)
+            self.events.committed(batch, assignments, final)
+        else:
+            self._round_failed(stage, "agent_failure")
         return batch
 
     def _commit_round(self, turns, batch, beliefs, chair_plan, final):

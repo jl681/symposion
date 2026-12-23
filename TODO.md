@@ -2,7 +2,7 @@
 
 ## 02.6.5 · Architecture Cleanup
 
-P0 is complete. Continue with 02.7.3. See [plan](plan.md) for scope and checks.
+P0 and 02.UI are complete. Resume 02.7.3.1 Memory Schema & Provenance. See [plan](plan.md) for scope and checks.
 
 - [x] **P0 · 02.6.5.1** Extracted [shared fixtures](tests/fixtures/) and split topology and structured exchange tests. All 313 tests passed.
 - [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
@@ -94,6 +94,18 @@ P0 is complete. Continue with 02.7.3. See [plan](plan.md) for scope and checks.
 - [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.
 - [ ] **01.4.5.5 · Active clarification**. Design when to ask for clarification and how to resume the original goal after a reply. Test ambiguous and already clear questions.
 
+## Live UI before memory extraction
+
+- [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
+  - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
+  - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](README.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
+  - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](README.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
+  - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](README.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
+  - [x] **02.UI.5 · Agent Inspector** — [Inspect](README.md#agent-inspector) live tools, committed actions and verified citations by speaker and round. Gate private diagnostics separately.
+  - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](README.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
+  - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](README.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
+  - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](README.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+
 ## 02.7 · MAS Memory
 
 Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are complete. Keep fresh runs isolated by default. See [plan](plan.md).
@@ -106,6 +118,11 @@ Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are com
   - [x] **02.7.2.4** Restore [runtime state](src/symposion/mas/restoration.py) from committed rounds with explicit resume.
   - [x] **02.7.2.5** Integrate CLI resume and restart tests.
 - [ ] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
+  - [ ] **02.7.3.1 · Memory Schema & Provenance** — Reuse Ownership to distinguish speaker, subject and reader. Link each record to its round, source message and argument reference where applicable.
+  - [ ] **02.7.3.2 · Private Memory Extraction** — Derive private records from existing Belief and PeerReading data without extra model calls. Keep peer interpretations separate from personal commitments.
+  - [ ] **02.7.3.3 · Memory Versioning & Updates** — Apply Revision to a stable belief ID. Link changed versions to their predecessors and triggers, preserve history on withdrawal and avoid duplicate versions on retain.
+  - [ ] **02.7.3.4 · Shared Memory & Agreement Validation** — Track public questions as issues. Require explicit public endorsement of the same claim from every speaker before recording agreement.
+  - [ ] **02.7.3.5 · Transactional Memory Integration** — Commit derived records with the round checkpoint. Verify rollback, visibility and duplicate-free resume.
 - [ ] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Inject only authorized memories into AgentContext and check Inbox boundaries.
 - [ ] **02.7.5 · Evaluation** — Test restart, fresh-run isolation, cross-user and cross-agent leakage, attribution and stale beliefs. Compare continuity and cost against the in-memory baseline.
 

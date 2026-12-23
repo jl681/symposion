@@ -1,0 +1,69 @@
+nav .brand { margin-bottom: 21px }
+.new,.primary { justify-content: center; padding: 11px 16px; border-radius: 8px; font-weight: 600; font-size: 13px }
+.new { background: #efd5a7; color: #193c34; margin-bottom: 12px }
+.new:hover { background: #ffe6ba }
+.running { margin-left: auto; flex: none; width: 7px; height: 7px; background: #91dfbc; border-radius: 50% }
+.primary { color: white; background: var(--green) }
+.primary:enabled:hover { color: white; background: #104a40 }
+dialog {
+  width: min(500px, 94vw); padding: 0; border: none; border-radius: 16px;
+  background: #fffefa; color: var(--ink); box-shadow: 0 20px 80px #10291c42;
+}
+dialog::backdrop { background: #0e291f70; backdrop-filter: blur(3px) }
+dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 40px) }
+dialog header,dialog footer {
+  display: flex; align-items: center; justify-content: space-between; padding: 17px 24px;
+  border-bottom: 1px solid var(--line);
+}
+dialog h2 { margin: 0; font-size: 24px }
+dialog h2::after { display: none }
+dialog footer { border: none; border-top: 1px solid var(--line); font-size: 13px; justify-content: end; gap: 22px }
+dialog footer button { margin: 0 }
+dialog fieldset {
+  border: none; margin: 0; padding: 18px 24px; display: flex; flex-direction: column;
+  min-width: 0; overflow: auto; gap: 15px; font-size: 13px;
+}
+dialog fieldset > * { flex: none }
+dialog label,dialog strong { display: block; font-weight: 600 }
+dialog input,dialog textarea,dialog select {
+  display: block; color: var(--ink); color-scheme: light; background: white;
+  width: 100%; margin-top: 7px; padding: 9px 10px; border: 1px solid #ced5ce; border-radius: 7px;
+  font: 400 14px/1.45 Inter,sans-serif;
+}
+dialog input:focus { border-color: var(--green); box-shadow: 0 0 0 2px #17635326 }
+dialog input::placeholder { color: #77817e }
+dialog textarea { resize: vertical }
+dialog textarea:read-only { background: var(--sand) }
+dialog small { background: none; padding: 0; font-size: 12px; color: var(--muted); margin-top: -9px; line-height: 1.5 }
+.mode,.formats,.pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+.mode { background: #eeefe9; border-radius: 9px; padding: 4px; gap: 4px }
+.mode button,.formats button { justify-content: center; font-weight: 550; padding: 9px 3px; border-radius: 6px }
+.mode [aria-pressed=true] { background: white; box-shadow: 0 1px 4px #243b3520; color: var(--green) }
+.formats { margin-top: -7px; gap: 7px }
+.formats button { border: 1px solid var(--line) }
+.formats [aria-pressed=true] { border-color: var(--green); background: #edf6ef; color: var(--green) }
+.speaker { display: block; position: relative }
+.speaker > :first-child { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); pointer-events: none }
+.speaker select { padding-left: 38px }
+dialog .check { display: flex; gap: 8px; align-items: center; font-weight: 500 }
+.check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--green) }
+.warning,.recap { overflow-wrap: anywhere; line-height: 1.6 }
+.warning { padding: 10px; border-radius: 6px; background: #fff3dd; color: #784d19 }
+.recap p { margin-top: 8px }
+.activity {
+  margin: 18px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  border-radius: 9px; padding: 13px 16px; font-size: 12px; background: #edf5ee; color: var(--green);
+}
+.activity.paused { background: #faf1e1; color: #785320 }
+.run-state { display: flex; align-items: center; gap: 8px; font-weight: 560; line-height: 1.5; flex: 1 1 205px }
+.activity .primary { padding: 7px 12px }
+.activity details[open] { flex-basis: 100% }
+.activity ol { margin: 9px 0 0; padding: 0; list-style: none; max-height: 190px; overflow: auto }
+.activity li { padding: 6px 0; border-top: 1px solid #264c391a }
+@media(max-width: 500px) {
+  dialog header,dialog footer,dialog fieldset { padding: 13px 14px }
+  dialog fieldset { gap: 13px; font-size: 12px }
+  .speaker select { padding-left: 6px; font-size: 13px }
+  .speaker > :first-child { display: none }
+}
+dd { min-width: 0; overflow-wrap: anywhere }

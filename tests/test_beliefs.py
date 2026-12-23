@@ -42,10 +42,11 @@ class BeliefTests(unittest.TestCase):
             stream.__enter__()
             self.addCleanup(stream.__exit__, None, None, None)
 
-    def debate(self, turns):
+    def debate(self, turns, on_event=None):
         self.client.complete.side_effect = self.openings + turns
         return run_decentralized("Pain?", self.roster, self.client, structured=True,
-                                 peer_understanding=True, dialogue_acts=True, belief_revision=True)
+                                 peer_understanding=True, dialogue_acts=True, belief_revision=True,
+                                 on_event=on_event)
 
     def turn(self, key, op, text="", public=None):
         author = "epictetus" if key == self.a else "epicurus"
@@ -53,12 +54,17 @@ class BeliefTests(unittest.TestCase):
             key, public or text or "I stand by my position", ("p1",))
 
     def test_private_updates_feed_next_turn_and_survive_answer_repair(self):
+        observed = []
         events = self.debate(
             self.turn(self.a, "narrow", "Only if lucid", "Missing change")
             + [repair(self.a, "$revision")]
             + self.turn(self.b, "retain")
             + self.turn(self.a, "clarify", "Lucidity means capacity for choice")
-            + self.turn(self.b, "replace", "Sometimes"))
+            + self.turn(self.b, "replace", "Sometimes"), on_event=observed.append)
+        self.assertEqual([(e.round_id, e.agent_id) for e in observed if e.event == "belief.revised"],
+                         [(2, "epictetus"), (3, "epictetus"), (3, "epicurus")])
+        self.assertEqual(sum(e.event == "answer.retry" for e in observed), 1)
+        self.assertNotIn("secret-", str(observed))
         self.assertEqual(len(events), 6)
         self.assertEqual(self.client.complete.call_count, 31)
         old, = events[0].beliefs_after
