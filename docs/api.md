@@ -71,6 +71,12 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `GET /api/debates/{id}/events` | Subscribe to JSON messages over SSE. Disconnecting does not cancel the worker. |
 | `POST /api/debates/{id}/resume` | Send `{}` for an interrupted scripted session. Active or completed runs return 409. |
 
+On creation, `memory` accepts `full` (default), `window` or `recall`. Both windowed
+modes accept `window_size` (default 1). Only `recall` accepts `memory_top_k`
+(default 3) and `max_memory_chars` (default 2048). All three limits are positive
+integers. Resume reuses the saved [memory settings](cli-reference.md#debate-memory).
+The public snapshot and event stream omit the recalled material.
+
 Offline runs use the built-in question and excerpts. To enable paid requests,
 start with `symposion serve --allow-live` and explicitly send `"live": true` on
 creation or resume. Configure credentials and import the corpora as for the CLI.

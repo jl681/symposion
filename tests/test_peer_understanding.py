@@ -77,7 +77,8 @@ class PeerUnderstandingTests(unittest.TestCase):
         nodes[1]["citations"] = [self.b]
         nodes.append(dict(id="a1", role="assumption", basis="interpretation",
                           text="Assumed condition", citations=[]))
-        repair = response("answer", nodes=nodes, warrant="Joint support", target_refs=["p1"])
+        repair = response("answer", nodes=nodes, warrant="Joint support", target_refs=["p1"],
+                          endorsed_refs=["t1"])
         turns = self.openings + [summary()] + structured_turn(self.a, "A", ("p1",))
         turns += [summary()] + structured_turn(self.b, "B", ("p1",))[:2] + [first, repair]
         retry_index = len(turns) - 1
@@ -90,10 +91,12 @@ class PeerUnderstandingTests(unittest.TestCase):
         self.assertEqual(event.result.metrics["correction_count"], 1)
         self.assertEqual(event.result.metrics["peer_understanding"]["llm_calls"], 1)
         step, = event.message.argument.inferences
+        self.assertEqual(event.message.endorsed_refs, ("t1",))
         self.assertEqual((step.premises, step.conclusion), (("p1", "a1"), "t1"))
         request = self.client.complete.call_args_list[retry_index].args[0]
         props = request["tools"][0]["function"]["parameters"]["properties"]
-        self.assertEqual(set(props), {"nodes", "warrant", "target_refs"})
+        self.assertEqual(set(props), {"nodes", "warrant", "target_refs", "endorsed_refs"})
+        self.assertIn("target_refs and endorsed_refs", request["messages"][0]["content"])
         self.assertEqual(props["target_refs"]["items"]["enum"], ["p1"])
 
     def test_self_loop_repair_still_rejects_unread_evidence(self):

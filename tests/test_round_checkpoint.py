@@ -70,6 +70,37 @@ class CheckpointTests(unittest.TestCase):
         self.assertNotIn("round.committed", names)
         self.assertNotIn("message.published", names)
 
+    def test_private_memories_survive_resume_and_exclude_failed_checkpoint(self):
+        checkpoint = self.checkpoint()
+        options = dict(topology="decentralized", structured=True, checkpoint=checkpoint)
+        runtime = OrchestrationRuntime("Pain?", self.roster, self.client, **options)
+
+        def advance(current, beliefs):
+            return current.run_round(
+                "opening" if current.next_round == 1 else "response",
+                recipients=self.routes, peer_understanding=True, dialogue_acts=True, beliefs=beliefs,
+                script_for=lambda ctx: structured_exchange_demo(MessageKind(ctx.stage), ctx.inbox))
+
+        first = advance(runtime, {})
+        second = advance(runtime, first.beliefs_after)
+        committed = {actor: runtime.private_memories_for(actor) for actor in runtime.ids}
+        for records in committed.values():
+            self.assertEqual(len(records), 2)
+            self.assertTrue(all(r.ownership.user_id == "alice" for r in records))
+        with patch.object(checkpoint, "commit", side_effect=RuntimeError("write failed")):
+            with self.assertRaisesRegex(RuntimeError, "write failed"):
+                advance(runtime, second.beliefs_after)
+        restored = OrchestrationRuntime("Pain?", self.roster, self.client, resume=True, **options)
+        for actor in runtime.ids:
+            self.assertEqual(runtime.private_memories_for(actor), committed[actor])
+            self.assertEqual(restored.private_memories_for(actor), committed[actor])
+        advance(restored, restored.restored[-1].beliefs_after)
+        for actor in runtime.ids:
+            memories = restored.private_memories_for(actor)
+            self.assertEqual(sorted(r.ownership.round_id for r in memories), [1, 2, 3])
+            self.assertEqual(len({r.memory_id for r in memories}), 3)
+        self.client.complete.assert_not_called()
+
     def test_overlapping_writers_cannot_both_commit(self):
         checkpoint = self.checkpoint()
         def runtime():

@@ -73,8 +73,9 @@ def _plain_feedback(exc, state, debate_turn, peers):
 
 
 def _graph_feedback(exc, state, statement):
-    feedback = (f"\nPrevious graph rejected: {exc}. Submit nodes, warrant and "
-                "target_refs only. Use distinct node IDs like t1, p1, a1, q1. "
+    feedback = (f"\nPrevious graph rejected: {exc}. Submit nodes, warrant, "
+                "target_refs and endorsed_refs only. Use distinct node IDs like t1, p1, a1, q1. "
+                "Endorse only your own non-textual claims in the corrected graph. Use [] if none. "
                 "Give exactly one thesis and at least one supporting premise. "
                 "Include only grounds that JOINTLY support the thesis in ONE step. "
                 "Explain that step in warrant. Do not submit edges. "

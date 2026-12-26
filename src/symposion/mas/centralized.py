@@ -95,16 +95,16 @@ def chair(question, openings, client, *, scripted=False, trace=False, scope_only
 
 
 def run_centralized(question, participants, client, *, trace=False, script_factory=None,
-                    checkpoint=None, resume=False, on_event=None):
+                    checkpoint=None, resume=False, on_event=None, context_budget=None):
     return run_chaired(question, participants, client, topology="centralized",
                        trace=trace, script_factory=script_factory,
-                       checkpoint=checkpoint, resume=resume, on_event=on_event)
+                       checkpoint=checkpoint, resume=resume, on_event=on_event, context_budget=context_budget)
 
 
 def run_chaired(question, participants, client, *, topology, trace=False, script_factory=None,
-                shared_plan=None, checkpoint=None, resume=False, on_event=None):
+                shared_plan=None, checkpoint=None, resume=False, on_event=None, context_budget=None):
     runtime = OrchestrationRuntime(question, participants, client, topology=topology,
-                                   structured=True, trace=trace,
+                                   structured=True, trace=trace, context_budget=context_budget,
                                    checkpoint=checkpoint, resume=resume, on_event=on_event)
     if len(runtime.ids) != 2:
         raise ValueError("Chaired debate requires exactly two participants")

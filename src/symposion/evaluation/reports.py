@@ -5,6 +5,16 @@ import json
 GROUPS = ("full", "window", "recall")
 
 
+def usage(metrics):
+    def total(key):
+        values = [m[key] for m in metrics]
+        return None if None in values else sum(values)
+
+    return dict(llm_calls=total("llm_calls"), request_errors=total("request_errors"),
+                input_tokens=total("input_tokens"), output_tokens=total("output_tokens"),
+                llm_ms=round(total("llm_ms"), 2))
+
+
 def summarize(rows):
     scores = {}
     for group in GROUPS:

@@ -91,7 +91,8 @@ def _beliefs(rows):
     return tuple(beliefs)
 
 
-def _revision(item, reading):
+def decode_revision(item, reading):
+    """Reconstruct a proposal against the selected reading, before publication."""
     before = _beliefs(item["before"])
     if item["operation"] is None:
         if any(b.active for b in before):
@@ -110,7 +111,8 @@ def _publication(actor, answer, messages):
     if message.passage_ids != answer.citations:
         raise ValueError("Private citations differ from publication")
     if isinstance(answer, StructuredAnswer):
-        if message.argument != answer.argument or message.target_refs != answer.target_refs:
+        if (message.argument != answer.argument or message.target_refs != answer.target_refs
+                or message.endorsed_refs != answer.endorsed_refs):
             raise ValueError("Private argument differs from publication")
     else:
         body = "\n\n".join(filter(None, (answer.interpretation, answer.application, answer.clarification)))
@@ -155,7 +157,7 @@ def _private(data, messages, previous):
     if raw["revision"] is not None:
         if decision is None or previous is None:
             raise ValueError("Revision requires a decision and previous beliefs")
-        revision = _revision(raw["revision"], reading)
+        revision = decode_revision(raw["revision"], reading)
         beliefs = revision.apply(previous, current)
     elif previous is not None:
         raise ValueError("Missing revision for existing beliefs")
@@ -202,6 +204,11 @@ def loads(text: str, expected: type, *, messages=(), previous_beliefs=None):
                 or envelope["argument_version"] != ARGUMENT_SCHEMA_VERSION):
             raise ValueError("Unexpected debate state type or version")
         raw = envelope["payload"]
+        # Pre-endorsement checkpoints contain no explicit commitments.
+        if expected is DebateMessage:
+            raw.setdefault("endorsed_refs", [])
+        elif expected is PrivateTurn and "argument" in raw["result"]["answer"]:
+            raw["result"]["answer"].setdefault("endorsed_refs", [])
         messages = tuple(messages)
         if not all(isinstance(m, DebateMessage) for m in messages) or (
                 len({m.id for m in messages}) != len(messages)

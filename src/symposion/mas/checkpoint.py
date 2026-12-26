@@ -4,6 +4,7 @@ import json
 from contextlib import closing
 from dataclasses import replace
 
+from symposion.mas.memory_checkpoint import insert_memories, memory_rows
 from symposion.mas.ownership import MemoryAccess
 from symposion.mas.serialization import PrivateTurn, dumps, loads
 from symposion.mas.storage import DebateStore
@@ -39,7 +40,8 @@ class RoundCheckpoint:
                 raise RuntimeError("Debate changed before restoration")
             return restore_rounds(db, debate, runtime)
 
-    def commit(self, batch, published, previous_beliefs, chair_plan, final, fingerprints, options):
+    def commit(self, batch, published, previous_beliefs, chair_plan, final, fingerprints, options,
+               memories):
         debate = self.debate
         ids = tuple(p.profile.agent_id for p in debate.participants)
         if (not batch.complete or tuple(r.agent_id for r in batch.results) != ids
@@ -57,7 +59,8 @@ class RoundCheckpoint:
                 or any(m.round_id != n or m.sender_id != actor for actor, m in zip(ids, public))
                 or tuple(m for m in published if m.round_id == n) != public):
             raise ValueError("Incomplete round publications")
-        MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        snapshot = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        records = memory_rows(snapshot, memories)
 
         # Validate the same representation that restoration will read before taking the lock.
         turns = []
@@ -69,7 +72,7 @@ class RoundCheckpoint:
                   previous_beliefs=previous_beliefs.get(actor) if previous_beliefs else None)
             turns.append((debate.debate_id, n, actor, payload))
 
-        coordination = {"version": 2, "chair": None, "termination": None,
+        coordination = {"version": 3, "chair": None, "termination": None,
                         "corpora": fingerprints, "exchange_options": options}
         for key, state in (("chair", chair_plan), ("termination", batch.termination)):
             if state is not None:
@@ -95,6 +98,7 @@ class RoundCheckpoint:
                 INSERT INTO debate_messages (debate_id, committed_round, message_id, sender_id, payload)
                 VALUES (?, ?, ?, ?, ?)
             """, messages)
+            insert_memories(db, records)
             if final:
                 db.execute("UPDATE debates SET status = 'completed' WHERE debate_id = ?",
                            (debate.debate_id,))

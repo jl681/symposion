@@ -8,6 +8,7 @@ from pathlib import Path
 from symposion.agent.philosopher import validate_corpus
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.checkpoint import RoundCheckpoint
+from symposion.mas.context_budget import budget_from_config, memory_options
 from symposion.mas.debate_sessions import validate_config
 from symposion.mas.runner import PROFILES, corpus_path, execute_debate
 from symposion.mas.runtime import Participant
@@ -97,11 +98,11 @@ def prepare(store, request, saved=None):
     """Only server configuration and stored sessions can supply filesystem paths."""
     resume = saved is not None
     if resume:
-        config = saved.config
-        validate_config(config)
+        config = validate_config(saved.config)
         roster = saved.participants
     else:
         config = request.model_dump(exclude={"name", "question", "topology", "agents"})
+        config.update(memory_options(budget_from_config(config)))
         roster = tuple(StoredParticipant(PROFILES[key], str(corpus_path(key, request.live)))
                        for key in request.agents)
     client = ModelClient.configure(config["provider"], config["model"], live=config["live"])

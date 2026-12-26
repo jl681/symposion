@@ -8,6 +8,7 @@ from symposion.domain.argument import (
     Argument, ArgumentBasis, ArgumentNode, Inference, NodeRole,
 )
 from symposion.mas.centralized import run_centralized
+from symposion.mas.context_budget import budget_from_config
 from symposion.mas.hybrid import run_hybrid
 from symposion.mas.decentralized import run_decentralized
 from symposion.mas.messages import MessageKind, allowed_target_refs
@@ -99,7 +100,8 @@ def structured_exchange_demo(kind, inbox, *, focus=None):
 def execute_debate(question, participants, client, topology, config, *, checkpoint=None,
                    resume=False, trace=False, on_event=None):
     """Use the same options as a named debate. Return the selected runner's result."""
-    common = dict(trace=trace, checkpoint=checkpoint, resume=resume, on_event=on_event)
+    common = dict(trace=trace, checkpoint=checkpoint, resume=resume, on_event=on_event,
+                  context_budget=budget_from_config(config))
     args = (question, participants, client)
     live = config["live"]
     if topology == "decentralized":

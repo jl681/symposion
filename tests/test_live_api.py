@@ -133,6 +133,26 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(saved["provider"], "deepseek")
         self.assertEqual(saved["model"], self.request()[0]["model"])
 
+    def test_context_limits_are_private_and_validated_before_launch(self):
+        from symposion.mas.storage import DebateStore
+
+        for options in (dict(memory="window", max_memory_chars=10), dict(window_size=1),
+                        dict(memory="recall", window_size=True), dict(memory="recall", memory_top_k=0)):
+            self.request(data=dict(name="invalid", **options), status=422)
+        self.assertEqual(self.request(), [])
+        key = self.start(name="recall", topology="decentralized", belief_revision=True,
+                         memory="recall", memory_top_k=1)
+        events = self.events(key)
+        self.assertEqual(events[-1]["event"], "debate.completed")
+        saved = DebateStore(self.path, "alice").load("recall")
+        self.assertEqual(saved.config["memory"], "recall")
+        self.assertEqual(saved.config["max_memory_chars"], 2048)
+        self.assertEqual(saved.config["window_size"], 1)
+        self.assertEqual(saved.config["memory_top_k"], 1)
+        public = json.dumps([events, self.request(key)])
+        for name in ("debate_memory", "peer_reading/", "memory_chars", "memory_top_k"):
+            self.assertNotIn(name, public)
+
     def test_live_before_commit_disconnect_and_concurrent_readers(self):
         blocked, release = threading.Event(), threading.Event()
         commit = RoundCheckpoint.commit

@@ -29,7 +29,8 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 
 def configure(parser):
-    from . import costs, extraction, memory_retrieval, memory_answers, routing, termination
+    from . import debate_memory_ablation, debate_memory_costs, debate_memory_judge, debate_memory_retrieval
+    from . import costs, extraction, memory_retrieval, memory_answers, memory_isolation, routing, termination
     from . import topology, topology_budget, topology_costs, topology_dataset, topology_fixed, topology_rubric, topology_judge, topology_quality
 
     targets = parser.add_subparsers(dest="target", required=True)
@@ -47,6 +48,15 @@ def configure(parser):
     extraction.configure(targets.add_parser("extraction", help=extraction.__doc__))
     memory_retrieval.configure(targets.add_parser("memory-retrieval", help=memory_retrieval.__doc__))
     memory_answers.configure(targets.add_parser("memory-answers", help=memory_answers.__doc__))
+    memory_isolation.configure(targets.add_parser("memory-isolation", help=memory_isolation.__doc__))
+    debate_memory_retrieval.configure(
+        targets.add_parser("debate-memory-retrieval", help=debate_memory_retrieval.__doc__))
+    debate_memory_ablation.configure(
+        targets.add_parser("debate-memory-ablation", help=debate_memory_ablation.__doc__))
+    debate_memory_judge.configure(
+        targets.add_parser("debate-memory-judge", help=debate_memory_judge.__doc__))
+    debate_memory_costs.configure(
+        targets.add_parser("debate-memory-costs", help=debate_memory_costs.__doc__))
     parser = targets.add_parser("retrieval", help="Evaluate BM25 against the Mill pilot pool")
     parser.add_argument("--labels", choices=["silver", "human"], default="silver")
     parser.add_argument("--top-k", nargs="+", type=int, default=[1, 3, 5])

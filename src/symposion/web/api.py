@@ -15,6 +15,7 @@ from symposion.paths import ROOT
 from symposion.mas.runner import QUESTION, PROFILES
 from symposion.models.client import ENDPOINTS
 from symposion.mas.storage import DebateStore
+from symposion.mas.context_budget import budget_from_config
 from symposion.mas.termination import TerminationPolicy
 from symposion.web.sessions import belief_history, inspect_turn, lookup, prepare, snapshot, summary
 from symposion.web.stream import EventBuffer, frame
@@ -45,9 +46,14 @@ class NewDebate(RunOptions):
     dynamic_termination: bool = False
     min_rounds: int | None = None
     max_rounds: int | None = Field(default=None, le=50)
+    memory: Literal["full", "window", "recall"] = "full"
+    window_size: int | None = None
+    max_memory_chars: int | None = None
+    memory_top_k: int | None = None
 
     @model_validator(mode="after")
     def check_options(self):
+        budget_from_config(self.model_dump())
         if len(set(self.agents)) != len(self.agents) or len(self.agents) < 2:
             raise ValueError("Select distinct speakers")
         if len(self.agents) != 2 and (self.topology != "independent" or self.matched_rounds):

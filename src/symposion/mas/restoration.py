@@ -6,6 +6,7 @@ from pathlib import Path
 from symposion.agent.actions import StructuredAnswer
 from symposion.mas.centralized import ChairResult
 from symposion.mas.context import AgentContext
+from symposion.mas.memory_checkpoint import memory_rows, verify_memories
 from symposion.mas.messages import AssignmentMessage, DebateMessage
 from symposion.mas.ownership import MemoryAccess
 from symposion.mas.runtime import RoundResult, _publication
@@ -18,9 +19,14 @@ def _coordination(row, runtime, published):
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid coordination state")
     fields = {"version", "chair", "termination"}
-    if data["version"] == 2:
+    options = data.get("exchange_options")
+    if options is not None and not isinstance(options, dict):
+        raise ValueError("Invalid exchange options")
+    # Earlier sessions, including topologies without exchange options, used full history.
+    if (options or {}).get("context_budget") != (runtime.exchange_options or {}).get("context_budget"):
+        raise ValueError("Context budget differs from checkpoint")
+    if data["version"] in (2, 3):
         fields.update(("corpora", "exchange_options"))
-        options = data.get("exchange_options")
         if options is not None and runtime.exchange_options is not None and options != runtime.exchange_options:
             raise ValueError("Exchange options differ from checkpoint")
         if data.get("corpora") != runtime.corpus_fingerprints:
@@ -35,7 +41,7 @@ def _coordination(row, runtime, published):
     if data["termination"] is not None:
         if runtime.topology != "decentralized":
             raise ValueError("Unexpected termination decision")
-    return plan, data["termination"]
+    return plan, data["termination"], data["version"]
 
 
 def _messages(db, debate, n, ids, plan):
@@ -73,6 +79,9 @@ def restore_rounds(db, debate, runtime):
     rounds = []
     histories = {actor: [] for actor in ids}
     beliefs = {}
+    memories = ()
+    shared = ()
+    expected_memories = []
     plan = decision = None
     chaired = debate.topology in ("centralized", "hybrid")
     rows = db.execute("SELECT * FROM debate_rounds WHERE debate_id = ? ORDER BY round_id",
@@ -84,7 +93,7 @@ def restore_rounds(db, debate, runtime):
         if (n == 1 and stage != "opening") or (n > 1 and debate.topology != "decentralized"
                 and (n != 2 or stage != ("response" if chaired else "self_critique"))):
             raise ValueError("Invalid checkpoint stage")
-        plan, raw_decision = _coordination(row, runtime, published)
+        plan, raw_decision, version = _coordination(row, runtime, published)
         if bool(plan) != (chaired and n == 2):
             raise ValueError("Missing or unexpected chair plan")
         messages = _messages(db, debate, n, ids, plan)
@@ -95,7 +104,7 @@ def restore_rounds(db, debate, runtime):
         published += public
         decision = (loads(json.dumps(raw_decision), RoundDecision, messages=published)
                     if raw_decision is not None else None)
-        MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        snapshot = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
         payloads = {r["agent_id"]: r["payload"] for r in db.execute(
             "SELECT agent_id, payload FROM debate_turns WHERE debate_id = ? AND round_id = ?",
             (debate.debate_id, n))}
@@ -130,8 +139,16 @@ def restore_rounds(db, debate, runtime):
             results.append(result)
         if beliefs and set(beliefs) != set(ids):
             raise ValueError("Incomplete belief snapshots")
-        rounds.append(RoundResult(contexts, tuple(results), messages, beliefs.copy() or None, decision))
+        batch = RoundResult(contexts, tuple(results), messages, beliefs.copy() or None, decision)
+        private, public_records = batch.memory_updates(snapshot, memories)
+        # Versions 1 and 2 saved the evidence only. Replay never rewrites old rounds.
+        if version == 3:
+            expected_memories.extend(memory_rows(snapshot, private + public_records))
+        memories += private
+        shared += public_records
+        rounds.append(batch)
 
+    verify_memories(db, debate.debate_id, expected_memories)
     finished = debate.status == "completed"
     if ((finished and not rounds) or (chaired and finished != (len(rounds) == 2))
             or (decision and bool(decision.stop_reason) != finished)):
@@ -139,5 +156,7 @@ def restore_rounds(db, debate, runtime):
     for agent, _ in runtime.agents:
         agent.session.turns.extend(histories[agent.profile.agent_id])
     runtime.completed = published
+    runtime._private_memories = memories
+    runtime._shared_memories = shared
     runtime.next_round = len(rounds) + 1
     return tuple(rounds), plan, finished

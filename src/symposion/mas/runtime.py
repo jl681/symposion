@@ -1,6 +1,7 @@
 """Schedule synchronous debate rounds over private philosopher sessions."""
 
 from dataclasses import dataclass, replace
+from functools import partial
 from http.client import HTTPException
 from time import monotonic
 from uuid import uuid4
@@ -12,9 +13,17 @@ from symposion.domain.profile import AgentProfile
 from symposion.agent.tool_registry import ToolRegistry, tools_for
 from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
+from symposion.mas.belief_versions import BeliefVersion
 from symposion.mas.context import AgentContext
+from symposion.mas.context_budget import AnswerView, ContextBudget, memory_options, pack_memory
 from symposion.mas.events import EventSink, RuntimeEvents
+from symposion.mas.memory import MemoryRecord
 from symposion.mas.ownership import MemoryAccess
+from symposion.mas.private_memory import extract_private_memories
+from symposion.mas.retrieval import (
+    RetrievalScope, build_scope, current_private, visible_private, visible_shared,
+)
+from symposion.mas.shared_memory import extract_shared_memories
 from symposion.mas.messages import (
     AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
 )
@@ -95,7 +104,7 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None
 
 
 def _execute_stage(agent, actions, context, *, trace, script, peer_understanding, dialogue_acts,
-                   beliefs, commit, events=None) -> tuple[StageResult, Turn | None]:
+                   beliefs, commit, events=None, prepare_answer=None) -> tuple[StageResult, Turn | None]:
     """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
     question, stage = context.question, context.stage
@@ -143,6 +152,9 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
                                       trace=trace, scripted=script is not None)
                 if events:
                     events.emit("dialogue_act.selected", agent_id=key)
+        # Only the answer uses the window. Keep the round's original delivery for commit.
+        if prepare_answer is not None:
+            context = prepare_answer(key, context, reading=reading, revision=revision)
         turn = agent.session.prepare_turn(
             question, agent.corpus, meter, trace=trace, script=script,
             task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
@@ -156,6 +168,9 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
     elapsed = round((monotonic() - start) * 1000, 2)
     metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy(),
                    correction_count=len(corrections), rejection_count=rejections)
+    if context.answer_view:
+        view = context.answer_view
+        metrics["context"] = dict(memory_options(view.budget), memory_chars=len(view.memory_json))
     if context.fixed_passage_ids:
         metrics["fixed_passage_ids"] = list(context.fixed_passage_ids)
     if agent.session.registry.named("answer").action is StructuredAnswer:
@@ -200,6 +215,11 @@ class RoundResult:
     def complete(self):
         return all(r.answer is not None and r.error is None for r in self.results)
 
+    def memory_updates(self, access: MemoryAccess, previous_private: tuple[MemoryRecord, ...]):
+        """Use the same per-round changes for live publication and checkpoint replay."""
+        history = extract_private_memories(access, self, previous_private)
+        return history[len(previous_private):], extract_shared_memories(access)
+
 
 def _publication(context, result, recipient, structured):
     """Project a contribution onto its public fields, excluding private stage data."""
@@ -224,6 +244,7 @@ def _publication(context, result, recipient, structured):
         body=body, passage_ids=answer.citations, target_message_id=target.id if target else None,
         argument=answer.argument if structured else None,
         target_refs=answer.target_refs if structured else (),
+        endorsed_refs=answer.endorsed_refs if structured else (),
         act=result.decision.act if result.decision else None,
     )
 
@@ -232,7 +253,8 @@ class OrchestrationRuntime:
     """One debate. The topology selects stages and recipients and decides when to stop."""
 
     def __init__(self, question, participants, client, *, topology, structured=False, trace=False,
-                 checkpoint=None, resume=False, exchange_options=None, on_event: EventSink | None = None):
+                 checkpoint=None, resume=False, exchange_options=None, on_event: EventSink | None = None,
+                 context_budget: ContextBudget | None = None):
         if topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown debate topology")
         if topology in ("centralized", "hybrid") and not structured:
@@ -271,8 +293,15 @@ class OrchestrationRuntime:
         self.structured = structured
         self.trace = trace
         self.completed = ()
+        self._private_memories: tuple[MemoryRecord, ...] = ()
+        self._shared_memories: tuple[MemoryRecord, ...] = ()
         self.next_round = 1
         self.failed = False
+        self.context_budget = context_budget
+        if context_budget is not None:
+            if not isinstance(context_budget, ContextBudget):
+                raise ValueError("Expected a debate ContextBudget")
+            exchange_options = dict(exchange_options or {}, context_budget=memory_options(context_budget))
         self.exchange_options = exchange_options
         self.restored = ()
         self.restored_plan = None
@@ -294,6 +323,46 @@ class OrchestrationRuntime:
         """Expose only the last committed snapshot for this user and debate."""
         return MemoryAccess(self.user_id, self.debate_id, self.ids, self.topology,
                             self.next_round, self.completed)
+
+    def shared_memories_for(self, reader: str, *, round_id: int | None = None) -> tuple[MemoryRecord, ...]:
+        """Return visible public evidence by round, never a claim of lasting consensus."""
+        return visible_shared(self.memory_access, reader, self._shared_memories, round_id=round_id)
+
+    def private_memories_for(self, reader: str) -> tuple[MemoryRecord, ...]:
+        """Return the speaker's current commitments and accumulated peer readings."""
+        return current_private(visible_private(self.memory_access, reader, self._private_memories))
+
+    def belief_history_for(self, reader: str, belief_id: str | None = None) -> tuple[BeliefVersion, ...]:
+        """Return the speaker's committed versions, including explicit withdrawals."""
+        records = visible_private(self.memory_access, reader, self._private_memories)
+        return tuple(r for r in records
+                     if isinstance(r, BeliefVersion) and (belief_id is None or r.belief.id == belief_id))
+
+    def retrieval_scope(self, agent_id: str, context: AgentContext, *,
+                        reading: PeerReading | None = None) -> RetrievalScope:
+        """Bind a stage to the scheduled speaker and the last committed memory snapshot."""
+        context.check(self.question, agent_id)
+        return build_scope(self.memory_access, context, self._private_memories,
+                           self._shared_memories, reading=reading)
+
+    def answer_context(self, agent_id: str, context: AgentContext, *, budget: ContextBudget,
+                       reading: PeerReading | None = None, revision: Revision | None = None) -> AgentContext:
+        """Prepare one speaker request from the full delivery, leaving the round intact."""
+        if context.answer_view is not None:
+            raise ValueError("Expected the original stage context")
+        # A window alone needs delivery validation, but no derived memory lookup.
+        if context.controlled or not budget.needs_recall(context.round_id):
+            context.check(self.question, agent_id)
+            scope = build_scope(self.memory_access, context, (), (), reading=reading)
+        else:
+            scope = self.retrieval_scope(agent_id, context, reading=reading)
+        if context.controlled:
+            return context
+        if revision is not None and (reading is None or
+                (revision.trigger_message, revision.trigger_ref) != (reading.message_id, reading.focus_ref)):
+            raise ValueError("Revision does not match the current peer focus")
+        view = AnswerView(context, budget, reading, revision, pack_memory(scope, budget, revision))
+        return replace(context, answer_view=view)
 
     def _check_routes(self, recipients, assignments):
         if self.topology == "hybrid" and self.next_round == 2 and not assignments:
@@ -378,6 +447,8 @@ class OrchestrationRuntime:
             raise RuntimeError("Round commits require in-memory sessions without extraction")
         self.failed = True
         staged = []
+        prepare_answer = (partial(self.answer_context, budget=self.context_budget)
+                          if self.context_budget is not None else None)
         for (agent, actions), context in zip(self.agents, contexts):
             key = context.agent_id
             self.events.emit("agent.started", agent_id=key, stage=stage)
@@ -387,6 +458,7 @@ class OrchestrationRuntime:
                 else:
                     result, turn = _execute_stage(
                         agent, actions, context, trace=self.trace, commit=False, events=self.events,
+                        prepare_answer=prepare_answer,
                         script=script_for(context) if script_for else None,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)
@@ -433,13 +505,20 @@ class OrchestrationRuntime:
         round_id = self.next_round
         sizes = [len(agent.session.turns) for agent, _ in self.agents]
         try:
+            published = previous + tuple(m for m in batch.messages if m is not None)
+            snapshot = MemoryAccess(self.user_id, self.debate_id, self.ids, self.topology,
+                                    round_id + 1, published)
+            private, shared = batch.memory_updates(snapshot, self._private_memories)
+            memories = self._private_memories + private
+            shared_history = self._shared_memories + shared
             for (agent, _), turn in zip(self.agents, turns):
                 agent.session.commit_turn(turn, agent.model, trace=self.trace)
-            published = previous + tuple(m for m in batch.messages if m is not None)
             if self.checkpoint is not None:
                 self.checkpoint.commit(batch, published, beliefs, chair_plan, final,
-                                       self.corpus_fingerprints, self.exchange_options)
+                                       self.corpus_fingerprints, self.exchange_options, private + shared)
             self.completed = published
+            self._private_memories = memories
+            self._shared_memories = shared_history
             self.next_round = round_id + 1
             self.finished = final
             self.failed = False

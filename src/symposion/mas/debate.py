@@ -10,6 +10,7 @@ from symposion.agent.display import display
 from symposion.agent.philosopher import validate_corpus
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.checkpoint import RoundCheckpoint
+from symposion.mas.context_budget import budget_from_config, memory_options
 from symposion.mas.debate_sessions import (
     OPTIONS, configure_sessions, create_checkpoint, open_sessions, restore_options,
 )
@@ -57,6 +58,14 @@ def configure(parser):
     parser.add_argument("question", nargs="?")
     parser.add_argument("--agents", nargs="+", choices=PROFILES)
     parser.add_argument("--topology", choices=["independent", "decentralized", "centralized", "hybrid"])
+    parser.add_argument("--memory", choices=("full", "window", "recall"),
+                        help="Speaker answer context: full history (default), recent rounds, or recent rounds with recall")
+    parser.add_argument("--window-size", type=int, metavar="N",
+                        help="Recent rounds to keep for window and recall (default 1)")
+    parser.add_argument("--max-memory-chars", type=int, metavar="N",
+                        help="Character limit for the recalled JSON array in recall mode (default 2048)")
+    parser.add_argument("--memory-top-k", type=int, metavar="K",
+                        help="Maximum older records in recall mode, excluding active beliefs (default 3)")
     parser.add_argument("--matched-rounds", action="store_true",
                         help="Use two structured turns per speaker, with private self-critique for independent")
     parser.add_argument("--dynamic-termination", action="store_true",
@@ -90,6 +99,8 @@ def main(args):
             restore_options(args, checkpoint, PROFILES)
         else:
             args.provider = args.provider or "deepseek"
+            args.memory = args.memory or "full"
+            vars(args).update(memory_options(budget_from_config(vars(args))))
             args.agents = args.agents or ["epictetus", "epicurus"]
             args.topology = args.topology or "independent"
             if args.question is None:

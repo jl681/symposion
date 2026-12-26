@@ -78,14 +78,17 @@ The [decentralized exchange](33-message-protocol.md) supports three optional pri
 
 Suppose Epictetus completes a response and Epicurus fails. The user may already have seen a completion event for Epictetus. His proposed turn still cannot enter either speaker’s next context. The runtime commits a round only when every speaker succeeds.
 
-![Both speakers propose turns from one snapshot. A failure preserves the previous checkpoint. A successful saved round writes turns, messages and coordination state together before advancing.](diagrams/round-checkpoint.svg)
+![Both speakers propose turns from one snapshot. A failure preserves the previous checkpoint. A successful round saves turns, messages, coordination state and new memories together.](diagrams/round-checkpoint.svg)
 
 A named debate uses **one SQLite transaction per round** in `data/sessions/debates.sqlite3`. This is separate from the single-agent chat store. During execution, each speaker uses an in-memory session. Debate turns do not automatically enter the chat excerpt extractor or its E5 cache.
+
+The [answer context](memory-evolution.md#what-fits-in-the-answer-context) defaults to full history. A speaker can instead receive a window of recent rounds, optionally supplemented by older records with source references. This changes the speaker's answer request only. The runtime retains the complete authorized delivery for routing, publication and recovery.
 
 | Record | What it preserves |
 | --- | --- |
 | Private turns | Each speaker’s answer and metrics, plus private readings, decisions and belief history when enabled. |
 | Routed messages | Publications and assignments with sender, recipients and source references. The Chair plan based on round 1 is saved with round 2. |
+| [Derived memories](memory-evolution.md#saving-a-round) | New private readings and belief versions, plus questions and agreements with links to the public evidence. |
 | Coordination state | Round and stage, corpus fingerprints, exchange options, and any Chair plan or termination decision needed to restore the run. |
 
 On **resume**, the runtime validates the saved configuration and corpora, rebuilds each private session and reconstructs message visibility. It resumes at the next uncommitted round. An interrupted hybrid response round can repeat the Chair call and both speaker turns, with additional API cost.

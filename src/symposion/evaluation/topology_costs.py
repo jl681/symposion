@@ -2,54 +2,16 @@
 
 import json
 from collections import Counter, defaultdict
-from math import isfinite
 from pathlib import Path
 from statistics import median
 
 from symposion.mas.transcript import matched_stages
 
 from . import topology, topology_ablation, topology_fixed, topology_quality
-from .costs import estimate
+from .costs import check_metrics, ratio, totals, validate_rates
 from .reports import write_json
 
 STAGES = ("opening", "chair", "second_round")
-
-
-def _ratio(numerator, denominator):
-    return numerator / denominator if denominator and numerator is not None else None
-
-
-def _total(records, key):
-    values = [m.get(key) for m in records]
-    return None if None in values else sum(values)
-
-
-def totals(records, rates=None):
-    """Preserve unknown counts, including when aggregating whole trials."""
-    result = topology.usage(records)
-    result["cache_hits"] = _total(records, "cache_hits")
-    result["cache_misses"] = _total(records, "cache_misses")
-    inputs, outputs = result["input_tokens"], result["output_tokens"]
-    result["tokens"] = inputs + outputs if None not in (inputs, outputs) else None
-    result["cache_hit_rate"] = _ratio(result["cache_hits"], inputs)
-    result["input_per_call"] = _ratio(inputs, result["llm_calls"])
-    result["estimated_cost"] = estimate(result, rates)
-    return result
-
-
-def _check_metrics(metrics):
-    for key in ("llm_calls", "request_errors", "input_tokens", "output_tokens", "cache_hits", "cache_misses"):
-        value = metrics.get(key)
-        if value is None and key not in ("llm_calls", "request_errors"):
-            continue
-        if type(value) is not int or value < 0:
-            raise ValueError(f"Invalid usage measurement: {key}")
-    elapsed = metrics["llm_ms"]
-    if not isfinite(elapsed) or elapsed < 0 or metrics["request_errors"] > metrics["llm_calls"]:
-        raise ValueError("Invalid elapsed time or request error count")
-    hits, misses, inputs = (metrics.get(k) for k in ("cache_hits", "cache_misses", "input_tokens"))
-    if None not in (hits, misses, inputs) and hits + misses != inputs:
-        raise ValueError("Cache split does not match input tokens")
 
 
 def _stages(rows, trial, config, question, rates):
@@ -72,7 +34,7 @@ def _stages(rows, trial, config, question, rates):
             if (row["round_id"] != number or row["id"] != f"{number}-{agent}" or result["agent_id"] != agent
                     or (result["answer"] is None) == (result["error"] is None)):
                 raise ValueError(f"Invalid author turn in {trial['transcript']}")
-        _check_metrics(metrics)
+        check_metrics(metrics)
         bucket = {"assignment": "chair", "opening": "opening"}.get(stage, "second_round")
         groups[bucket].append(metrics)
     return {stage: totals(metrics, rates) for stage, metrics in groups.items()}
@@ -128,15 +90,15 @@ def cohort(trials, rates):
     stages = {}
     for name in STAGES:
         stage = totals([t["stages"][name] for t in trials], rates)
-        stages[name] = dict(stage, mean_tokens=_ratio(stage["tokens"], n))
+        stages[name] = dict(stage, mean_tokens=ratio(stage["tokens"], n))
     total = totals([t["total"] for t in trials], rates)
     tokens = [t["total"]["tokens"] for t in trials]
     return dict(trials=n, total=total, stages=stages,
-                mean_tokens=_ratio(total["tokens"], n),
+                mean_tokens=ratio(total["tokens"], n),
                 median_tokens=median(tokens) if n and None not in tokens else None,
-                mean_llm_calls=_ratio(total["llm_calls"], n), mean_llm_ms=_ratio(total["llm_ms"], n),
-                mean_cost=_ratio(total["estimated_cost"], n),
-                chair_token_share=_ratio(stages["chair"]["tokens"], total["tokens"]),
+                mean_llm_calls=ratio(total["llm_calls"], n), mean_llm_ms=ratio(total["llm_ms"], n),
+                mean_cost=ratio(total["estimated_cost"], n),
+                chair_token_share=ratio(stages["chair"]["tokens"], total["tokens"]),
                 corrections=sum(t["corrections"] for t in trials),
                 recovered=sum(t["recovered"] for t in trials))
 
@@ -144,10 +106,10 @@ def cohort(trials, rates):
 def _group(trials, rates):
     completed = [t for t in trials if t["completed"]]
     overall = cohort(trials, rates)
-    return dict(completion_rate=_ratio(len(completed), len(trials)),
+    return dict(completion_rate=ratio(len(completed), len(trials)),
                 failure_stages=Counter(t["failure_stage"] for t in trials if not t["completed"]),
-                tokens_per_completion=_ratio(overall["total"]["tokens"], len(completed)),
-                cost_per_completion=_ratio(overall["total"]["estimated_cost"], len(completed)),
+                tokens_per_completion=ratio(overall["total"]["tokens"], len(completed)),
+                cost_per_completion=ratio(overall["total"]["estimated_cost"], len(completed)),
                 all_attempts=overall, completed=cohort(completed, rates),
                 failed=cohort([t for t in trials if not t["completed"]], rates),
                 matched=cohort([t for t in trials if t["matched"]], rates))
@@ -156,9 +118,8 @@ def _group(trials, rates):
 def analyze(run, *, dataset=None, judge=None, rates=None, judge_rates=None):
     if bool(dataset) != bool(judge) or (judge_rates and not judge):
         raise ValueError("Supply --dataset and --judge together for judge and quality comparisons")
-    for prices in (rates, judge_rates):
-        if prices is not None and (len(prices) != 3 or not all(isfinite(v) and v >= 0 for v in prices)):
-            raise ValueError("Expected three finite nonnegative rates per million tokens")
+    validate_rates(rates)
+    validate_rates(judge_rates)
     config, trials, blocks = _read_run(run, rates)
     groups = {name: _group([t for t in trials if t["topology"] == name], rates)
               for name in topology.TOPOLOGIES}
@@ -186,11 +147,11 @@ def analyze(run, *, dataset=None, judge=None, rates=None, judge_rates=None):
             arm = [t for t in trials if t["topology"] == name]
             for category, rows in (("all_attempts", arm), ("matched", [t for t in arm if t["matched"]])):
                 total = totals([t["standalone"] for t in rows], rates)
-                group[category]["standalone_mean_tokens"] = _ratio(total["tokens"], len(rows))
+                group[category]["standalone_mean_tokens"] = ratio(total["tokens"], len(rows))
     if judge:
         quality, pairs, attempts = topology_quality.analyze_with_attempts(dataset, judge, run)
         for row in attempts:
-            _check_metrics(row["metrics"])
+            check_metrics(row["metrics"])
         report["judge"] = dict(provider=quality["judge"]["provider"], model=quality["judge"]["judge_model"],
                                rates_per_million=judge_rates, valid=quality["judge"]["valid"],
                                total=totals([r["metrics"] for r in attempts], judge_rates),

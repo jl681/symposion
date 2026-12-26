@@ -59,13 +59,14 @@ class Criterion:
 
     groups: dict[str, set[str]]
     guidance: str
+    anchors: tuple[str, str, str] | None = None
 
     @property
     def allowed(self):
         return set.union(*self.groups.values())
 
     def schema(self, name):
-        levels = " ".join(f"{i} = {text}" for i, text in enumerate(ANCHORS[name]))
+        levels = " ".join(f"{i} = {text}" for i, text in enumerate(self.anchors or ANCHORS[name]))
         properties = {
             "score": {"type": "integer", "enum": [0, 1, 2]},
             "reason": {"type": "string", "description": "Briefly justify the score in Chinese using the cited evidence."},
@@ -110,6 +111,10 @@ class Rubric:
     def grading_tool(self):
         return tool("grade", "Score each requested dimension independently using only this sample.",
                     {key: rule.schema(key) for key, rule in self.criteria.items()})
+
+    def validate_response(self, grades):
+        """Normalize a provider response to the validated checkpoint representation."""
+        return self.validate(grades)
 
     def validate(self, grades):
         """Bind validated tool arguments to local identifiers outside the model output."""

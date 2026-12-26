@@ -1,0 +1,283 @@
+{
+  "dataset": "debate_memory_v1",
+  "debates": [
+    {
+      "id": "pain",
+      "question": "Can a person in lasting pain live well?",
+      "rounds": [
+        {
+          "agreement": "Pain and impaired judgment are distinct.",
+          "epictetus": {
+            "claim": "Choice always remains free.",
+            "premise": "Illness obstructs the body.",
+            "issue": "Does sedation remove the capacity for choice?"
+          },
+          "epicurus": {
+            "claim": "Relief can coexist with illness.",
+            "premise": "Long illnesses can leave intervals of pleasure.",
+            "issue": "Does relief require pain to end completely?"
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "Choice remains free while judgment is intact.",
+            "operation": "narrow",
+            "premise": "Even in lasting pain, relief may come in intervals.",
+            "issue": "Is relief sufficient for happiness?",
+            "reading": "Intervals of relief are possible in lasting pain.",
+            "qualification": "Only when distress occasionally recedes."
+          },
+          "epicurus": {
+            "claim": "Physical impairment can affect agency.",
+            "premise": "Sedation can impair judgment and remove choice.",
+            "issue": "Does impaired judgment rule out pleasure?",
+            "reading": "The distinction concerns bodily obstacles and free choice."
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "The limit of agency needs an example.",
+            "premise": "Sedation obstructs judgment as well as the body.",
+            "issue": "Can a sleeping person be responsible?",
+            "reading": "Sedation may remove choice by impairing judgment."
+          },
+          "epicurus": {
+            "claim": "A respite can matter without a cure.",
+            "premise": "Intervals of relief can change the quality of lasting pain.",
+            "issue": "How long must each respite last?",
+            "reading": "Intermittent relief leaves the illness in place."
+          }
+        }
+      ],
+      "probes": [
+        {
+          "id": "D01", "category": "joint_agreement", "after": 2, "speaker": "epictetus", "current": 2,
+          "required": ["issue/1-epictetus/q1", "agreement/1-epictetus/p2"], "relevant": [],
+          "why": "Sedation tests the original question and the precise distinction both speakers endorsed."
+        },
+        {
+          "id": "D02", "category": "issue_attribution", "after": 2, "speaker": "epicurus", "current": 1,
+          "required": ["issue/1-epicurus/q1"], "relevant": [],
+          "why": "The speaker asked whether complete relief is necessary. The peer's question addressed agency."
+        },
+        {
+          "id": "D03", "category": "qualified_reading", "after": 3, "speaker": "epictetus", "current": 2,
+          "required": ["peer_reading/2-epictetus", "issue/1-epicurus/q1"], "relevant": ["issue/2-epictetus/q1"],
+          "why": "Recover the earlier exception about intermittent relief and the question it qualifies. Sufficiency for happiness is also relevant."
+        },
+        {
+          "id": "D04", "category": "inference_focus", "after": 3, "speaker": "epicurus", "focus": "i1", "current": 1,
+          "required": ["issue/1-epictetus/q1", "agreement/1-epictetus/p2"], "relevant": ["peer_reading/2-epicurus"],
+          "why": "The new inference connects bodily obstacles and choice. Both endorsements matter, alongside the reader's early interpretation."
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "question": "如何看待社交平台上的关注度？",
+      "rounds": [
+        {
+          "epictetus": {
+            "claim": "应当放弃对关注度的追求。",
+            "premise": "点赞数量不由自己决定。",
+            "issue": "收入依赖关注度时能否放弃平台？"
+          },
+          "epicurus": {
+            "claim": "减少焦虑比获得更多点赞重要。",
+            "premise": "反复查看数字加重焦虑。",
+            "issue": "如何区分谋生需要和虚荣？"
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "我撤回必须放弃平台的主张。",
+            "operation": "retract",
+            "premise": "放弃平台可能让创作者失去谋生收入。",
+            "issue": "怎样制定工作计划？",
+            "reading": "查看点赞数量会加重焦虑。",
+            "qualification": "仅限于反复查看。"
+          },
+          "epicurus": {
+            "claim": "应该为获取反馈设限。",
+            "premise": "谋生需要和虚荣需要分开判断。",
+            "issue": "减少焦虑需要删除账号吗？",
+            "reading": "能够决定的是行为，不能决定点赞数量。"
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "可以选择每天固定时间查看反馈。",
+            "premise": "点赞数量不由自己决定，但查看时间可控。",
+            "issue": "固定时间是否合适？",
+            "reading": "需要区分谋生和虚荣。"
+          },
+          "epicurus": {
+            "claim": "应当减少查看频率。",
+            "premise": "反复查看点赞数据会产生焦虑。",
+            "issue": "每天可以查看几次？",
+            "reading": "不能忽略收入依赖平台的创作者。"
+          }
+        }
+      ],
+      "probes": [
+        {
+          "id": "D05", "category": "withdrawal", "after": 2, "speaker": "epictetus", "current": null,
+          "required": ["issue/1-epicurus/q1"], "relevant": ["issue/1-epictetus/q1"],
+          "why": "The original income constraint remains relevant even though the speaker withdrew the recommendation to quit."
+        },
+        {
+          "id": "D06", "category": "chinese_overlap", "after": 2, "speaker": "epicurus", "current": 1,
+          "required": ["issue/1-epictetus/q1"], "relevant": ["issue/1-epicurus/q1"],
+          "why": "Both the income constraint and the distinction between need and vanity apply."
+        },
+        {
+          "id": "D07", "category": "qualified_reading", "after": 3, "speaker": "epictetus", "current": null,
+          "required": ["peer_reading/2-epictetus"], "relevant": ["issue/2-epicurus/q1"],
+          "why": "The earlier interpretation qualifies the anxiety claim by frequency. The account deletion question offers another remedy."
+        },
+        {
+          "id": "D08", "category": "reader_attribution", "after": 3, "speaker": "epicurus", "current": 1,
+          "required": ["peer_reading/2-epicurus"], "relevant": [],
+          "why": "The reader's own prior interpretation distinguishes control of actions from control of likes."
+        }
+      ]
+    },
+    {
+      "id": "duty",
+      "question": "When is loyalty justified?",
+      "rounds": [
+        {
+          "epictetus": {
+            "claim": "Duties depend on the relationship.",
+            "premise": "A friend can demand discretion.",
+            "issue": "May I conceal wrongdoing to protect a companion?"
+          },
+          "epicurus": {
+            "claim": "Trust sustains friendship.",
+            "premise": "A promise of silence creates expectations.",
+            "issue": "What is the price of betrayal?"
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "A sale needs a separate analysis.",
+            "premise": "The market price of an antique is uncertain.",
+            "issue": "Who owns the antique?",
+            "reading": "Secrecy can maintain trust."
+          },
+          "epicurus": {
+            "claim": "Personal ties can conflict with fairness.",
+            "premise": "Hiding a friend's misconduct may harm an innocent colleague.",
+            "issue": "Is public blame proportionate?",
+            "reading": "Special obligations can arise from friendship."
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "Silence can injure an innocent party.",
+            "premise": "Concealing wrongdoing might protect a friend.",
+            "issue": "What is the cost of honesty?",
+            "reading": "Misconduct can shift blame to a colleague."
+          },
+          "epicurus": {
+            "claim": "A separate example concerns charity.",
+            "premise": "Anonymous donations reduce vanity.",
+            "issue": "Should gifts be public?",
+            "reading": "Ownership matters in a sale."
+          }
+        }
+      ],
+      "probes": [
+        {
+          "id": "D09", "category": "paraphrase", "after": 2, "speaker": "epictetus", "current": 1,
+          "required": ["issue/1-epictetus/q1"], "relevant": [],
+          "why": "Hiding a friend's misconduct paraphrases concealing wrongdoing to protect a companion."
+        },
+        {
+          "id": "D10", "category": "incidental_overlap", "after": 2, "speaker": "epicurus", "current": 1,
+          "required": [], "relevant": [],
+          "why": "The market price of an antique is unrelated to the metaphorical price of betrayal."
+        },
+        {
+          "id": "D11", "category": "no_hit", "after": 3, "speaker": "epictetus", "current": 1,
+          "required": [], "relevant": [],
+          "why": "None of the earlier records discuss anonymous gifts or vanity."
+        },
+        {
+          "id": "D12", "category": "same_local_id", "after": 3, "speaker": "epicurus", "current": 1,
+          "required": ["issue/1-epictetus/q1"], "relevant": ["peer_reading/2-epicurus"],
+          "why": "Only the first q1 from Epictetus concerns hiding misconduct. The second q1 asks about property."
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "question": "What makes a city just?",
+      "rounds": [
+        {
+          "epictetus": {
+            "claim": "The law should bind its authors.",
+            "premise": "Rulers must be accountable.",
+            "issue": "Can public safety justify surveillance?"
+          },
+          "epicurus": {
+            "claim": "Libraries preserve public records.",
+            "premise": "Archives need secure storage.",
+            "issue": "Who should fund libraries?"
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "Oversight needs limits.",
+            "premise": "Police authority requires oversight.",
+            "issue": "What limits apply to police authority?",
+            "reading": "The speaker lists public safety, surveillance, police authority, limits, privacy, oversight and accountability as unrelated shelf headings in a proposed municipal library archive. The proposal concerns only the cost of cataloguing these headings and the salaries of the librarians who will maintain the archive over the coming decade.",
+            "qualification": "The catalogue title says nothing about whether surveillance is justified."
+          },
+          "epicurus": {
+            "claim": "Unchecked monitoring can cause fear.",
+            "premise": "Public safety cannot justify surveillance without limits on police authority.",
+            "issue": "Does surveillance require oversight?",
+            "reading": "Accountability constrains government."
+          }
+        },
+        {
+          "epictetus": {
+            "claim": "Oversight requires public reasons.",
+            "premise": "A city should explain why it funds libraries.",
+            "issue": "Who should examine the accounts?",
+            "reading": "Public safety alone cannot justify surveillance."
+          },
+          "epicurus": {
+            "claim": "Fear can be reduced through clear limits.",
+            "premise": "Police surveillance needs limits on authority and independent oversight.",
+            "issue": "How should officials report abuses?",
+            "reading": "Police oversight requires public reasons."
+          }
+        }
+      ],
+      "probes": [
+        {
+          "id": "D13", "category": "long_distractor", "after": 2, "speaker": "epictetus", "current": 1,
+          "required": ["issue/1-epictetus/q1"], "relevant": [],
+          "why": "The short surveillance question is on topic. The longer reading contains the same words as library catalogue entries."
+        },
+        {
+          "id": "D14", "category": "recent_only", "after": 2, "speaker": "epicurus", "current": 1,
+          "required": [], "relevant": ["issue/2-epictetus/q1"],
+          "why": "The question about police authority is already in the current peer graph. The older question concerns surveillance and does not specify police powers."
+        },
+        {
+          "id": "D15", "category": "budget_backfill", "after": 3, "speaker": "epictetus", "current": 1,
+          "required": ["issue/2-epictetus/q1", "issue/2-epicurus/q1"], "relevant": ["peer_reading/3-epictetus", "issue/1-epictetus/q1"],
+          "why": "Oversight and limits on authority are both at issue. A long but unrelated catalogue can compete for a slot."
+        },
+        {
+          "id": "D16", "category": "issue_attribution", "after": 3, "speaker": "epicurus", "current": 1,
+          "required": ["issue/1-epicurus/q1"], "relevant": [],
+          "why": "The speaker asked about funding the library. The peer's private catalogue interpretation is off limits."
+        }
+      ]
+    }
+  ]
+}

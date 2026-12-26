@@ -126,7 +126,7 @@ class MemoryAccess:
                                              or m.round_id < record.round_id)))}
 
     def can_publish(self, actor: str, record: Ownership) -> bool:
-        """Only the runtime may record shared conclusions from published evidence."""
+        """Authorize metadata only. MemoryRecord verifies the claims and endorsements."""
         if (record.scope is not Scope.DEBATE or actor != "@runtime"
                 or record.author_id != actor or not self._current(record)
                 or not record.source_ids or self.topology == "independent"):

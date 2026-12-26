@@ -10,8 +10,7 @@ from pathlib import Path
 from symposion.instrumentation import Meter
 from symposion.models.client import ENDPOINTS, ModelClient
 
-from .reports import write_json
-from .topology import usage
+from .reports import usage, write_json
 from .topology_rubric import BASE_FIELDS, RUBRIC_VERSION, VIEWS, samples
 
 SYSTEM = """You are a blind evaluator of philosophical arguments. Return one JSON object matching the supplied schema.
@@ -93,7 +92,7 @@ def decode_grade(response, rubric):
         data = json.loads(message["content"], object_pairs_hook=_unique_fields)
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError("Expected one complete JSON grade") from exc
-    return rubric.validate(data)
+    return rubric.validate_response(data)
 
 
 def grade(client, rubric, request, *, repair=False):
@@ -104,9 +103,10 @@ def grade(client, rubric, request, *, repair=False):
         groups = {name: {group: sorted(ids) for group, ids in rule.groups.items()}
                   for name, rule in rubric.criteria.items()}
         system, user = request["messages"]
+        scope = ("A peer ID must be a selected target even when other peer nodes are visible."
+                 if rubric.view in VIEWS else "Respect the listed targets even when other nodes are visible.")
         reminder = ("\nReturn the complete JSON grade. For each dimension choose ONE exact "
-                    "ID from EACH group below. No other IDs are allowed. A peer ID must be "
-                    "a selected target even when other peer nodes are visible.\n" + json.dumps(groups))
+                    f"ID from EACH group below. No other IDs are allowed. {scope}\n" + json.dumps(groups))
         request = dict(request, messages=[dict(system, content=system["content"] + reminder), user])
         row["repair"] = "reference_groups_v1"
     try:

@@ -147,12 +147,15 @@ class Session:
                 raise ValueError("Supply the inbox through AgentContext only")
         if task_intent is not None and not self.agentic:
             raise ValueError("Task intent requires an agentic session")
-        history = select_history(self.turns, self.window_size)
+        window_size = self.window_size
+        if agent_context is not None:
+            window_size = agent_context.history_window(window_size)
+        history = select_history(self.turns, window_size)
         total = len(self.turns)
         omitted = total - len(history)
         if trace:
             selected = f"{omitted + 1}-{total}" if history else "none"
-            strategy = "full" if self.window_size is None else f"window({self.window_size})"
+            strategy = "full" if window_size is None else f"window({window_size})"
             print(f"Memory: {strategy} | completed: {total} | selected: {selected} | omitted: {omitted}")
         memories = ()
 

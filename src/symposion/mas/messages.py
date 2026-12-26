@@ -77,12 +77,13 @@ class DebateMessage(MessageEnvelope):
     target_refs: tuple[str, ...] = ()
     argument: Argument | None = None
     act: DialogueAct | None = None
+    endorsed_refs: tuple[str, ...] = ()
 
     def __post_init__(self):
         super().__post_init__()
         if self.kind is MessageKind.ASSIGNMENT or self.sender_id == "chair":
             raise ValueError("Expected a participant contribution")
-        for field in ("passage_ids", "target_refs"):
+        for field in ("passage_ids", "target_refs", "endorsed_refs"):
             values = getattr(self, field)
             if not isinstance(values, (tuple, list)) or any(
                     not isinstance(v, str) or not v.strip() for v in values):
@@ -114,6 +115,7 @@ class DebateMessage(MessageEnvelope):
                 not isinstance(self.target_message_id, str) or not self.target_message_id.strip()):
             raise ValueError("A response must target an earlier message")
         if self.argument is not None:
+            self.argument.validate_endorsements(self.endorsed_refs)
             if self.body != self.argument.render():
                 raise ValueError("Structured message body must match the rendered argument")
             if self.passage_ids != self.argument.passage_ids:
@@ -124,6 +126,8 @@ class DebateMessage(MessageEnvelope):
                 raise ValueError("A structured response must target a node or inference")
         elif self.target_refs:
             raise ValueError("Target references require a structured argument")
+        elif self.endorsed_refs:
+            raise ValueError("Endorsements require a structured argument")
 
     @staticmethod
     def response_policy(inbox):

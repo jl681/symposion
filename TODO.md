@@ -2,7 +2,7 @@
 
 ## 02.6.5 · Architecture Cleanup
 
-P0 and 02.UI are complete. Resume 02.7.3.1 Memory Schema & Provenance. See [plan](plan.md) for scope and checks.
+P0, 02.UI and 02.7 are implemented. The [memory pilot](docs/evaluation.md#debate-memory-cost-and-effectiveness) has two fully graded speaker turns for one question. Keep the full-history default. See [plan](plan.md) for scope and checks.
 
 - [x] **P0 · 02.6.5.1** Extracted [shared fixtures](tests/fixtures/) and split topology and structured exchange tests. All 313 tests passed.
 - [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
@@ -108,7 +108,7 @@ P0 and 02.UI are complete. Resume 02.7.3.1 Memory Schema & Provenance. See [plan
 
 ## 02.7 · MAS Memory
 
-Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are complete. Keep fresh runs isolated by default. See [plan](plan.md).
+Fresh runs stay isolated by default. Explicit resume restores committed state. See [plan](plan.md).
 
 - [x] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
 - [x] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Commit private turns and public round state in one transaction. Restore only committed rounds and matching private histories on explicit resume.
@@ -117,14 +117,34 @@ Start only after **02.5 Hybrid Debate** and **02.6 Topology Evaluation** are com
   - [x] **02.7.2.3** Commit [atomic round checkpoints](src/symposion/mas/checkpoint.py) across all four topologies.
   - [x] **02.7.2.4** Restore [runtime state](src/symposion/mas/restoration.py) from committed rounds with explicit resume.
   - [x] **02.7.2.5** Integrate CLI resume and restart tests.
-- [ ] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
-  - [ ] **02.7.3.1 · Memory Schema & Provenance** — Reuse Ownership to distinguish speaker, subject and reader. Link each record to its round, source message and argument reference where applicable.
-  - [ ] **02.7.3.2 · Private Memory Extraction** — Derive private records from existing Belief and PeerReading data without extra model calls. Keep peer interpretations separate from personal commitments.
-  - [ ] **02.7.3.3 · Memory Versioning & Updates** — Apply Revision to a stable belief ID. Link changed versions to their predecessors and triggers, preserve history on withdrawal and avoid duplicate versions on retain.
-  - [ ] **02.7.3.4 · Shared Memory & Agreement Validation** — Track public questions as issues. Require explicit public endorsement of the same claim from every speaker before recording agreement.
-  - [ ] **02.7.3.5 · Transactional Memory Integration** — Commit derived records with the round checkpoint. Verify rollback, visibility and duplicate-free resume.
-- [ ] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Inject only authorized memories into AgentContext and check Inbox boundaries.
-- [ ] **02.7.5 · Evaluation** — Test restart, fresh-run isolation, cross-user and cross-agent leakage, attribution and stale beliefs. Compare continuity and cost against the in-memory baseline.
+- [x] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
+  - [x] **02.7.3.1 · Memory Schema & Provenance** — [Memory records](src/symposion/mas/memory.py) reuse Ownership and resolve each argument reference within its authorized source message. [Tests](tests/test_debate_memory.py) cover attribution, round boundaries and visibility.
+  - [x] **02.7.3.2 · Private Memory Extraction** — [Extract](src/symposion/mas/private_memory.py) active beliefs and private readings without extra model calls. [Tests](tests/test_private_memory.py) cover provenance, attribution, withdrawal and isolation. Resume rebuilds the view from committed turns.
+  - [x] **02.7.3.3 · Memory Versioning & Updates** — [Version](src/symposion/mas/belief_versions.py) each commitment under its original belief ID. Link changes to the previous version and peer focus. [Tests](tests/test_belief_versions.py) cover retention, withdrawal, isolation, failed commits and resume.
+  - [x] **02.7.3.4 · Shared Memory & Agreement Validation** — [Derive](src/symposion/mas/shared_memory.py) issues from published questions and agreements from unanimous, exact endorsements in one round. [Tests](tests/test_shared_memory.py) cover access, partial rounds, legacy checkpoints and resume.
+  - [x] **02.7.3.5 · Transactional Memory Integration** — [Store](src/symposion/mas/memory_checkpoint.py) new records in the round transaction. [Tests](tests/test_memory_checkpoint.py) cover atomic rollback, validated replay and legacy rounds.
+- [x] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Include authorized memories reconstructed from legacy rounds. Inject only authorized memories into AgentContext and check Inbox boundaries.
+  - [x] **02.7.4.1 · Retrieval Scope & Query** — Limit candidates to the speaker's committed view and form the query from visible material.
+  - [x] **02.7.4.2 · Memory Selection & Ranking** — [Select](src/symposion/mas/ranking.py) attributed history separately from active beliefs. Use source links, topical overlap and publication rounds. Return no history when evidence is weak.
+  - [x] **02.7.4.3 · Context Budget & Injection** — [Limit the speaker's request](src/symposion/mas/context_budget.py) to recent rounds plus complete, attributed memories on demand. [Request tests](tests/test_context_budget.py) cover attribution, budget limits, corrections and evidence boundaries.
+  - [x] **02.7.4.4 · Runtime Integration & Regression Tests** — [Run the three modes](docs/cli-reference.md#debate-memory) through the shared CLI and API runner. [Tests](tests/test_debate_context.py) check actual requests, correction, progress assessment and restart parity for four topologies.
+- [x] **02.7.5 · Memory Isolation & Evaluation** — Verify access first, then evaluate retrieval, continuity and cost.
+  - [x] **02.7.5.1 · Memory Isolation Evaluation** — [Check isolation offline](docs/cli-reference.md#memory-isolation-evaluation) across users, debates, agents, topologies, committed rounds and restarts. [Fault injection tests](tests/test_memory_isolation.py) verify detection of leaks and missing controls.
+  - [x] **02.7.5.2 · Retrieval Dataset & Evaluation** — [Measure retrieval and packing](docs/evaluation.md#debate-memory-retrieval) on 16 synthetic probes. Trace misses by stage and check current beliefs, authorization, attribution and no-hit controls.
+  - [x] **02.7.5.3 · Fixed Debate Prefix & Ablation** — [Compare three answer contexts](docs/evaluation.md#fixed-debate-prefix-and-memory-ablation) on four frozen speaker turns. Recorded 11 valid answers in 12 trials and verified that resume skips all recorded trials.
+  - [x] **02.7.5.4 · Memory-aware Blind Judge** — [Grade each answer](docs/evaluation.md#memory-aware-blind-judge) against the same authorized history. The first pilot graded 7 of 11 candidates. Separate current and source references in new requests and retain all attempts.
+  - [x] **02.7.5.5 · Cost & Effectiveness Analysis** — [Analyze saved runs offline](docs/cli-reference.md#debate-memory-costs). Pair grades with token usage and latency, count corrections and failures, and report judge attempts separately.
+
+
+### Deferred · MAS memory evaluation follow-ups
+
+- [x] Verify the [paired evidence format](docs/cli-reference.md#debate-memory-judge) on the four rejected 02.7.5.4 samples. P04 full passed. P03 still failed on memory relevance across all three conditions. The original seven grades remain intact.
+- [ ] Add offline fixtures for missing, malformed and out-of-scope current and older references in 02.7.5.4. Record a diagnostic code for the failed slot without storing rejected completions or accepting invalid evidence. Keep the P03 results unchanged.
+- [ ] Replicate 02.7.5.5 across more questions and repetitions with one judge format. Meter initial and correction requests separately. Inspect P04's distinction between labeling an interpretation and supporting it with a passage. Keep historical grades and missing pairs visible.
+
+- [ ] Investigate the P01 full correction failure in 02.7.5.3. Use an offline fixture to check copying the exact provisional statement into an eligible node and expansion of `$revision`. Keep the original failure in the evaluation denominator.
+
+- [ ] Replace the conditional E5 reranking experiment with a comparison of authorized lexical and semantic candidates. D09 had no lexical candidate to rerank. Check ambiguous overlap (D10) and long distractors (D13, D15) alongside paraphrase recall. Add independently reviewed, held-out cases before drawing broader conclusions. Preserve the offline baseline for 02.7.5.3.
 
 ### Deferred · Single Agent Memory Ownership
 

@@ -75,7 +75,7 @@ class BeliefTests(unittest.TestCase):
         self.assertNotIn("$revision", events[2].message.body)
         retry = self.client.complete.call_args_list[12].args[0]
         fields = retry["tools"][0]["function"]["parameters"]["properties"]
-        self.assertEqual(set(fields), {"nodes", "warrant", "target_refs"})
+        self.assertEqual(set(fields), {"nodes", "warrant", "target_refs", "endorsed_refs"})
         self.assertEqual(events[2].message.argument.inferences[0].premises, ("p1",))
         self.assertEqual(changed.source_message, "2-epictetus")
         self.assertEqual(events[2].result.metrics["correction_count"], 1)

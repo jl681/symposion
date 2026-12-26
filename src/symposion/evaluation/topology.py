@@ -11,7 +11,7 @@ from pathlib import Path
 from symposion.agent.dialogue import STEPS
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.evaluation import topology_ablation, topology_fixed
-from symposion.evaluation.reports import write_json
+from symposion.evaluation.reports import usage, write_json
 from symposion.instrumentation import BudgetedClient
 from symposion.knowledge.corpus import Corpus
 from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION
@@ -58,16 +58,6 @@ def run_trial(question, topology, participants, client, *, controlled=False, sha
         openings, plan, replies = run_chaired(question, participants, client, topology=topology,
                                              shared_plan=shared_plan)
     return two_round_rows(openings, plan, replies, topology=topology, **metadata)
-
-
-def usage(metrics):
-    def total(key):
-        values = [m[key] for m in metrics]
-        return None if None in values else sum(values)
-
-    return dict(llm_calls=total("llm_calls"), request_errors=total("request_errors"),
-                input_tokens=total("input_tokens"), output_tokens=total("output_tokens"),
-                llm_ms=round(total("llm_ms"), 2))
 
 
 def measure(rows):

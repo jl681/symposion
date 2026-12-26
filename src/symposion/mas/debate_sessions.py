@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from symposion.mas.checkpoint import RoundCheckpoint
+from symposion.mas.context_budget import MEMORY_OPTIONS, budget_from_config, memory_options
 from symposion.mas.storage import DebateStore, StoredParticipant
 from symposion.models.client import ENDPOINTS
 from symposion.paths import ROOT
@@ -10,7 +11,7 @@ from symposion.paths import ROOT
 
 FLAGS = ("matched_rounds", "dynamic_termination", "belief_revision", "dialogue_acts",
          "peer_understanding", "structured_arguments", "live")
-OPTIONS = ("provider", "model", "min_rounds", "max_rounds", *FLAGS)
+OPTIONS = ("provider", "model", "min_rounds", "max_rounds", *FLAGS, *MEMORY_OPTIONS)
 
 
 def configure_sessions(parser):
@@ -32,8 +33,9 @@ def open_sessions(args):
     if args.transcript and args.transcript.resolve() == path.resolve():
         raise ValueError("Use separate database and transcript paths")
     if args.list_sessions:
-        if any(getattr(args, key) for key in (*OPTIONS, "agents", "question", "topology",
-                                              "directory", "transcript", "trace", "metrics")):
+        if any(getattr(args, key) is not None and getattr(args, key) is not False
+               for key in (*OPTIONS, "agents", "question", "topology",
+                           "directory", "transcript", "trace", "metrics")):
             raise ValueError("--list-sessions only accepts --session-db")
         if not path.exists():
             print("No saved debates.")
@@ -52,18 +54,22 @@ def open_sessions(args):
 
 
 def validate_config(config):
+    if set(config) == set(OPTIONS).difference(MEMORY_OPTIONS):
+        config = dict(config, **memory_options(None))
     if (set(config) != set(OPTIONS) or any(type(config[k]) is not bool for k in FLAGS)
             or not isinstance(config["provider"], str) or config["provider"] not in ENDPOINTS
             or not isinstance(config["model"], str)
             or any(config[k] is not None and type(config[k]) is not int
                    for k in ("min_rounds", "max_rounds"))):
         raise ValueError("Missing or invalid saved CLI configuration")
+    if any(config[k] != v for k, v in memory_options(budget_from_config(config)).items()):
+        raise ValueError("Missing effective memory limits in saved configuration")
+    return config
 
 
 def restore_options(args, checkpoint, profiles):
     debate = checkpoint.debate
-    config = debate.config
-    validate_config(config)
+    config = validate_config(debate.config)
     if config["live"] and not args.live and debate.status != "completed":
         raise ValueError("Continuing this live session requires --live")
     agents = [p.profile.agent_id for p in debate.participants]

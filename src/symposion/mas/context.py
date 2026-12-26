@@ -1,9 +1,13 @@
 """Immutable, recipient-specific input for one philosopher's debate stage."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 from symposion.mas.response import DebateResponse
 from symposion.mas.messages import AssignmentMessage, DebateMessage, Message, MessageKind, supporting_claims
+
+if TYPE_CHECKING:
+    from symposion.mas.context_budget import AnswerView
 
 
 @dataclass(frozen=True)
@@ -15,6 +19,7 @@ class AgentContext:
     inbox: tuple[Message, ...] = ()
     fixed_passage_ids: tuple[str, ...] = ()
     controlled: bool = False
+    answer_view: "AnswerView | None" = field(default=None, repr=False)
 
     def __post_init__(self):
         if not all(isinstance(s, str) and s.strip() for s in (self.question, self.agent_id)):
@@ -23,12 +28,22 @@ class AgentContext:
             raise ValueError("Expected a positive round ID")
         object.__setattr__(self, "inbox", tuple(self.inbox))
         object.__setattr__(self, "fixed_passage_ids", tuple(self.fixed_passage_ids))
+        view = self.answer_view
+        if view is not None:
+            if self.controlled or replace(self, answer_view=None) != view.original:
+                raise ValueError("Answer view does not match the original delivery")
+            return
         if self.controlled and not self.fixed_passage_ids:
             raise ValueError("Controlled responses require fixed evidence")
+        # The communication experiment controls only round two. Memory replay
+        # also fixes evidence for later peer responses, with normal act rules.
+        peer_replay = (self.round_id > 2 and not self.controlled and self.stage == "response"
+                       and self.inbox and not self.assignment)
         if self.fixed_passage_ids and (
-                self.round_id != 2 or len(set(self.fixed_passage_ids)) != len(self.fixed_passage_ids)
+                (self.round_id != 2 and not peer_replay)
+                or len(set(self.fixed_passage_ids)) != len(self.fixed_passage_ids)
                 or not all(isinstance(key, str) and key.strip() for key in self.fixed_passage_ids)):
-            raise ValueError("Fixed evidence requires distinct passage IDs in round two")
+            raise ValueError("Fixed evidence requires distinct IDs in round two or a later peer response")
         for message in self.inbox:
             if not isinstance(message, (DebateMessage, AssignmentMessage)):
                 raise ValueError("Invalid inbox message")
@@ -76,7 +91,21 @@ class AgentContext:
         return tuple(m for m in self.inbox if isinstance(m, DebateMessage))
 
     def response_policy(self) -> DebateResponse:
-        return DebateResponse(self.peers, self)
+        peers = self.peers
+        if self.answer_view:
+            first_visible = self.round_id - self.answer_view.window_size
+            peers = tuple(m for m in peers if m.round_id >= first_visible)
+        return DebateResponse(peers, self)
+
+    def answer_history(self, history):
+        return history[-self.answer_view.window_size:] if self.answer_view else history
+
+    def history_window(self, session_window: int | None) -> int | None:
+        """Apply the request limit without widening a stricter session window."""
+        if self.answer_view is None:
+            return session_window
+        size = self.answer_view.window_size
+        return size if session_window is None else min(size, session_window)
 
     def check(self, question: str, agent_id: str):
         if self.question != question or self.agent_id != agent_id:

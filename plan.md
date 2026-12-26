@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，02.UI.1–8 实时工作台已完成，下一步恢复 02.7.3.1 Memory Schema & Provenance。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，02.UI.1–8 实时工作台已完成，02.7.3 记忆提取、更新与整轮事务提交已完成。02.7.4 检索、上下文注入、运行时集成与恢复验证已完成。02.7.5.1–5 已完成[记忆隔离、检索、消融、盲评及成本与效果分析](docs/evaluation.md#debate-memory-cost-and-effectiveness)。补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -167,7 +167,7 @@
   - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
   - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
 
-- [ ] **02.7 · MAS Memory** — 完成 02.5 Hybrid Debate 和 02.6 Topology Evaluation 后再启动。支持用户返回讨论，同时保持新实验默认相互独立。
+- [x] **02.7 · MAS Memory** — 支持用户返回讨论，同时保持新实验默认相互独立。
   - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
   - [x] **02.7.2 · SQLite 持久化与恢复** — 复用 Phase 01 存储能力，按用户、讨论和 Agent 隔离私有历史、结构化记忆及向量缓存。显式续接时恢复各自的会话和已提交轮次。
     - [x] **02.7.2.1 · SQLite Schema & Debate Store** — Create, list and load named debates per user. Preserve participant order and constrain round, message, memory and vector ownership.
@@ -175,14 +175,23 @@
     - [x] **02.7.2.3 · Atomic Round Checkpoint** — Commit private and public records together. Reject stale writers and roll back partial rounds.
     - [x] **02.7.2.4 · Runtime Restoration** — Validate profiles and corpora, restore committed histories and decisions, and rebuild inboxes.
     - [x] **02.7.2.5 · CLI Resume & Integration Tests** — Support explicit creation, listing and resume. Verify process restart and fresh-run isolation.
-  - [ ] **02.7.3 · 提取与更新** — 保留发言人、来源消息与轮次。区分转述、认可、修订和撤回，避免把私人判断或失败轮次写成共享结论。
-    - [ ] **02.7.3.1 · Memory Schema & Provenance** — Reuse Ownership to distinguish speaker, subject and reader. Link each record to its round, source message and argument reference where applicable.
-    - [ ] **02.7.3.2 · Private Memory Extraction** — Derive private records from existing Belief and PeerReading data without extra model calls. Keep peer interpretations separate from personal commitments.
-    - [ ] **02.7.3.3 · Memory Versioning & Updates** — Apply Revision to a stable belief ID. Link changed versions to their predecessors and triggers, preserve history on withdrawal and avoid duplicate versions on retain.
-    - [ ] **02.7.3.4 · Shared Memory & Agreement Validation** — Track public questions as issues. Require explicit public endorsement of the same claim from every speaker before recording agreement.
-    - [ ] **02.7.3.5 · Transactional Memory Integration** — Commit derived records with the round checkpoint. Verify rollback, visibility and duplicate-free resume.
-  - [ ] **02.7.4 · 检索与上下文注入** — 先按身份、拓扑和消息可见性筛选，再检索排序。通过 AgentContext 提供获准内容，防止召回绕过 Inbox。
-  - [ ] **02.7.5 · 隔离与效果评测** — 对照全新运行和显式续接，检查重启恢复、跨用户与跨角色泄漏、观点归属、回答连续性及额外成本。
+  - [x] **02.7.3 · 提取与更新** — 保留发言人、来源消息与轮次。区分转述、认可、修订和撤回，避免把私人判断或失败轮次写成共享结论。
+    - [x] **02.7.3.1 · Memory Schema & Provenance** — [Memory records](src/symposion/mas/memory.py) reuse Ownership. Resolve the speaker, publication round and local argument references against committed messages after checking access.
+    - [x] **02.7.3.2 · Private Memory Extraction** — [Derive](src/symposion/mas/private_memory.py) active commitments and private peer readings from structured turns without extra model calls. Install them on successful commit and rebuild them on resume.
+    - [x] **02.7.3.3 · Memory Versioning & Updates** — [Trace](docs/memory-evolution.md#how-can-i-tell-which-version-of-a-belief-is-current) one belief across revisions, peer triggers and withdrawals. Keep the active view separate from the owner's full version history.
+    - [x] **02.7.3.4 · Shared Memory & Agreement Validation** — [Track](docs/memory-evolution.md#when-does-a-shared-issue-become-an-agreement) each public question and record a claim only when every speaker explicitly endorses its exact wording in one committed round. Require visibility of every source.
+    - [x] **02.7.3.5 · Transactional Memory Integration** — [Commit](src/symposion/mas/checkpoint.py) new memories alongside their turns and messages. Verify stored records against the evidence before restoring private and shared views.
+  - [x] **02.7.4 · 检索与上下文注入** — 先按身份、拓扑和消息可见性筛选，再检索排序。通过 AgentContext 提供获准内容，防止召回绕过 Inbox。
+    - [x] **02.7.4.1 · Retrieval Scope & Query** — Build a speaker's query from the debate question, stage and visible focus or assignment. Check the user, debate, committed round, ownership and every source before ranking. Include authorized records rebuilt from older checkpoints.
+    - [x] **02.7.4.2 · Memory Selection & Ranking** — [Separate active beliefs from ranked history](docs/memory-evolution.md#which-memories-get-selected). Prefer exact message and node links, then topical overlap and recency. Preserve qualifications and source rounds. Skip duplicates and allow zero hits.
+    - [x] **02.7.4.3 · Context Budget & Injection** — [Window the speaker's request](docs/memory-evolution.md#what-fits-in-the-answer-context) on demand. Preserve the current target, assignment, revision and corpus evidence. Add whole, attributed memories within a separate character budget.
+    - [x] **02.7.4.4 · Runtime Integration & Regression Tests** — Keep full history as the default. Apply [window or recall settings](docs/cli-reference.md#debate-memory) to speaker answers, restore saved limits and [compare requests](tests/test_debate_context.py) across all four topologies.
+  - [x] **02.7.5 · 隔离与效果评测** — 对照全新运行和显式续接，检查重启恢复、跨用户与跨角色泄漏、观点归属、回答连续性及额外成本。
+    - [x] **02.7.5.1 · Memory Isolation Evaluation** — [Trace unique markers](docs/cli-reference.md#memory-isolation-evaluation) through candidates, ranking, model requests and public output. Require authorized controls and zero unauthorized observations across identities, topologies, failed rounds and restarts.
+    - [x] **02.7.5.2 · Retrieval Dataset & Evaluation** — [Compare ranked and packed evidence](docs/evaluation.md#debate-memory-retrieval) on 16 labeled probes. Check belief versions, reader and source attribution, no-hit controls and losses from extraction through packing.
+    - [x] **02.7.5.3 · Fixed Debate Prefix & Ablation** — [Freeze the pre-answer state](docs/evaluation.md#fixed-debate-prefix-and-memory-ablation) and compare full history, window only and the same window with recall. Preserve all 12 trials, including one failed correction.
+    - [x] **02.7.5.4 · Memory-aware Blind Judge** — [Hide strategy labels](docs/evaluation.md#memory-aware-blind-judge) and assess continuity, attribution, revision, engagement, memory relevance and grounding on anchored 0–2 scales. Assign N/A locally and track rejected grades separately.
+    - [x] **02.7.5.5 · Cost & Effectiveness Analysis** — [Compare paired grades and costs](docs/evaluation.md#debate-memory-cost-and-effectiveness) by speaker turn and repetition. Include failed generations, corrections, latency and cache usage. Separate judge costs and empty-recall controls.
 
 ## 支线
 
@@ -193,6 +202,11 @@
 
 ### 记忆设计与评估
 
+- [ ] **MAS retrieval follow-up to 02.7.5.2** — Compare semantic candidate generation within the authorized scope against lexical overlap. Check paraphrases (D09), ambiguous words (D10) and long distractors (D13, D15) on additional held-out examples. Keep the fixed baseline for 02.7.5.3.
+- [ ] **Revision correction follow-up to 02.7.5.3** — Reproduce the P01 full failure in an isolated fixture. Check exact statement insertion and the `$revision` repair path without changing the frozen trial or loosening validation.
+- [x] **Judge evidence follow-up to 02.7.5.4** — Four paired-format requests recovered P04 full. Preserve all earlier attempts and seven grades. P03 remains ungraded.
+- [ ] **Judge diagnostics after 02.7.5.4** — Distinguish missing slots and invalid current or older references in offline tests. Store a reason code without raw model output. Keep P03 failures visible.
+- [ ] **Replication after 02.7.5.5** — Add distinct questions, repeated speaker turns and a uniform judge format. Compare first-call usage with correction costs. Review P04 attribution and evidence support separately before changing the memory default.
 - [ ] **Schema 和提取策略复习** — SQLite Turn 记录、结构化记忆和当前召回服务于不同需求。梳理来源、立场、承诺与修订字段，并区分什么值得保存和什么值得召回。
 - [ ] **Validator 的语义盲区** — 逐字摘录仍可能截掉否定、条件或转述归属。检查完整原轮次，单独统计错误归因为用户认可的案例。
 - [ ] **噪声与相关性** — E5 Top-K 可能返回无关记忆，最近历史也可能引偏回答。用 M09、M10 和 R05 比较相关性阈值、跳过召回与窗口筛选。
@@ -597,3 +611,99 @@
 - **Evidence** — Speaker meters include nested decisions. Resume starts a new clock, while SQLite retains earlier committed rounds. A failed checkpoint can leave events without a saved round.
 - **Previous plan and decision** — Refine the single metrics view planned for 02.UI.8. Use 02.7.2 snapshots for cumulative usage, count coordination meters once and use the 02.UI.1–2 event buffer for the latest execution. This completes 02.UI and returns the main track to 02.7.3.1.
 - **Verification** — 370 Python tests, eight Node tests and the frontend build passed. Playwright verified failure filtering, resume without duplicate rounds, mobile layout and a saved session after server restart. The interrupted attempt appeared only in the timeline.
+
+### 2026-12-26 · 02.7.3.1 Memory schema and provenance
+
+- **Evidence** — Two openings can both contain `p1`. A private reading written in round 2 can describe a different speaker's round 1 premise. Access to that premise alone does not establish a personal commitment.
+- **Previous plan and decision** — Resume 02.7.3 after 02.UI.8. Keep the author, subject and record round in 02.7.1 Ownership. Pair each local reference with a message ID and resolve the original speaker and round from the committed snapshot. Leave private extraction to 02.7.3.2, endorsement checks to 02.7.3.4 and storage to 02.7.3.5.
+- **Verification** — All 378 Python tests passed. [Provenance tests](tests/test_debate_memory.py) check repeated local IDs, missing sources, cross-debate access, inaccessible publications and attempts to use a peer's claim as one's own belief.
+
+### 2026-12-26 · 02.7.3.2 Private memory extraction
+
+- **Evidence** — A retained belief still points to an earlier publication. A withdrawn belief preserves its old claim with `active=False`. A private reading can exist even when a speaker later fails to answer.
+- **Previous plan and decision** — Use the 02.7.3.1 schema to keep each speaker's active beliefs and private readings, including qualifications and uncertainty. Update the private view only after a successful round and rebuild it from the same inputs on resume. Keep version links in 02.7.3.3, derived SQLite rows in 02.7.3.5 and retrieval and context injection in 02.7.4.
+- **Verification** — All 385 Python tests passed. A [two-round fixture](tests/test_private_memory.py) used the expected 18 model calls. [Checkpoint tests](tests/test_round_checkpoint.py) verified that a failed third commit preserved the prior view and that resume rebuilt it without model calls.
+
+### 2026-12-26 · 02.7.3.3 Memory versioning and updates
+
+- **Evidence** — The 02.7.3.2 view kept only active claims. A retained claim can span several rounds. A withdrawal points to a new public sentence while the inactive belief still carries its earlier claim.
+- **Previous plan and decision** — Preserve the existing current view and add an owner-only [history](src/symposion/mas/belief_versions.py). Keep the opening belief ID stable, assign a distinct memory ID per version and record the predecessor, peer focus and author's public source separately. Rebuild from 02.7.2 checkpoints. Shared agreement and derived SQLite rows remain in 02.7.3.4–5.
+- **Verification** — All 392 Python tests passed. [Version tests](tests/test_belief_versions.py) cover all five operations, separate assumptions, skipped versions on retain, mismatched sources, stale snapshots, rollback and identical version chains on resume.
+
+### 2026-12-26 · 02.7.3.4 Shared memory and agreement validation
+
+- **Evidence** — Both speakers can choose `agree` while addressing different inferences. The 02.7.1 access policy checks speaker coverage. Neither the act nor a peer target identifies the exact claim each speaker accepts.
+- **Previous plan and decision** — Make the 02.7.3.4 endorsement requirement explicit through `endorsed_refs` on structured answers and publications. The [extractor](src/symposion/mas/shared_memory.py) records questions separately and intersects the endorsed texts from one complete round. Retain message-local evidence and check visibility for each reader. Treat older checkpoints as having no endorsements. Keep private belief updates in 02.7.3.3 and derived SQLite rows in 02.7.3.5.
+- **Verification** — All 401 Python tests passed offline. [Shared memory tests](tests/test_shared_memory.py) check differing local IDs, changed conditions, incomplete evidence, all four topologies, failed commits and duplicate-free resume without model calls. Live model endorsement accuracy remains unmeasured.
+
+### 2026-12-26 · 02.7.3.5 Transactional memory integration
+
+- **Evidence** — Through 02.7.3.4, a saved debate could reconstruct private readings, belief versions, issues and agreements, but the 02.7.2 checkpoint left `debate_memories` empty. An empty table alone cannot distinguish an older run from a lost write.
+- **Previous plan and decision** — Complete 02.7.3 by adding only the current round's [memory rows](src/symposion/mas/memory_checkpoint.py) to the existing SQLite transaction. Coordination version 3 requires a complete match with the validated turns and messages. Versions 1 and 2 still rebuild in memory. Resume stays read-only, including for mixed histories. Leave retrieval and context injection to 02.7.4.
+- **Verification** — All 407 Python tests passed offline. [Memory checkpoint tests](tests/test_memory_checkpoint.py) exercise aborted and skipped writes, altered or missing rows, private access, cross-user isolation and resuming a legacy prefix. [CLI restart tests](tests/test_debate_sessions.py) check all four topologies after process exit and repeated replay.
+
+### 2026-12-26 · 02.7.4 Memory retrieval and context injection (proposed)
+
+- **Evidence** — The [session](src/symposion/agent/session.py) includes all prior turns by default. The [debate response](src/symposion/mas/response.py) can also include all delivered peer arguments. Appending every derived record would repeat material and obscure the value of recall. The current peer focus can become known only after the initial context is built.
+- **Previous plan and decision** — Split 02.7.4 into 02.7.4.1–4. Use the committed snapshot for permissions and a separate, bounded view for generation. Select once per speaker after any peer reading and provisional revision. Keep private decisions, routing and termination inputs unchanged. Start with deterministic selection and defer embedding experiments until 02.7.5 identifies missed evidence.
+- **Verification criteria** — Inspect model requests for inaccessible sources, duplicate claims, withdrawn beliefs presented as current and memory treated as corpus evidence. Require stable selection on replay, no added model calls and unchanged default requests. In 02.7.5 compare full history, a window alone and the same window with recall on identical debate prefixes.
+
+### 2026-12-26 · 02.7.4.1 Retrieval scope and query
+
+- **Evidence** — The same Chair excerpt can reach a speaker in centralized and hybrid debates. Only the hybrid speaker receives the peer opening needed to inspect the other speaker's question and a joint agreement. A peer reading can also select an inference whose local ID occurs in several messages.
+- **Previous plan and decision** — Implement the first part of 02.7.4 as an on-demand [speaker scope](src/symposion/mas/retrieval.py). Validate the full delivery against the committed snapshot. Resolve the focus within its message, keep the Chair's challenge and excerpt when assigned, and check each candidate's sources independently. Use the same in-memory records for fresh and restored runs. Leave ranking, prompt construction and automatic use to 02.7.4.2–4.
+- **Verification** — All 413 Python tests passed offline. [Scope tests](tests/test_retrieval_scope.py) check four topologies, forged deliveries, private readings, inference references and foreign or future records. [Version tests](tests/test_belief_versions.py) exclude superseded and withdrawn claims. [Checkpoint tests](tests/test_memory_checkpoint.py) compare scopes after rollback, restart and restoration of a version 2 round with no memory rows.
+
+### 2026-12-26 · 02.7.4.2 Memory selection and ranking
+
+- **Evidence** — In `beliefs-02`, Epictetus selected `i1` in two consecutive responses. Each referred to a different message. His round 2 reading described a round 1 publication. Sorting by the reading's creation time would make the underlying claim appear newer.
+- **Previous plan and decision** — Implement 02.7.4.2 as a [deterministic selector](src/symposion/mas/ranking.py) over the authorized 02.7.4.1 scope. Keep active commitments outside the history limit. Prioritize exact references, then same-message topical matches, then other topical matches. Break ties by overlap, publication round and stable ID. Remove repeated wording within the same kind and speaker group before limiting results. Keep prompt construction in 02.7.4.3 and automatic use in 02.7.4.4.
+- **Verification** — All 420 Python tests passed offline. [Ranking tests](tests/test_memory_ranking.py) cover bilingual matching, empty results, source attribution, qualifications, duplicate handling and tie-breaking. Offline replay of 12 speaker turns from `beliefs-02` and `acts-01` produced identical selections after reversing candidate order. Answer quality and retrieval errors remain evaluation questions for 02.7.5.
+
+### 2026-12-26 · 02.7.4.3 Context budget and injection
+
+- **Evidence** — In round 3 of `beliefs-02`, the top-ranked question already appears in the current peer graph. The revision already supplies the speaker's commitments. Counting those records toward recall would crowd out an older interpretation and its qualifications.
+- **Previous plan and decision** — Refine the 02.7.4.3 budget into a recent-round window for both sides and a character limit for the serialized `debate_memory` array. Check the full delivery first. Skip visible publications, omit beliefs already supplied by a revision and apply the history limit to whole records that fit. Reuse one private view through tools and correction. Keep automatic scheduling and mode selection in 02.7.4.4.
+- **Verification** — All 426 Python tests passed offline. [Request tests](tests/test_context_budget.py) check exact limits, source attribution, private readings, Chair visibility, correction and citation constraints. Rebuilding the first answer request for 12 speaker turns in `beliefs-02` and `acts-01` with a one-round window and 2,048 memory characters left rounds 1–2 unchanged. The four round 3 requests each included one private reading and two questions from older sources. Answer quality and token costs remain open for 02.7.5.
+
+### 2026-12-26 · 02.7.4.4 Runtime integration and regression tests
+
+- **Evidence** — The 02.7.4.3 view required manual preparation. The CLI and local API share the same session catalog. The session trace reported full history even when the answer request contained only the latest round.
+- **Previous plan and decision** — Connect the view to scheduled speaker answers after private decisions. Keep full history as the default. Save effective window and recall limits for both entry points, check them against committed rounds and treat legacy sessions as full history. Keep the original Inbox for publication, the public history for progress checks and the projected window for the trace.
+- **Verification** — All 432 Python tests passed offline. With fixed responses, all three modes used 31 model calls including one correction. Interrupted and continuous runs produced identical request sequences across four topologies. One- and two-round runs fit within the minimum window. A three-round decentralized preview first recalled older sources in round 3. [CLI tests](tests/test_debate_sessions.py) cover legacy and conflicting settings. [API tests](tests/test_live_api.py) check validation and public output. Live continuity and cost comparisons remain in 02.7.5.
+
+### 2026-12-26 · 02.7.5 Memory isolation and evaluation (proposed)
+
+- **Evidence** — The 02.7.4.4 request tests showed that one- and two-round runs fit in a one-round window. A successful short run can leave recall untested. The third decentralized round exercises private recall, while Chair and peer routes expose different parts of an opening.
+- **Previous plan and decision** — Split 02.7.5 into 02.7.5.1–5. Check access and publication offline first. Then measure retrieval separately from the impact of changing the answer context on a fixed prefix. Keep short runs as visibility controls. Defer live generation and blind judging to the later experiments.
+- **Verification criteria** — Require both successful authorized reads and zero forbidden marker hits, including after rollback and resume. Report ranked and packed evidence separately, use paired quality and cost comparisons, and distinguish exact marker checks from semantic review.
+
+### 2026-12-26 · 02.7.5.1 Memory isolation evaluation
+
+- **Evidence** — An empty recall array can hide a broken retrieval path. Two speakers can use identical words while only the Chair has seen both endorsements. Reusing local graph IDs across debates also makes the source ID alone insufficient for access decisions.
+- **Previous plan and decision** — Implement the 02.7.5.1 isolation gate as an [offline command](docs/cli-reference.md#memory-isolation-evaluation). Use fixed provider responses with the shared runner, inspect model requests and public output, then replay committed prefixes with unauthorized candidate records. Check four topologies and require positive controls. Force a SQLite write failure before resuming the original debate alongside another user's same-name session and a new debate.
+- **Verification** — All 389 checks passed with zero unauthorized hits and zero missing controls. All 438 Python tests passed. [Fault injection tests](tests/test_memory_isolation.py) detected a swapped private reading, absent recall, bypassed ownership or endorsement checks and leaks through events and public metrics. These fixtures check exact markers. Retrieval quality and live response comparisons remain in 02.7.5.2–5.
+
+### 2026-12-26 · 02.7.5.2 Retrieval dataset and evaluation
+
+- **Evidence** — Isolation checks establish who may see a record. In the [synthetic pilot](src/symposion/data/debate_memory_pilot.json), D09 lost a paraphrase before it could be ranked, D10 matched two meanings of “price” and D13 placed a long catalogue ahead of a relevant question. Three labeled items failed selection and three fell below rank 3 at the default budget.
+- **Previous plan and decision** — Implement 02.7.5.2 as an [offline comparison](docs/cli-reference.md#debate-memory-retrieval-evaluation) of ranked history and serialized requests. Move the conditional E5 reranking task to the MAS retrieval follow-up. Reranking alone cannot recover D09 from an empty list. Test semantic candidates inside the authorized scope later. Keep the current ranker fixed for 02.7.5.3.
+- **Verification** — All 449 Python tests passed, including [11 retrieval tests](tests/test_debate_memory_retrieval.py). With a one-round window and K = 3, 11 of 13 positive probes recovered all required items at 2,048 characters. At 400 characters this fell to 9 of 13. Both runs passed all 16 belief checks with zero forbidden hits, attribution errors or packing discrepancies. One of two no-hit controls returned irrelevant history. The recent-only control returned none. The pilot leaves independent label review and live answer quality open.
+
+### 2026-12-26 · 02.7.5.3 Fixed debate prefix and memory ablation
+
+- **Evidence** — With W = 1 the three round 2 requests were identical for all four speakers across two transcripts. Round 3 had older history to recall. The previous fixed-evidence mechanism was limited to round 2, and allowing fresh searches or private decisions would change more than the answer context.
+- **Previous plan and decision** — Keep the 02.6.3 communication controls intact. Extend fixed evidence to later peer responses for 02.7.5.3. [Replay](docs/cli-reference.md#debate-memory-ablation) the speaker's previous citations, current peer reading, act and optional provisional revision. Exclude original answers and outcomes from the target round. Freeze provider requests and rotate condition order. Pass successful answers to 02.7.5.4, retaining incomplete triplets and all costs for 02.7.5.5. Track P01 correction separately.
+- **Verification** — All 459 tests passed, including [10 ablation tests](tests/test_debate_memory_ablation.py). DeepSeek Flash generated 12 trials for `beliefs-02` and `acts-01`. Eleven passed, with three complete triplets, five corrections and 17 calls. P01 full failed the exact revision statement check after correction. Offline replay verified all successful targets and citations. Resume issued zero additional calls. Both sources address the same question. Quality and cost effectiveness remain ungraded.
+
+### 2026-12-26 · 02.7.5.4 Memory-aware blind judge
+
+- **Evidence** — Eleven answers passed generation checks. DeepSeek V4 Pro accepted four on the first attempt and three on correction. Seven initial grades used invalid older references. Three corrections failed on memory relevance and one on continuity. P03 lost all three grades and P04 lost full, leaving only P02 with a complete set of grades. The first format used 18 calls and 118,864 tokens.
+- **Previous plan and decision** — Keep the six dimensions, common authorized reference and one correction per sample. Replace the joint evidence list in new requests with separate current and source fields. Allow an explicit [recovery run](docs/cli-reference.md#debate-memory-judge) for rejected first-format samples only. Retain accepted grades, attempts and the original generation failure. For 02.7.5.5, report paired coverage, evidence format and judge costs separately before comparing strategies.
+- **Verification** — All 469 Python tests passed, including [10 judge tests](tests/test_debate_memory_judge.py). Offline comparison of the 11 requests confirmed identical user payloads, anchors and permitted references. Recovery selected four samples without further calls. Live verification of the paired format is pending. See [pilot results](docs/evaluation.md#round-3-judge-pilot).
+
+### 2026-12-26 · 02.7.5.5 Cost and effectiveness analysis
+
+- **Evidence** — Window used three corrections across four trials, while Recall used none. Recall consumed 35.3% fewer generation tokens overall but used 776 more on the sole pair where both succeeded in one call. Four additional Pro requests recovered P04 full. P03 still failed the memory relevance check in every condition, despite 18 eligible older references per sample. The saved errors cannot identify the rejected fields.
+- **Previous plan and decision** — Extend 02.7.5.5's paired analysis with separate single-call pairs, complete triplets and empty-recall controls. Count the 02.7.5.4 recovery ledger once and flag mixed formats. Retain the original failure in 02.7.5.3 and the full-history default in 02.7.4.4. Move further judge diagnostics and replication to the evaluation follow-ups in [TODO](TODO.md#deferred--mas-memory-evaluation-follow-ups).
+- **Verification** — All 474 Python tests passed. [Offline analysis](docs/cli-reference.md#debate-memory-costs) matched trial and judge records before and after recovery. The original 18 attempts and seven grades were preserved. The combined run has 22 judge calls, 144,146 judge tokens, 17 generation calls and 98,777 generation tokens. Eight of 11 valid answers were graded. Two of four speaker turns support all three conditions. [Results and limitations](docs/evaluation.md#debate-memory-cost-and-effectiveness) cover one question.

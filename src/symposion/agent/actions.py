@@ -21,6 +21,7 @@ class StructuredAnswer(Answer):
 
     argument: Argument
     target_refs: tuple[str, ...] = ()
+    endorsed_refs: tuple[str, ...] = ()
 
     def __post_init__(self):
         if not isinstance(self.argument, Argument):
@@ -39,6 +40,7 @@ class StructuredAnswer(Answer):
         if len(set(refs)) != len(refs):
             raise ValueError("Duplicate target references")
         object.__setattr__(self, "target_refs", refs)
+        object.__setattr__(self, "endorsed_refs", self.argument.validate_endorsements(self.endorsed_refs))
 
 
 @dataclass(frozen=True)

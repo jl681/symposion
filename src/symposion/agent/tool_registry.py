@@ -113,8 +113,8 @@ def _decode_answer(args, retrieval):
 
 
 def _decode_structured_answer(args, retrieval):
-    if set(args) != {"argument", "target_refs"}:
-        raise InvalidAnswer("Expected answer.argument and answer.target_refs")
+    if set(args) - {"endorsed_refs"} != {"argument", "target_refs"}:
+        raise InvalidAnswer("Expected argument, target_refs and endorsed_refs")
     try:
         argument = Argument.from_submission(args["argument"])
     except (ValueError, TypeError, KeyError) as exc:
@@ -124,16 +124,20 @@ def _decode_structured_answer(args, retrieval):
         raise InvalidAnswer("Expected target_refs as a list of node or inference IDs")
     if len(set(refs)) != len(refs):
         raise InvalidAnswer("Duplicate IDs in target_refs")
-    return StructuredAnswer(
-        clarification="", interpretation="", application="",
-        citations=argument.passage_ids, argument=argument,
-        target_refs=tuple(refs),
-    )
+    try:
+        return StructuredAnswer(
+            clarification="", interpretation="", application="",
+            citations=argument.passage_ids, argument=argument,
+            target_refs=tuple(refs), endorsed_refs=args.get("endorsed_refs", ()),
+        )
+    except ValueError as exc:
+        raise InvalidAnswer(str(exc)) from exc
 
 
 def _decode_single_step(args, retrieval, *, statement=""):
-    if set(args) != {"nodes", "warrant", "target_refs"} or not isinstance(args["nodes"], list):
-        raise InvalidAnswer("Expected nodes, warrant and target_refs for one inference")
+    if (set(args) - {"endorsed_refs"} != {"nodes", "warrant", "target_refs"}
+            or not isinstance(args["nodes"], list)):
+        raise InvalidAnswer("Expected nodes, warrant, target_refs and endorsed_refs for one inference")
     if statement:
         # Resolve only an explicit reference in a complete node text before validation.
         args["nodes"] = [
@@ -153,7 +157,8 @@ def _decode_single_step(args, retrieval, *, statement=""):
         raise InvalidAnswer("Single-step repair requires a premise or assumption")
     step = dict(premises=grounds, conclusion=theses[0], warrant=args["warrant"])
     return _decode_structured_answer(
-        dict(argument=dict(nodes=args["nodes"], inferences=[step]), target_refs=args["target_refs"]),
+        dict(argument=dict(nodes=args["nodes"], inferences=[step]), target_refs=args["target_refs"],
+             endorsed_refs=args.get("endorsed_refs", ())),
         retrieval)
 
 
@@ -166,7 +171,7 @@ def single_step_answer(registry, state, target_schema, *, statement=""):
             " Use $revision as the entire text of one non-textual claim for the proposed statement.")
     description = "All premises and assumptions jointly support the thesis. Questions stay separate."
     fields = dict(nodes=nodes, warrant={"type": "string", "description": description},
-                  target_refs=target_schema)
+                  target_refs=target_schema, endorsed_refs=properties["endorsed_refs"])
     spec = replace(registry.named("answer"), description=description,
                    properties=lambda state: fields, decode=partial(_decode_single_step, statement=statement))
     return ToolRegistry([spec])
@@ -334,6 +339,11 @@ def _structured_answer_properties(state):
         "target_refs": {
             "type": "array", "items": {"type": "string"},
             "description": "Node or inference IDs in target_message_id addressed by this response; [] for an opening.",
+        },
+        "endorsed_refs": {
+            "type": "array", "items": {"type": "string"},
+            "description": "IDs of claims in your own answer you explicitly accept in full. "
+                           "Exclude textual reports, hypotheses, questions and inferences. Use [] if none.",
         },
     }
 

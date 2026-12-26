@@ -45,7 +45,7 @@ class StructuredExchangeTests(StructuredExchangeTestCase):
             answer_tool = next(t for t in request["tools"]
                                if t["function"]["name"] == "answer")
             properties = answer_tool["function"]["parameters"]["properties"]
-            self.assertEqual(set(properties), {"argument", "target_refs"})
+            self.assertEqual(set(properties), {"argument", "target_refs", "endorsed_refs"})
             step = properties["argument"]["properties"]["inferences"]["items"]
             self.assertEqual(set(step["properties"]), {"premises", "conclusion", "warrant"})
             node = properties["argument"]["properties"]["nodes"]["items"]

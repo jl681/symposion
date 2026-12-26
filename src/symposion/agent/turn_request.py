@@ -63,6 +63,9 @@ Use a fresh premise node for each intermediate conclusion. Inferences contain on
 premises, conclusion and warrant. The runtime assigns inference IDs. Use node IDs
 only in premises and conclusion; never use a conclusion as its own premise.
 Keep question nodes outside all inference premises and conclusions.
+Use endorsed_refs only for your own current commitments, never to report another view.
+If you accept a peer claim exactly, include its full wording and conditions in your own
+non-textual node and endorse that local ID. For partial agreement state your narrower claim.
 At least one inference must support the thesis; every premise or assumption must support it.
 Cite only passages read this turn; every textual node needs a citation. Cite at least one non-question node. All content must
 appear in nodes and inferences. Do not send a separate prose body."""
@@ -125,6 +128,7 @@ def build_request(state: State, model: str, history: tuple[Turn, ...] = (), *, m
     policy = response_policy(agent_context, inbox)
     if agent_context is not None:
         agent_context.check(state.question, profile.agent_id)
+        history = agent_context.answer_history(history)
         policy.add_header(context)
     context.pop("recalled")
     context.pop("step")

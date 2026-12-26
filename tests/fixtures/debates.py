@@ -10,7 +10,8 @@ def opening(key, tokens):
     return calls
 
 
-def structured_call(text, citation, refs=(), *, include_question=True):
+def structured_call(text, citation, refs=(), *, include_question=True, endorsed=(),
+                    question="Which premise should we examine?"):
     nodes = [
         {"id": "t1", "role": "thesis", "basis": "interpretation", "text": text,
          "citations": []},
@@ -19,7 +20,7 @@ def structured_call(text, citation, refs=(), *, include_question=True):
     ]
     if include_question:
         nodes.append({"id": "q1", "role": "question", "basis": "interpretation",
-                      "text": "Which premise should we examine?", "citations": []})
+                      "text": question, "citations": []})
     return response(
         "answer",
         argument={
@@ -28,14 +29,15 @@ def structured_call(text, citation, refs=(), *, include_question=True):
                             "warrant": "The cited passage supports the thesis."}],
         },
         target_refs=list(refs),
+        endorsed_refs=list(endorsed),
     )
 
 
-def structured_turn(key, text, refs=(), tokens=4):
+def structured_turn(key, text, refs=(), tokens=4, *, endorsed=()):
     calls = [
         response("search", query="pain"),
         response("read", passage_id=key),
-        structured_call(text, key, refs),
+        structured_call(text, key, refs, endorsed=endorsed),
     ]
     for call in calls:
         call["usage"] = dict(prompt_tokens=tokens, completion_tokens=2)

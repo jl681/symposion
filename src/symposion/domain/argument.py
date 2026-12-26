@@ -253,6 +253,17 @@ class Argument:
     def questions(self):
         return tuple(node for node in self.nodes if node.role is NodeRole.QUESTION)
 
+    def validate_endorsements(self, refs) -> tuple[str, ...]:
+        """An author can endorse only distinct claims in their own graph."""
+        refs = _argument_ids(refs, "endorsed_refs")
+        claims = {n.id: n.text for n in self.nodes
+                  if n.role is not NodeRole.QUESTION and n.basis is not ArgumentBasis.TEXTUAL}
+        if any(ref not in claims for ref in refs):
+            raise ValueError("Endorse only non-textual claim nodes in this answer")
+        if len({claims[ref] for ref in refs}) != len(refs):
+            raise ValueError("Endorse each claim only once")
+        return refs
+
     @property
     def ref_ids(self):
         return frozenset(node.id for node in self.nodes) | frozenset(
