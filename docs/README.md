@@ -2,7 +2,9 @@
 
 [Workspace guide](user-guide.md) · [CLI reference](cli-reference.md) · [Configuration](configuration.md) · [API and events](api.md)
 
-[Architecture](architecture.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md)
+[Architecture](architecture.md) · [Single-agent architecture](single-agent-architecture.md) · [Multi-agent architecture](multi-agent-architecture.md)
+
+[Memory design and evolution](memory-evolution.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md)
 
 ## Symposion 学习笔记
 
@@ -10,7 +12,9 @@
 
 想从用户提问一路跟到两位哲学家回应，可以先读[项目执行流程总览](46-debate-execution-walkthrough.md)。
 
-复习 Phase 01 可以先看 [Single Agent 总结](29-single-agent-review.md)，跟着一次真实的 R07 运行回看各模块。第一次阅读按顺序走。复习时可以先回答右栏问题，再打开章节核对。
+演示 Phase 01 时，用浏览器打开 [Single Agent 英文脑图](single-agent.html)。沿 01–05 横向讲解，点击下方的 [Knowledge corpus](single-agent.html#corpus) 或 [Structured memory](single-agent.html#memory) 展开检索分支。用 **Show limits** 显示当前分支的局限，用 **Present** 全屏展示。HTML 可单独下载，离线使用。
+
+复习时可查看 [R07 逐步讲解](single-agent-guide.html)、[PDF 讲义](single-agent.pdf) 和 [Single Agent 总结](29-single-agent-review.md)。
 
 | 章节 | 自测 |
 | --- | --- |

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="512" viewBox="0 0 880 512" role="img" aria-labelledby="title desc">
+  <title id="title">Round commit and recovery for a saved debate</title>
+  <desc id="desc">Both agents work from the same committed snapshot. A failed round leaves it intact. A complete round saves both turns, routed messages and coordination state together before advancing.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#495c69"/>
+    </marker>
+  </defs>
+  <rect width="880" height="512" fill="white"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle" fill="#243341">
+    <rect x="20" y="16" width="318" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="179" y="43" font-size="18" fill="#243341" font-weight="bold">Last committed round</text>
+    <text x="179" y="67" font-size="16" fill="#495c69">Private turns and messages</text>
+    <rect x="525" y="16" width="335" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="692.5" y="43" font-size="18" fill="#243341" font-weight="bold">Prepare both contexts</text>
+    <text x="692.5" y="67" font-size="16" fill="#495c69">One inbox per recipient</text>
+    <path d="M338 50 H523" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="432" y="40" font-size="16" fill="#495c69">Same snapshot</text>
+    <path d="M692 84 V126 H496 V158" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <path d="M692 126 H752 V158" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="390" y="160" width="212" height="68" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="496" y="187" font-size="18" fill="#126461" font-weight="bold">Epictetus</text>
+    <text x="496" y="211" font-size="16" fill="#495c69">Propose a turn</text>
+    <rect x="646" y="160" width="212" height="68" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="752" y="187" font-size="18" fill="#126461" font-weight="bold">Epicurus</text>
+    <text x="752" y="211" font-size="16" fill="#495c69">Propose a turn</text>
+    <path d="M496 228 V258 H623 V286" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <path d="M752 228 V258 H623 V286" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="458" y="288" width="330" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="623" y="315" font-size="18" fill="#243341" font-weight="bold">Check the round</text>
+    <text x="623" y="339" font-size="16" fill="#495c69">Both turns valid?</text>
+    <path d="M458 322 H308" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="383" y="312" font-size="16" fill="#495c69">No</text>
+    <rect x="20" y="288" width="286" height="68" fill="white" stroke="#92501f" stroke-width="1.5"/>
+    <text x="163" y="315" font-size="18" fill="#92501f" font-weight="bold">Discard staged turns</text>
+    <text x="163" y="339" font-size="16" fill="#495c69">Keep the previous checkpoint</text>
+    <path d="M163 288 V86" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="176" y="174" font-size="16" fill="#495c69" text-anchor="start">Resume from</text>
+    <text x="176" y="196" font-size="16" fill="#495c69" text-anchor="start">the last commit</text>
+    <path d="M623 356 V410" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="637" y="389" font-size="16" fill="#495c69" text-anchor="start">Yes</text>
+    <path d="M422 422 a201 10 0 0 1 402 0 v62 a201 10 0 0 1 -402 0 Z M422 422 a201 10 0 0 0 402 0" stroke="#92501f" stroke-width="1.5" fill="white"/>
+    <text x="623" y="455" font-size="18" fill="#92501f" font-weight="bold">SQLite · one transaction</text>
+    <text x="623" y="477" font-size="16" fill="#495c69">Turns, messages and coordination state</text>
+    <path d="M422 453 H308" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="365" y="442" font-size="16" fill="#495c69">Success</text>
+    <rect x="20" y="419" width="286" height="68" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="163" y="446" font-size="18" fill="#126461" font-weight="bold">Round committed</text>
+    <text x="163" y="470" font-size="16" fill="#495c69">Publish events and advance</text>
+  </g>
+</svg>

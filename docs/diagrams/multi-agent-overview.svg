@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="444" viewBox="0 0 880 444" role="img" aria-labelledby="title desc">
+  <title id="title">Multi-agent debate</title>
+  <desc id="desc">A question reaches the orchestration runtime. It builds separate contexts for Epictetus and Epicurus. Each speaker works from a private session and corpus. Centralized and hybrid debates also use a Chair to assign a focus.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#495c69"/>
+    </marker>
+  </defs>
+  <rect width="880" height="444" fill="white"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle" fill="#243341">
+    <rect x="14" y="23" width="171" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="99.5" y="50" font-size="18" fill="#243341" font-weight="bold">User</text>
+    <text x="99.5" y="74" font-size="16" fill="#495c69">CLI or web app</text>
+    <rect x="294" y="23" width="292" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="440" y="50" font-size="18" fill="#243341" font-weight="bold">Orchestration runtime</text>
+    <text x="440" y="74" font-size="16" fill="#495c69">Schedule rounds, route messages</text>
+    <rect x="696" y="23" width="170" height="68" fill="white" stroke="#92501f" stroke-width="1.5"/>
+    <text x="781" y="50" font-size="18" fill="#92501f" font-weight="bold">Chair · LLM</text>
+    <text x="781" y="74" font-size="16" fill="#495c69">Optional role</text>
+    <path d="M185 41 H292" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="239" y="31" font-size="16" fill="#243341">Question</text>
+    <path d="M294 74 H187" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="239" y="96" font-size="16" fill="#495c69">Results</text>
+    <path d="M586 41 H694" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="641" y="31" font-size="16" fill="#243341">Openings</text>
+    <path d="M696 74 H588" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="641" y="96" font-size="16" fill="#92501f">Assignments</text>
+    <path d="M365 91 V136 H143 V213" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <path d="M515 91 V136 H737 V213" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="255" y="125" font-size="16" fill="#495c69">Agent context</text>
+    <text x="625" y="125" font-size="16" fill="#495c69">Agent context</text>
+    <path d="M297 215 V174 H408 V93" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <path d="M583 215 V174 H472 V93" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="440" y="198" font-size="16" fill="#495c69">Proposed turns</text>
+    <rect x="31" y="215" width="336" height="68" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="199" y="242" font-size="18" fill="#126461" font-weight="bold">Epictetus</text>
+    <text x="199" y="266" font-size="16" fill="#495c69">Profile, private session and LLM</text>
+    <rect x="513" y="215" width="336" height="68" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="681" y="242" font-size="18" fill="#126461" font-weight="bold">Epicurus</text>
+    <text x="681" y="266" font-size="16" fill="#495c69">Profile, private session and LLM</text>
+    <path d="M199 285 V345" fill="none" stroke="#495c69" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="211" y="321" font-size="16" fill="#495c69" text-anchor="start">Search / Read</text>
+    <path d="M681 285 V345" fill="none" stroke="#495c69" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="693" y="321" font-size="16" fill="#495c69" text-anchor="start">Search / Read</text>
+    <path d="M31 357 a168 10 0 0 1 336 0 v62 a168 10 0 0 1 -336 0 Z M31 357 a168 10 0 0 0 336 0" stroke="#126461" stroke-width="1.5" fill="white"/>
+    <text x="199" y="390" font-size="18" fill="#126461" font-weight="bold">The Enchiridion</text>
+    <text x="199" y="412" font-size="16" fill="#495c69">Epictetus passages · BM25</text>
+    <path d="M513 357 a168 10 0 0 1 336 0 v62 a168 10 0 0 1 -336 0 Z M513 357 a168 10 0 0 0 336 0" stroke="#126461" stroke-width="1.5" fill="white"/>
+    <text x="681" y="390" font-size="18" fill="#126461" font-weight="bold">Principal Doctrines</text>
+    <text x="681" y="412" font-size="16" fill="#495c69">Epicurus passages · BM25</text>
+  </g>
+</svg>

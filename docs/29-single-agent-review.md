@@ -2,6 +2,8 @@
 
 # 01.6 · Single Agent 总结
 
+[英文交互脑图](single-agent.html) · [R07 逐步讲解](single-agent-guide.html) · [PDF 讲义](single-agent.pdf) · 将 HTML 保存到本地，用浏览器打开即可查看。页面不需要 API 密钥。
+
 > 请比较我目前对限制言论的立场和 Mill 的立场，并引用他的原著。
 
 这道题在评测中叫 R07。它要求 Agent 同时处理两个容易混淆的问题。第一，用户现在认可什么？第二，Mill 的文字能支持什么解释？即使两人的立场恰好一致，对话记录和原著也不能互相代替。

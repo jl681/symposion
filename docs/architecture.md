@@ -4,7 +4,9 @@
 
 The browser subscribes to [runtime events](api.md) and reads saved rounds through FastAPI. The orchestrator routes messages between speakers according to the selected topology. Each speaker runs its own retrieval loop against its own corpus. SQLite checkpoints preserve completed rounds for replay and recovery.
 
-Follow [a question through the system](46-debate-execution-walkthrough.md) or explore the [experiment design](mas-experiment.md).
+Start with [single-agent chat](single-agent-architecture.md) to see how one speaker uses books and conversation history. The [multi-agent architecture](multi-agent-architecture.md) follows two speakers through a debate, from the first question to a saved round.
+
+[Memory design and evolution](memory-evolution.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) · [Experiment design](mas-experiment.md)
 
 ## Repository map
 

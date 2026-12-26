@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="605" viewBox="0 0 880 605" role="img" aria-labelledby="title desc">
+  <title id="title">Hybrid debate with two speakers</title>
+  <desc id="desc">After the first round commits, the Chair selects a claim from each opening. Each recipient receives the full peer opening and its own assignment. Both speakers respond before the second round commits.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#495c69"/>
+    </marker>
+  </defs>
+  <rect width="880" height="605" fill="white"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle" fill="#243341">
+    <rect x="18" y="12" width="144" height="44" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="90" y="40" font-size="18" fill="#126461" font-weight="bold">Epictetus</text>
+    <path d="M90 56 V550" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="266" y="12" width="144" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="338" y="40" font-size="18" fill="#243341" font-weight="bold">Runtime</text>
+    <path d="M338 56 V550" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="514" y="12" width="144" height="44" fill="white" stroke="#126461" stroke-width="1.5"/>
+    <text x="586" y="40" font-size="18" fill="#126461" font-weight="bold">Epicurus</text>
+    <path d="M586 56 V303 M586 370 V550" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="718" y="12" width="144" height="44" fill="white" stroke="#92501f" stroke-width="1.5"/>
+    <text x="790" y="40" font-size="18" fill="#92501f" font-weight="bold">Chair</text>
+    <path d="M790 56 V550" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="18" y="72" width="844" height="36" fill="white" stroke="#bcc8ce" stroke-width="1.5"/>
+    <text x="440" y="96" font-size="17" fill="#243341" font-weight="bold">Round 1   ·   Both speakers start with empty inboxes</text>
+    <path d="M338 143 H92" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="214" y="134" font-size="16" fill="#243341">Question</text>
+    <path d="M90 176 H336" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="214" y="167" font-size="16" fill="#126461">Opening 1-epictetus</text>
+    <path d="M338 209 H584" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="462" y="200" font-size="16" fill="#243341">Same question</text>
+    <path d="M586 242 H340" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="462" y="233" font-size="16" fill="#126461">Opening 1-epicurus</text>
+    <rect x="18" y="258" width="844" height="36" fill="white" stroke="#bcc8ce" stroke-width="1.5"/>
+    <text x="440" y="282" font-size="17" fill="#243341" font-weight="bold">Commit both openings</text>
+    <path d="M338 328 H788" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="564" y="319" font-size="16" fill="#243341">Question and both argument graphs</text>
+    <path d="M790 361 H340" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="564" y="352" font-size="16" fill="#92501f">One plan with two assignments</text>
+    <rect x="18" y="377" width="844" height="36" fill="white" stroke="#bcc8ce" stroke-width="1.5"/>
+    <text x="440" y="401" font-size="17" fill="#243341" font-weight="bold">Round 2   ·   Prepare both inboxes before either response</text>
+    <path d="M338 446 H92" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="214" y="437" font-size="16" fill="#243341">Peer graph + p1 assumption</text>
+    <path d="M90 478 H336" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="214" y="469" font-size="16" fill="#126461">Response targeting p1</text>
+    <path d="M338 510 H584" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="462" y="501" font-size="16" fill="#243341">Peer graph + t1 scope</text>
+    <path d="M586 542 H340" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="462" y="533" font-size="16" fill="#126461">Response targeting t1</text>
+    <rect x="18" y="555" width="844" height="36" fill="white" stroke="#bcc8ce" stroke-width="1.5"/>
+    <text x="440" y="579" font-size="17" fill="#243341" font-weight="bold">Commit both responses and the Chair plan   ·   End debate</text>
+  </g>
+</svg>

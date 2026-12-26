@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="549" viewBox="0 0 880 549" role="img" aria-labelledby="title desc">
+  <title id="title">When a chat becomes searchable</title>
+  <desc id="desc">First save the turn. Optionally extract and validate quotes. Later, filter older quotes, reuse or build vectors, and rank results for the next model request. The query vector is temporary.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#495c69"/>
+    </marker>
+  </defs>
+  <rect width="880" height="549" fill="white"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle" fill="#243341">
+    <text x="22" y="26" font-size="18" fill="#243341" font-weight="bold" text-anchor="start">1. After an answer</text>
+    <rect x="22" y="51" width="222" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="133" y="78" font-size="18" fill="#243341" font-weight="bold">Completed turn</text>
+    <text x="133" y="102" font-size="16" fill="#495c69">Question and answer</text>
+    <path d="M244 85 H314" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="279" y="75" font-size="16" fill="#243341">Save</text>
+    <path d="M316 54 a109 10 0 0 1 218 0 v62 a109 10 0 0 1 -218 0 Z M316 54 a109 10 0 0 0 218 0" stroke="#92501f" stroke-width="1.5" fill="white"/>
+    <text x="425" y="87" font-size="18" fill="#92501f" font-weight="bold">turns</text>
+    <text x="425" y="109" font-size="16" fill="#495c69">Full conversation</text>
+    <path d="M534 85 H628" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="581" y="75" font-size="16" fill="#243341">Optional</text>
+    <rect x="630" y="51" width="228" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="744" y="78" font-size="18" fill="#243341" font-weight="bold">Extract and check</text>
+    <text x="744" y="102" font-size="16" fill="#495c69">Match exact wording</text>
+    <path d="M744 119 V163" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="730" y="147" font-size="16" fill="#92501f" text-anchor="end">Save accepted quotes</text>
+    <path d="M630 175 a114 10 0 0 1 228 0 v62 a114 10 0 0 1 -228 0 Z M630 175 a114 10 0 0 0 228 0" stroke="#92501f" stroke-width="1.5" fill="white"/>
+    <text x="744" y="208" font-size="18" fill="#92501f" font-weight="bold">memories</text>
+    <text x="744" y="230" font-size="16" fill="#495c69">Text, labels, turn ID</text>
+    <text x="22" y="205" font-size="18" fill="#243341" font-weight="bold" text-anchor="start">2. On a later recall</text>
+    <rect x="22" y="260" width="222" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="133" y="287" font-size="18" fill="#243341" font-weight="bold">Recall request</text>
+    <text x="133" y="311" font-size="16" fill="#495c69">Question and intent</text>
+    <path d="M244 294 H314" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="316" y="260" width="218" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="425" y="287" font-size="18" fill="#243341" font-weight="bold">Filter excerpts</text>
+    <text x="425" y="311" font-size="16" fill="#495c69">Older turns in session</text>
+    <path d="M630 206 H577 V294 H536" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <path d="M425 328 V397" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="441" y="366" font-size="16" fill="#495c69" text-anchor="start">Query + eligible quotes</text>
+    <rect x="316" y="399" width="218" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="425" y="426" font-size="18" fill="#243341" font-weight="bold">Encode with E5</text>
+    <text x="425" y="450" font-size="16" fill="#495c69">Query + cache misses</text>
+    <path d="M630 402 a114 10 0 0 1 228 0 v62 a114 10 0 0 1 -228 0 Z M630 402 a114 10 0 0 0 228 0" stroke="#92501f" stroke-width="1.5" fill="white"/>
+    <text x="744" y="435" font-size="18" fill="#92501f" font-weight="bold">memory_embeddings</text>
+    <text x="744" y="457" font-size="16" fill="#495c69">Reusable quote vectors</text>
+    <path d="M534 433 H628" fill="none" stroke="#495c69" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="581" y="422" font-size="16" fill="#243341">Cache</text>
+    <path d="M316 433 H246" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="22" y="399" width="222" height="68" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="133" y="426" font-size="18" fill="#243341" font-weight="bold">Rank and select</text>
+    <text x="133" y="450" font-size="16" fill="#495c69">Cosine, then timing</text>
+    <path d="M133 328 V397" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="145" y="366" font-size="16" fill="#495c69" text-anchor="start">Time preference</text>
+    <path d="M133 467 V510 H314" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="316" y="488" width="542" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="587" y="516" font-size="18" fill="#243341" font-weight="bold">Next model request receives quotes and labels</text>
+  </g>
+</svg>

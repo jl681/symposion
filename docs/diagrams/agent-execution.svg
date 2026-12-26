@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="589" viewBox="0 0 880 589" role="img" aria-labelledby="title desc">
+  <title id="title">R07, trial 3. Four decisions and six actions</title>
+  <desc id="desc">The runtime asks the model four times. A search and recall return book candidates and two quotes. A second search and two reads supply two passages. The model submits a cited answer and the runtime checks the IDs.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#495c69"/>
+    </marker>
+  </defs>
+  <rect width="880" height="589" fill="white"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle" fill="#243341">
+    <rect x="16" y="10" width="136" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="84" y="38" font-size="18" fill="#243341" font-weight="bold">Session</text>
+    <path d="M84 54 V578" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="246" y="10" width="136" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="314" y="38" font-size="18" fill="#243341" font-weight="bold">Runtime</text>
+    <path d="M314 54 V578" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="486" y="10" width="136" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="554" y="38" font-size="18" fill="#243341" font-weight="bold">LLM</text>
+    <path d="M554 54 V163 M554 226 V291 M554 352 V415 M554 475 V542" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <rect x="728" y="10" width="136" height="44" fill="white" stroke="#243341" stroke-width="1.5"/>
+    <text x="796" y="38" font-size="18" fill="#243341" font-weight="bold">Tools</text>
+    <path d="M796 54 V578" fill="none" stroke="#b2bfc3" stroke-width="1" stroke-dasharray="5 4"/>
+    <path d="M84 91 H312" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="199" y="82" font-size="16" fill="#243341">Question + T9</text>
+    <path d="M314 126 H552" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="434" y="117" font-size="16" fill="#243341">1. Initial context</text>
+    <path d="M554 158 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="434" y="149" font-size="16" fill="#243341">Search + RecallMemory</text>
+    <path d="M314 191 H794" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="555" y="182" font-size="16" fill="#243341">Find passages and recall the user’s latest view</text>
+    <path d="M796 222 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="555" y="213" font-size="16" fill="#92501f">Passage IDs and snippets  ·  T8, then T1</text>
+    <path d="M314 255 H552" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="434" y="246" font-size="16" fill="#243341">2. Updated context</text>
+    <path d="M554 286 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="434" y="277" font-size="16" fill="#243341">Search + Read</text>
+    <path d="M314 317 H794" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="555" y="308" font-size="16" fill="#243341">Search again and read On Liberty II, paragraph 26</text>
+    <path d="M796 348 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="555" y="339" font-size="16" fill="#126461">More candidates and one full passage</text>
+    <path d="M314 380 H552" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="434" y="371" font-size="16" fill="#243341">3. Updated context</text>
+    <path d="M554 411 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="434" y="402" font-size="16" fill="#243341">Read</text>
+    <path d="M314 441 H794" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="555" y="432" font-size="16" fill="#243341">Read On Liberty I, paragraph 12</text>
+    <path d="M796 471 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="555" y="462" font-size="16" fill="#126461">Second full passage</text>
+    <path d="M314 504 H552" fill="none" stroke="#495c69" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="434" y="495" font-size="16" fill="#243341">4. Both passages</text>
+    <path d="M554 536 H316" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="434" y="527" font-size="16" fill="#243341">Answer + two citations</text>
+    <path d="M314 568 H86" fill="none" stroke="#495c69" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <text x="199" y="559" font-size="16" fill="#243341">Return checked turn</text>
+  </g>
+</svg>

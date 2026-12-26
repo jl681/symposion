@@ -1,0 +1,219 @@
+# How memory evolved in Symposion
+
+[Documentation](README.md) · [Single-agent architecture](single-agent-architecture.md) · [Multi-agent architecture](multi-agent-architecture.md)
+
+> A user once opposed every restriction on speech. Later they made an exception for direct incitement to violence. What should an agent say if asked for their **original** view, their **current** view, or **how it changed**?
+
+All three questions use the same history. Each needs a different selection of evidence. A debate adds a fourth question. If one speaker describes another speaker’s view, **whose position should change in memory?**
+
+| Review path | Questions to revisit |
+| --- | --- |
+| [Writing a memory](#writing-a-memory) | [1. Why these fields?](#1-why-does-a-philosophy-agent-need-these-fields) · [Why use an LLM?](#why-use-an-llm-for-extraction-what-if-we-skip-it) · [2. What does Python enforce?](#2-what-does-python-enforce) |
+| [Reading a memory](#reading-a-memory) | [3. What gets embedded?](#3-do-embeddings-depend-on-structured-memory) · [4. How does intent affect retrieval?](#4-how-does-an-intent-become-a-search) · [5. Who decides to recall?](#5-is-recall-the-same-as-intent-routing) |
+| [Testing the design](#testing-the-design) | What did the pilot establish about recall, cost and the value of extraction? |
+| [Remembering a debate](#remembering-a-debate) | [6. Why structure the exchange?](#6-can-structure-make-agents-engage) · [7. Why separate belief from state?](#7-why-separate-belief-from-state) · [8. What does ownership add?](#8-how-does-ownership-differ-from-belief) |
+| [Saving a round](#saving-a-round) | Why can a chat survive a failed extraction while a debate must discard an incomplete round? |
+
+## Writing a memory
+
+### From one request to a persistent conversation
+
+| Problem | Design change | What remained difficult |
+| --- | --- | --- |
+| A follow-up like “How does my view compare with Mill’s?” has no referent in an isolated request. | [01.4.1 · Session and Turn](08-multi-turn.md) keep completed question–answer pairs. Each turn starts with fresh execution state and a fresh action budget. | Sending every turn repeatedly increases input cost as the conversation grows. |
+| Every tool decision resends the history, including unrelated exchanges. | [01.4.2 · Sliding window](09-memory.md) selects the last N complete turns once at the beginning of a turn. Full history remains available as a baseline. | An early definition can disappear from the model’s view while still being present in history. |
+| Restarting the process loses an in-memory session. | [01.4.3 · SQLite persistence](10-persistence.md) saves named sessions in `data/sessions/chat.sqlite3`. Reopening one restores its turns and lets the session choose a window again. | Restoring the transcript gives us the words. We still need to decide which words express the user’s position. |
+
+**History** records completed turns. **State** tracks the active turn, including searches, reads and the current step. **Context** is what the model receives on one call. It also includes instructions and available tools. Changing the window alters visibility without deleting history.
+
+### 1. Why does a philosophy agent need these fields?
+
+Consider three statements from the [memory pilot](../src/symposion/data/memory_pilot.json), translated here.
+
+| Turn | The user said | What a future answer must preserve |
+| --- | --- | --- |
+| T3 | “Suppose I supported a ban on anonymous publication. What would follow?” | The speaker is exploring a hypothesis. |
+| T4 | “My friend advocates allocating votes by income.” | The user is reporting someone else’s position. |
+| T5 | “I lean toward thinking pleasures are comparable, but I haven’t made up my mind.” | The user is tentative. |
+
+The same person spoke all three sentences. Treating each sentence as an endorsed user preference would create three false commitments. The [structured memory schema](11-structured-memory.md) preserves distinctions that future questions need.
+
+| Fields | Decision they support |
+| --- | --- |
+| `turn_id`, `source_field`, `quote` | Locate the exact words, identify who spoke them and reconstruct their order. |
+| `subject` | Distinguish the person speaking from the person whose view is described. In T4 these are the user and their friend. |
+| `kind` | Look for a definition, claim, argument, objection or open question. |
+| `commitment` | Distinguish endorsement, tentative support, a hypothetical, a report and uncertainty. |
+
+The general lesson is to design the fields around decisions that could go wrong. A travel assistant might need to distinguish a destination someone mentioned from a trip they actually booked. Symposion needs to distinguish considering a claim from endorsing it.
+
+### Why use an LLM for extraction? What if we skip it?
+
+Consider a single message containing two positions.
+
+> My friend would ban anonymous publication. I disagree, although I would make an exception for direct threats.
+
+A keyword rule can find “ban.” The harder task is to preserve who supports the ban, where the disagreement starts and which condition limits it. A model can propose several excerpts from one turn, each with its own labels. For a greeting it can propose none.
+
+| Strategy | When interpretation happens | Cost or risk |
+| --- | --- | --- |
+| Retrieve raw turns | At answer time, after retrieving relevant text | No extraction call. The answering model can work with a subset of the archive, but it may interpret the same sentences differently each time. |
+| Apply fixed rules | When the turn is saved | Cheap and predictable for explicit fields. Negation, quotation and changes of speaker make free text harder to classify. |
+| Generate labels alongside the answer | While composing the reply | Saves a call but couples answer generation and memory formatting. A change to either task can affect the other. |
+| Extract with an LLM | Once per completed turn when structured memory is enabled | Reusable labels and shorter excerpts are possible. A missed qualifier or incorrect label can affect many later answers. |
+
+Symposion keeps the original turn and runs [extraction](12-memory-extraction.md) separately. This costs an extra model call and adds latency, but the answer survives an extraction failure. A new extractor can revisit the original evidence. The extractor sees one turn, so an isolated “I take that back” gives it too little information to identify an earlier claim safely.
+
+In current chat, switching extraction off still saves the complete turn in a named session. Recall can find previously saved excerpts. It cannot search a new raw turn once it leaves the window unless an excerpt was saved. Raw-turn retrieval is an alternative design to test.
+
+### 2. What does Python enforce?
+
+The LLM proposes candidates. The runtime decides whether they can be stored.
+
+| Check | Enforced behavior |
+| --- | --- |
+| [Response format](../src/symposion/memory/extraction.py) | Require one complete `record_memories` call containing a list. Each entry must have exactly the five candidate fields, all strings. An empty list is valid. Malformed structure rejects the batch. |
+| [Provenance](../src/symposion/memory/structured.py) | The application supplies a positive turn ID. Each quote must be a nonempty, continuous, verbatim substring of `question`, `interpretation`, `application` or `clarification`, as declared. |
+| [Labels](../src/symposion/memory/structured.py) | Check the profile’s subjects and the allowed kinds and commitments. A user position must come from the question. An open question cannot establish endorsement. |
+| [Session](../src/symposion/agent/session.py) | Skip individual candidates that fail validation and deduplicate accepted ones. For an agentic conversation-only answer, extract only from the user’s new text so the assistant’s recap cannot become fresh evidence. |
+| [Storage](../src/symposion/memory/storage.py) | Save the completed turn first. Link excerpts to it and prevent identical records within that turn. Keep the same words across different turns so timing remains available. |
+
+**Where validation stops.** “I support the ban” is a verbatim substring of “Suppose I support the ban.” A substring check can pass even when the excerpt drops the condition. Preserving the condition is an instruction to the model, and its success needs a semantic test.
+
+## Reading a memory
+
+### 3. Do embeddings depend on structured memory?
+
+In Symposion, yes. E5 encodes the excerpt’s **quote**. It could also encode raw turns in a different design. Here the three tables in the named chat database serve different purposes.
+
+| Table | Written when | What can be recovered from it? |
+| --- | --- | --- |
+| `turns` | A turn succeeds | The full exchange, including context omitted by an excerpt. |
+| `memories` | Candidates pass validation | The quoted text, attribution, commitment and link to the turn. |
+| `memory_embeddings` | Recall needs a quote vector that is missing or stale | A reusable numerical representation for comparison. The quote remains the source for rebuilding it. |
+
+![A completed turn is saved first. A later request filters older excerpts, uses cached or newly computed E5 vectors, and returns selected quotes to the model.](diagrams/memory-lifecycle.svg)
+
+The [cache](../src/symposion/memory/embedding_cache.py) checks the memory ID, encoder version and quote hash. A new encoder can rebuild the vectors without reinterpreting the conversation. The query is encoded afresh. Caching saves encoding work, while ranking still compares the query with every eligible vector.
+
+### 4. How does an intent become a search?
+
+The user asks how their position on speech changed. In T1 they opposed all restrictions. In T8 they made an exception for direct incitement. T9 concerns education and is the only turn in the recent window.
+
+1. **Express the request.** When the model selects `RecallMemory`, it can supply a `query` about restrictions on speech, `subject=user`, `temporal_intent=evolution` and `evidence_scope=dialogue`. It can leave `kind` unrestricted and `required_term` empty.
+2. **Filter first.** The runtime selects older excerpts from this session and applies subject, kind and literal-term constraints. An empty set skips E5. Although the records carry `commitment`, the current tool has no direct commitment filter.
+3. **Compare text.** E5 encodes the original question plus a distinct query rewrite if provided. Cosine similarity ranks the eligible quotes. The structured parameters control the search separately from the encoded text.
+4. **Select by time.** After deduplication, evolution keeps the strongest match and seeks related evidence from other turns, then orders the selection chronologically. Earliest and latest reorder only the first `max(2, K)` semantic matches, so a revision outside that shortlist can still be lost.
+5. **Inject evidence.** The next request receives attributed quotes and their turn IDs. The model can compare T1 with T8. Retrieving both still leaves the model responsible for identifying which one is current.
+
+This [retrieval policy](22-structured-retrieval-intent.md) addresses a failure observed in chat. A request for the user’s first and current views on government intervention returned two excerpts from the same turn, one about the user and one about Mill. Both were on topic. Neither supplied the missing earlier view.
+
+### 5. Is recall the same as intent routing?
+
+**Recall is one choice within routing.** The task determines what evidence is needed. The history window determines how much of it is already present.
+
+| User request | Evidence needed | Possible action |
+| --- | --- | --- |
+| “What did I just say about education?” | T9 is visible. | Answer from recent history. |
+| “How has my view on speech changed?” | Older user statements from distinct turns. | Recall, then answer from conversation. |
+| “Why does Mill defend free discussion?” | Primary sources. | Search the corpus with BM25, read passages and cite them. |
+| “Compare my current position with Mill’s.” | A user statement and primary sources. | Combine recall with search and read. |
+
+Early recall fetched excerpts before the model made its first decision. [Agentic routing](21-agentic-routing.md) lets the model choose whether to recall once during a turn. The tool arguments specify how. Ordinary chat can make both choices in one model response. The [TaskIntent schema](28-task-intent.md) also allows explicit goals and evidence checks without requiring a separate classifier.
+
+The distinction matters when there are no hits. In chat, a question about the user’s inheritance-tax proposal led to searches of Mill’s books. Those books could never establish what the user had said. A dialogue-only recall before any corpus search now limits the next action to a conversation answer, even with zero hits. A wrong initial route can still bypass that protection.
+
+## Testing the design
+
+The pilot used one synthetic nine-turn conversation. Check each stage independently before attributing a bad answer to memory.
+
+| Stage | Recorded result | What it tells us |
+| --- | --- | --- |
+| [Write](17-extraction-evaluation.md) | All 9 reference quotes matched. 8 of 9 matched all labels. | T3 was labeled `open_question` instead of the reference `claim`. Both preserved `hypothetical`. The sentence really does ask a question about a hypothetical claim. |
+| [Retrieve](18-memory-retrieval-evaluation.md) | Recall@2 was 100% and Precision@2 was 56.25% on eight scored probes. | Seven probes needed one excerpt and one needed two. Only 9 of 16 slots could earn credit. **56.25% was the ceiling** at fixed K. The wrong kind label did not change the quote vectors. |
+| [Abstain](16-memory-evaluation.md) | For the separate inheritance-tax control, two unrelated quotes scored 0.875 and 0.851. | Even high similarity can leave a question without evidence. A system should be able to return less than K or acknowledge uncertainty. |
+| [Use](19-memory-answers.md) | In the memory-only test, the judge passed full history on 10/10 questions, a one-turn window on 3/10 and the window plus recall on 9/10. | Older excerpts helped on this sample. The sole recall failure, M08, warrants review because the judge rejected the assistant identifier even though the answer quoted the definition. |
+| [Cost](20-cost-analysis.md) | Answer generation used 4,950 input tokens with full history and 2,617 with recall, about 47% fewer. | This comparison excludes extraction, retrieval and judging. In the tool-enabled run, 21 of 30 attempts failed during execution, making the successful subset misleading. |
+
+**Would raw-turn retrieval work just as well?** All nine reference quotes occupied their entire source field. This pilot gives little evidence about selecting one important clause from a long exchange. The [open comparison](../TODO.md#memory-ablations-and-grading-reliability) is to retrieve raw turns, extracted quotes alone, and the same quotes with metadata. Keep the questions, recent window and answering model fixed. Include long turns with mixed speakers, negation and explicit revisions. Measure attribution errors and end-to-end cost alongside answer quality.
+
+## Remembering a debate
+
+### From private sessions to controlled exchange
+
+If Epicurus can see Epictetus’s opening while drafting his own, the order of execution can influence the result. If neither ever receives a message, the speakers cannot engage. The solution was to separate **private history**, **published messages** and **the current inbox**.
+
+| Change | Problem it addressed |
+| --- | --- |
+| [02.1 · Isolated sessions](32-independent-openings.md) | Each speaker needs its own history and books. Reversing the roster and inspecting actual requests tests whether an earlier speaker’s information leaked. |
+| [02.2 · Addressed messages](33-message-protocol.md) | A speaker can publish an argument without exposing private readings or tool state. The runtime prepares every inbox from the same round boundary before executing any speaker. |
+| [02.4 · Unified context](44-agent-context.md) | A Chair assignment might obscure the user’s original question. AgentContext keeps the question, recipient, stage and visible messages distinct. |
+| [02.5 · Hybrid delivery](47-hybrid-debate.md) | A selected excerpt can lose a qualification. Hybrid delivers the full peer opening and a matching Chair assignment. Centralized delivery supplies only the assignment and excerpt. |
+
+An inbox is a view computed for one recipient. Receiving a message makes it available to the model. The message stays in the runtime’s publication history. It does not automatically become a personal belief or a searchable long-term excerpt.
+
+### 6. Can structure make agents engage?
+
+An early debate labeled the second round “objection,” yet speakers often repeated their openings. A [structured argument](34-structured-arguments.md) gives each premise and inference an address. Combining the message ID and local node ID identifies what a response targets.
+
+Suppose Epicurus says that pleasure can exceed pain during a chronic illness. Epictetus might read this as a claim that pain rules out happiness. Keeping three records separate makes that misreading detectable.
+
+| Record | Whose information is it? | What can be checked? |
+| --- | --- | --- |
+| Observation | Epicurus’s published words | What did the original message actually say? |
+| Interpretation | Epictetus’s private [PeerReading](36-peer-understanding.md) | Did his restatement preserve the condition about chronic illness? |
+| Belief | Epictetus’s own commitment | Does he still hold that happiness depends on judgment and choice? |
+
+This distinction also applies to a witness statement, an investigator’s interpretation and the investigator’s working hypothesis. The philosophy-specific choice is to make the speakers address premises, assumptions and inferences.
+
+The runtime can require a valid target. In *hybrid-01*, Epictetus targeted Epicurus’s `p1` as assigned, yet largely examined his own assumption about pain and judgment. **Reference validity and substantive engagement need separate checks.**
+
+### 7. Why separate belief from state?
+
+A belief is a kind of state. Symposion’s [State](../src/symposion/agent/state.py) has a narrower job. Keeping every field across turns would also carry over spent steps and passages read in a previous turn. Clearing every field would erase the speaker’s position.
+
+| Concept | What persists? | When does it change? |
+| --- | --- | --- |
+| Profile | Role, identity and corpus constraints | When defining the participant |
+| Execution state | Current question, steps, searches and observations | During one turn, reset for the next |
+| Private history | A sequence of completed contributions | On successful round commit |
+| Belief state | Active claims and their sources for this speaker in this debate | On an accepted revision and successful round commit |
+
+In *acts-01*, all four responses chose the [dialogue act](37-dialogue-act-selection.md) `distinguish`. That describes how a speaker replied. It leaves open whether the speaker changed position. In *beliefs-02*, Epicurus used `distinguish` while retaining his claims.
+
+With [belief revision](38-belief-revision.md) enabled in decentralized debate, the opening’s interpretive or applied thesis and assumptions initialize the speaker’s beliefs. After a peer reading, the speaker can propose retaining, clarifying, narrowing, retracting or replacing a claim. A change must match the prior state and triggering peer reference and appear in the speaker’s public argument. A failed round leaves the prior belief in force.
+
+For example, changing “Virtue always suffices” to “Virtue suffices while judgment remains possible” narrows the claim. If the opening already included that condition, explaining it more clearly may simply clarify the claim. The previous wording matters. Both changes concern this debate’s interpretation. The speaker’s profile stays fixed.
+
+### 8. How does ownership differ from belief?
+
+**Belief describes a commitment. Ownership determines who controls a record and who may access it.** The same access rules also cover records that express no commitment.
+
+| Record | Author | Subject | Owner and visibility |
+| --- | --- | --- | --- |
+| Epictetus’s current thesis | Epictetus | Epictetus | Private to Epictetus |
+| Epictetus’s reading of Epicurus | Epictetus | Epicurus | Private to Epictetus, even though the source was public to its recipients |
+| A user’s own position | User | User | User-owned, with explicit reader grants |
+| A shared issue or agreement | Runtime | The public dispute | Debate-owned, subject to source visibility |
+
+The [ownership policy](../src/symposion/mas/ownership.py) defines these scopes. It checks identities and source access. For an agreement it requires sources from all speakers. Two speakers discussing the same claim can still disagree. Checking explicit endorsement of the same claim belongs to the planned shared-memory work.
+
+## Saving a round
+
+**Why do chat and debate use different commit boundaries?** In chat, a valid answer remains useful if optional extraction fails. In debate, saving just one side of a failed round would give that speaker knowledge the other lacks on retry.
+
+![Both proposed turns start from one committed snapshot. If either fails, the runtime discards the proposals. A complete saved round commits all records together.](diagrams/round-checkpoint.svg)
+
+Named debates use `data/sessions/debates.sqlite3`. The [round checkpoint](../src/symposion/mas/checkpoint.py) saves private turns, routed messages and coordination state in one transaction. Resume rebuilds each session and its authorized inbox from committed rounds. An interrupted round can repeat model calls. A speaker completion event alone does not establish a durable commit.
+
+**Implemented through 02.7.2.** The runtime supports ownership rules, private sessions, optional belief snapshots, checkpoints and restoration. Sharing a database file gives speakers no automatic right to inspect each other’s records. Debate turns currently bypass the single-agent excerpt extractor and E5 cache.
+
+**Planned in [02.7.3–02.7.5](../plan.md).** Derive private memories from existing beliefs and peer readings without a second extraction call. Link revisions to earlier versions and triggers. Require explicit public endorsement before recording agreement. Save derived records with the round, filter by access before ranking, and test isolation and continuity. Earlier model calls still supply the interpretations used in those records.
+
+## Review checklist
+
+- Can I recover the exact words, their speaker and the person being discussed?
+- Would retrieving the raw turn answer this question just as well? What evidence justifies paying for extraction?
+- If the agent appears to forget, did the information fail to reach storage, retrieval, context or the final answer?
+- If a speaker changed its wording, which claim changed, which condition changed and what triggered the revision?
+- If I stop halfway through a round, what can each participant see after resume?
