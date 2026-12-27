@@ -2,7 +2,7 @@
 
 ## 02.6.5 · Architecture Cleanup
 
-P0, 02.UI and 02.7 are implemented. The [memory pilot](docs/evaluation.md#debate-memory-cost-and-effectiveness) has two fully graded speaker turns for one question. Keep the full-history default. See [plan](plan.md) for scope and checks.
+P0, 02.UI.1–8, 02.7 and 02.UI.9.1–2 are implemented. Next up is 02.UI.9.3 Shared Memory. The [memory pilot](docs/evaluation.md#debate-memory-cost-and-effectiveness) has two fully graded speaker turns for one question. Keep the full-history default. See [plan](plan.md) for scope and checks.
 
 - [x] **P0 · 02.6.5.1** Extracted [shared fixtures](tests/fixtures/) and split topology and structured exchange tests. All 313 tests passed.
 - [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
@@ -94,9 +94,9 @@ P0, 02.UI and 02.7 are implemented. The [memory pilot](docs/evaluation.md#debate
 - [ ] **01.4.5.4 · Routing ablation**. Compare implicit and explicit routing on identical histories, models, tools and budgets. Count classification calls, tokens and latency. Score route selection separately from execution and final answer quality.
 - [ ] **01.4.5.5 · Active clarification**. Design when to ask for clarification and how to resume the original goal after a reply. Test ambiguous and already clear questions.
 
-## Live UI before memory extraction
+## Live debate workspace
 
-- [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
+- [ ] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
   - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
   - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
@@ -105,6 +105,12 @@ P0, 02.UI and 02.7 are implemented. The [memory pilot](docs/evaluation.md#debate
   - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](docs/user-guide.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
   - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
   - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+  - [ ] **02.UI.9 · Memory Visualization** — Make memory behavior visible in the existing workspace.
+    - [x] **02.UI.9.1 · Memory Configuration** — [Select answer history](docs/user-guide.md#memory-configuration) on creation, show round eligibility and inspect the saved mode. Resume preserves the original settings.
+    - [x] **02.UI.9.2 · Memory Inspector** — [Inspect](docs/user-guide.md#memory-inspector) a speaker's active beliefs and peer readings through a committed round. Confirm private access separately and trace sources to public arguments.
+    - [ ] **02.UI.9.3 · Shared Memory** — Trace validated agreements and open issues to their public sources.
+    - [ ] **02.UI.9.4 · Retrieval Trace** — Compare candidates, ranking, exclusions and actual injection per speaker under the saved budget.
+    - [ ] **02.UI.9.5 · Memory Evolution** — Trace version changes through a selected round, including resumed debates.
 
 ## 02.7 · MAS Memory
 

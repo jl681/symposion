@@ -1,3 +1,5 @@
+export type MemoryMode = 'full' | 'window' | 'recall'
+
 export interface Session {
   debate_id: string
   name: string
@@ -7,6 +9,7 @@ export interface Session {
   agents: string[]
   active: boolean
   live: boolean
+  memory?: MemoryMode | null
   provider?: string
   model?: string
   created_at: string

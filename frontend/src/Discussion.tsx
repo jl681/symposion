@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Metrics } from './Metrics'
 import { Arguments } from './Arguments'
+import type { ClaimLocation } from './argumentGraph'
 import { Topology } from './Topology'
 import { AgentInspector, type Selection } from './AgentInspector'
 import type { Progress } from './useDebate'
 import { ChartNoAxesColumn, Workflow, ScanEye, BookOpen, ChevronDown, ChevronRight, MessagesSquare, Network, PanelRightClose, Users } from 'lucide-react'
 import { type Answer, type Debate, type Round, sourceLabel, title } from './model'
 import { Portrait } from './Portrait'
+import { memoryLabels } from './memory'
 
 const schools: Record<string, string> = {
   epictetus: 'Stoicism', epicurus: 'Epicureanism', mill: 'Utilitarianism',
@@ -44,7 +46,8 @@ function Speech({ answer, inspect, round }: { round: number; answer: Answer; ins
   </article>
 }
 
-export function Discussion({ debate, sample, go, events, tab, setTab, diagnostics, activity, inspect }: {
+export function Discussion({ debate, sample, go, events, tab, setTab, diagnostics, activity, inspect, claim, setClaim }: {
+  claim?: ClaimLocation; setClaim: (location: ClaimLocation) => void
   inspect?: (agent: string, round: number) => void
   tab: 'discussion' | 'sources' | 'arguments' | 'metrics'
   setTab: (tab: 'discussion' | 'sources' | 'arguments' | 'metrics') => void
@@ -67,7 +70,9 @@ export function Discussion({ debate, sample, go, events, tab, setTab, diagnostic
       <button aria-pressed={tab === 'sources'} onClick={() => setTab('sources')}><BookOpen size={17} />Sources <small>{citations.length}</small></button>
       {!sample && <button aria-pressed={tab === 'metrics'} onClick={() => setTab('metrics')}><ChartNoAxesColumn size={17}/>Metrics</button>}
     </div>
-    {tab === 'metrics' ? <Metrics debate={debate} events={events} go={go}/> : tab === 'arguments' ? <Arguments debate={debate} diagnostics={diagnostics}/> : tab === 'sources' ? <div className="references">
+    {tab === 'metrics' ? <Metrics debate={debate} events={events} go={go}/>
+      : tab === 'arguments' ? <Arguments debate={debate} diagnostics={diagnostics} location={claim} setLocation={setClaim}/>
+      : tab === 'sources' ? <div className="references">
       {!citations.length && <p>No sources cited yet.</p>}
       {citations.map(c => <div key={c}>
         <h3>{sourceLabel(c)}</h3><code>{c}</code>
@@ -84,24 +89,27 @@ export function Discussion({ debate, sample, go, events, tab, setTab, diagnostic
   </>
 }
 
-export function Inspector({ debate, close, go, selection, select, events, enabled }: {
+export function Inspector({ debate, close, go, selection, select, events, enabled, showSource }: {
+  showSource: (location: ClaimLocation) => void
   selection?: Selection; select: (s?: Selection) => void; events: Progress[]; enabled: boolean
   debate: Debate; close: () => void; go: (round: Round, agent?: string) => void
 }) {
-  const speakers = debate.agents
+  const speaker = selection ?? {agent: debate.agents[0]}
   return <>
     <div className="bar"><strong>Inspector</strong><button aria-label="Close inspector" onClick={close}><PanelRightClose size={18}/></button></div>
     {debate.created_at && <div className="inspect-tabs">
       <button aria-pressed={!selection} onClick={() => select()}>Overview</button>
-      <button aria-pressed={!!selection} onClick={() => select({agent: speakers[0]})}>Agent</button>
+      <button aria-pressed={!!selection && !selection.memory} onClick={() => select({...speaker, memory: false})}>Agent</button>
+      <button aria-pressed={!!selection?.memory} onClick={() => select({...speaker, memory: true})}>Memory</button>
     </div>}
-    {selection ? <div className="inspect-content" key={selection.agent + '-' + selection.round}>
-      <AgentInspector debate={debate} selection={selection} select={select} events={events} enabled={enabled}/>
+    {selection ? <div className="inspect-content" key={[selection.agent, selection.round, !!selection.memory].join('-')}>
+      <AgentInspector debate={debate} selection={selection} select={select} events={events} enabled={enabled} showSource={showSource}/>
     </div> : <div className="inspect-content">
       <Topology key={debate.debate_id} debate={debate} events={events} go={go}/>
       <h4>Session details</h4>
       <dl>
         <dt>Mode</dt><dd>{!debate.created_at ? 'Example' : debate.live ? 'Model' : 'Scripted'}</dd>
+        {debate.memory && <><dt>Memory</dt><dd>{memoryLabels[debate.memory]}</dd></>}
         {debate.live && <><dt>Model</dt><dd>{debate.model || debate.provider}</dd></>}
         <dt>Rounds</dt><dd>{debate.rounds.length}</dd>
         <dt>Contributions</dt><dd>{debate.rounds.reduce((n, r) => n + r.answers.length, 0)}</dd>

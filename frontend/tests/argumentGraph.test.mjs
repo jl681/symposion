@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { locateClaim, supportRows } from '../src/argumentGraph.ts'
+import { locateClaim, locateMemorySource, supportRows } from '../src/argumentGraph.ts'
 
 const graph = {
   nodes: ['t1', 'a1', 'p1', 'p2', 'q1'].map(id => ({id})),
@@ -28,4 +28,16 @@ test('node and inference IDs resolve inside the referenced message only', () => 
   }
   assert.equal(locateClaim(rounds, 'message-2', 'p9'), undefined)
   assert.equal(locateClaim(rounds, 'missing', 'p1'), undefined)
+})
+
+test('a memory links to its subject and source round within the selected prefix', () => {
+  const rounds = [1, 2, 3].map(round_id => ({
+    round_id, messages: [{id: 'message-' + round_id, sender_id: 'b'}],
+    answers: [{agent_id: 'b', argument: graph}],
+  }))
+  const record = {round_id: 2, subject_id: 'b', source_message: 'message-1', source_ref: 'i1'}
+  assert.deepEqual(locateMemorySource(rounds, record, 2), {round: 1, agent: 'b', ref: 'i1'})
+  assert.equal(locateMemorySource(rounds, record, 1), undefined)
+  assert.equal(locateMemorySource(rounds, {...record, subject_id: 'a'}, 2), undefined)
+  assert.equal(locateMemorySource(rounds, {...record, source_message: 'message-3'}, 3), undefined)
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, GitFork, MessagesSquare, Network, Scale, X } from 'lucide-react'
-import { launch, title, type Session, type Workspace } from './model'
+import { launch, title, type MemoryMode, type Session, type Workspace } from './model'
+import { initialLimits, memoryHint, memoryLabels, memoryModes, memoryOptions } from './memory'
 import { Portrait } from './Portrait'
 
 const formats = [
@@ -14,6 +15,7 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
   options: Workspace; sessions: Session[]; resume?: Session; close: () => void; started: (id: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const memoryLimits = useRef<HTMLDivElement>(null)
   const [name, setName] = useState('')
   const [live, setLive] = useState(resume?.live ?? false)
   const [question, setQuestion] = useState(options.question)
@@ -23,10 +25,18 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
   const [model, setModel] = useState('')
   const [revision, setRevision] = useState(false)
   const [dynamic, setDynamic] = useState(false)
+  const [memory, setMemory] = useState<MemoryMode>('full')
+  const [limits, setLimits] = useState(initialLimits)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const disabled = live && !options.allow_live
   const direct = topology === 'decentralized'
+
+  function limit(field: keyof typeof initialLimits, label: string) {
+    return <label>{label}<input type="number" min={1} step={1} max={Number.MAX_SAFE_INTEGER}
+      inputMode="numeric" required value={limits[field]}
+      onChange={e => setLimits({...limits, [field]: e.target.value})}/></label>
+  }
 
   useEffect(() => {
     const element = dialog.current!
@@ -34,6 +44,10 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
     element.querySelector('input')?.focus()
     return () => element.close()
   }, [])
+
+  useEffect(() => {
+    memoryLimits.current?.scrollIntoView({block: 'nearest'})
+  }, [memory])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -47,6 +61,7 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
     try {
       const result = await launch(resume ? { live: resume.live } : {
         name: name.trim(), topology, live, agents,
+        ...memoryOptions(memory, limits),
         ...(live && { question: question.trim(), provider, model: model.trim() || null }),
         ...(direct && { structured_arguments: true, belief_revision: revision, dynamic_termination: dynamic }),
       }, resume?.debate_id)
@@ -62,10 +77,11 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
       <header><h2 id="form-title">{resume ? 'Resume debate' : 'New debate'}</h2>
         <button type="button" aria-label="Close" disabled={busy} onClick={close}><X size={19}/></button>
       </header>
-      <fieldset disabled={busy}>
+      <div className="launch-options"><fieldset disabled={busy}>
         {resume ? <div className="recap">
           <strong>{resume.name}</strong><p>{resume.question}</p>
           {title(resume.topology)} · {resume.agents.map(title).join(' & ')}
+          {resume.memory && <p>Memory · {memoryLabels[resume.memory]} (saved settings)</p>}
           {resume.live && <p>{resume.provider} · {resume.model}</p>}
           <p>Continue from the last committed round. Any unfinished round will start over.</p>
         </div> : <>
@@ -77,7 +93,7 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
           </div>
           <label>Question<textarea required readOnly={!live} rows={2} maxLength={8000}
             value={live ? question : options.question} onChange={e => setQuestion(e.target.value)}/></label>
-          {!live && <small>Fixed question and excerpts. No API calls.</small>}
+          {!live && <small>Fixed question and scripted answers. No API calls.</small>}
           {live && <div className="pair">
             <label>Provider<select value={provider} onChange={e => {setProvider(e.target.value); setModel('')}}>
               {options.providers.map(p => <option key={p} value={p}>{p}</option>)}</select></label>
@@ -99,11 +115,26 @@ export function LaunchDialog({ options, sessions, resume, close, started }: {
             <label className="check"><input type="checkbox" checked={revision} onChange={e => setRevision(e.target.checked)}/>Belief revision</label>
             <label className="check"><input type="checkbox" checked={dynamic} onChange={e => setDynamic(e.target.checked)}/>Dynamic termination</label>
           </div>}
+          <div className="memory-mode">
+            <strong id="memory-label">Memory</strong>
+            <div className="mode" role="group" aria-labelledby="memory-label" aria-describedby="memory-hint">
+              {memoryModes.map(mode => <button key={mode} type="button" aria-pressed={memory === mode}
+                onClick={() => setMemory(mode)}>{memoryLabels[mode]}</button>)}
+            </div>
+          </div>
+          <small id="memory-hint" aria-live="polite">{memoryHint(memory, topology, dynamic, limits.window_size)}</small>
+          {memory !== 'full' && <div className="memory-limits" ref={memoryLimits}>
+            {limit('window_size', 'Recent rounds')}
+            {memory === 'recall' && <>
+              {limit('memory_top_k', 'History items')}
+              {limit('max_memory_chars', 'Character limit')}
+            </>}
+          </div>}
         </>}
         {disabled ? <div className="warning">Live requests are disabled. Restart the server with <code>symposion serve --allow-live</code></div>
           : live && <label className="check warning" key={provider + "/" + model}><input type="checkbox" required/>
             I agree to paid API requests using {resume?.provider ?? provider} ({resume?.model || model.trim() || 'server default'}).</label>}
-      </fieldset>
+      </fieldset></div>
       {error && <div role="alert">{error}</div>}
       <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
         <button className="primary" disabled={busy || disabled || (!resume && (!name.trim() || (live && !question.trim())))}>

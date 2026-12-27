@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sqlite3
 import threading
 import time
 import unittest
@@ -132,6 +133,23 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(saved["question"], options["question"])
         self.assertEqual(saved["provider"], "deepseek")
         self.assertEqual(saved["model"], self.request()[0]["model"])
+        self.assertEqual(saved["memory"], "full")
+
+    def test_session_memory_mode_is_visible_without_private_settings(self):
+        from symposion.web.sessions import summary
+        from symposion.mas.storage import DebateStore
+        from dataclasses import replace
+
+        info = self.request(data=dict(name="Recent", memory="window", window_size=2), status=202)
+        key = "/" + info["debate_id"]
+        self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
+        for session in (info, self.request(key), self.request()[0]):
+            self.assertEqual(session["memory"], "window")
+            self.assertNotIn("window_size", session)
+        saved = DebateStore(self.path, "alice").load("Recent")
+        self.assertEqual(saved.config["window_size"], 2)
+        self.assertEqual(summary(replace(saved, config={}))["memory"], "full")
+        self.assertIsNone(summary(replace(saved, config={"memory": "SECRET"}))["memory"])
 
     def test_context_limits_are_private_and_validated_before_launch(self):
         from symposion.mas.storage import DebateStore
@@ -149,8 +167,9 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(saved.config["max_memory_chars"], 2048)
         self.assertEqual(saved.config["window_size"], 1)
         self.assertEqual(saved.config["memory_top_k"], 1)
-        public = json.dumps([events, self.request(key)])
-        for name in ("debate_memory", "peer_reading/", "memory_chars", "memory_top_k"):
+        self.assertEqual(self.request(key)["memory"], "recall")
+        public = json.dumps([events, self.request(key), self.request()])
+        for name in ("debate_memory", "peer_reading/", "window_size", "memory_chars", "memory_top_k"):
             self.assertNotIn(name, public)
 
     def test_live_before_commit_disconnect_and_concurrent_readers(self):
@@ -319,6 +338,60 @@ class LiveAPITests(unittest.TestCase):
         self.events(plain)
         self.request(path.replace(key, plain), consent, port=enabled, status=404)
 
+    def test_memory_requires_consent_and_one_committed_speaker(self):
+        key = self.start(name="memory", topology="decentralized", belief_revision=True, memory="recall")
+        events = self.events(key)
+        self.assertEqual(events[-1]["event"], "debate.completed")
+        path = key + "/rounds/2/agents/epictetus/memory"
+        consent = {"confirm": True}
+        self.request(path, consent, status=403)
+        enabled = self.serve("alice", allow_diagnostics=True)
+        self.request(path, {"confirm": False}, port=enabled, status=403)
+        self.request(path, {"confirm": "true"}, port=enabled, status=422)
+        self.request(path, consent, port=self.serve("bob", allow_diagnostics=True), status=404)
+        for bad in (path.replace("epictetus", "mill"), path.replace("/2/", "/4/")):
+            self.request(bad, consent, port=enabled, status=404)
+
+        data = self.request(path, consent, port=enabled)
+        self.assertEqual((data["owner_id"], data["through_round"]), ("epictetus", 2))
+        belief, reading = data["records"]
+        self.assertEqual((belief["kind"], belief["subject_id"], belief["round_id"]),
+                         ("belief", "epictetus", 1))
+        self.assertEqual((belief["source_message"], belief["source_ref"]), ("1-epictetus", "t1"))
+        self.assertEqual((reading["kind"], reading["subject_id"], reading["round_id"]),
+                         ("peer_reading", "epicurus", 2))
+        self.assertEqual((reading["source_message"], reading["source_ref"]), ("1-epicurus", "p1"))
+        self.assertEqual(set(reading), {"kind", "subject_id", "round_id", "source_message", "source_ref",
+                                        "thesis", "qualifications", "uncertainty"})
+        self.assertNotIn("Reason:", json.dumps(data))
+        opening = self.request(path.replace("/2/", "/1/"), consent, port=enabled)
+        self.assertEqual(opening["records"], [belief])
+        other = self.request(path.replace("epictetus", "epicurus"), consent, port=enabled)
+        self.assertEqual(other["records"][1]["subject_id"], "epictetus")
+        public = json.dumps([events, self.request(key), self.request(), self.request(path[:-7])])
+        for field in ("peer_reading", "owner_id", "through_round", "private_agent_id"):
+            self.assertNotIn(f'"{field}"', public)
+
+    def test_memory_verifies_only_the_selected_prefix_and_reader(self):
+        key = self.start(name="readings", topology="decentralized", peer_understanding=True)
+        self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
+        enabled = self.serve("alice", allow_diagnostics=True)
+        consent = {"confirm": True}
+        path = key + "/rounds/3/agents/epicurus/memory"
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""UPDATE debate_memories SET payload='SECRET'
+                          WHERE private_agent_id='epicurus' AND round_id=3""")
+        error = self.request(path, consent, port=enabled, status=409)
+        self.assertNotIn(b"SECRET", error)
+        earlier = self.request(path.replace("/3/", "/2/"), consent, port=enabled)
+        self.assertEqual([r["kind"] for r in earlier["records"]], ["peer_reading"])
+        other = self.request(path.replace("epicurus", "epictetus"), consent, port=enabled)
+        self.assertEqual([r["round_id"] for r in other["records"]], [2, 3])
+        plain = self.start(name="no-private-records")
+        self.events(plain)
+        data = self.request(plain + "/rounds/1/agents/epicurus/memory", consent, port=enabled)
+        self.assertEqual(data["records"], [])
+
     def test_history_keeps_a_withdrawn_claim_separate_from_its_statement(self):
         from dataclasses import replace
         from symposion.mas.beliefs import Operation, propose_revision
@@ -341,6 +414,12 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(withdrawn["claim"], opening["claim"])
         self.assertNotEqual(withdrawn["withdrawal"], opening["claim"])
         self.assertEqual(withdrawn["source_message"], "2-epictetus")
+        port = self.serve("alice", allow_diagnostics=True)
+        path = key + "/rounds/3/agents/epictetus/memory"
+        after = self.request(path, {"confirm": True}, port=port)
+        self.assertEqual([r["kind"] for r in after["records"]], ["peer_reading", "peer_reading"])
+        before = self.request(path.replace("/3/", "/1/"), {"confirm": True}, port=port)
+        self.assertEqual(before["records"][0]["claim"], opening["claim"])
 
     def test_resume_after_interruption(self):
         commit = RoundCheckpoint.commit
@@ -351,7 +430,7 @@ class LiveAPITests(unittest.TestCase):
             return commit(cp, *args)
 
         with patch.object(RoundCheckpoint, "commit", interrupt):
-            key = self.start(name="restart")
+            key = self.start(name="restart", memory="recall", memory_top_k=2)
             events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.failed")
         self.assertNotIn("SECRET", str(events))
@@ -359,7 +438,8 @@ class LiveAPITests(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.port = self.serve("alice")
         self.assertEqual(self.events(key)[0]["event"], "stream.reset")
-        self.request(key + "/resume", {}, status=202)
+        self.request(key + "/resume", {"memory": "full"}, status=422)
+        self.assertEqual(self.request(key + "/resume", {}, status=202)["memory"], "recall")
         resumed = self.events(key)
         self.assertEqual(resumed[0]["event"], "debate.resumed")
         self.assertEqual(resumed[-1]["event"], "debate.completed")

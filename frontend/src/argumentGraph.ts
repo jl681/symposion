@@ -1,6 +1,7 @@
 import type { Answer, Round } from './model'
 
 export type Argument = NonNullable<Answer['argument']>
+export interface ClaimLocation { round: number; agent: string; ref?: string }
 
 // Keep joint premises together. An inference is selectable in its own right.
 export function supportRows(argument: Argument) {
@@ -21,5 +22,19 @@ export function locateClaim(rounds: Round[], messageId: string, ref: string) {
     if (graph && [...graph.nodes, ...graph.inferences].some(n => n.id === ref)) {
       return { round: round.round_id, agent, ref }
     }
+  }
+}
+
+export interface MemorySource {
+  subject_id: string
+  round_id: number
+  source_message: string
+  source_ref: string
+}
+
+export function locateMemorySource(rounds: Round[], record: MemorySource, through: number) {
+  const source = locateClaim(rounds, record.source_message, record.source_ref)
+  if (source?.agent === record.subject_id && source.round <= record.round_id && record.round_id <= through) {
+    return source
   }
 }

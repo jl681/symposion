@@ -9,7 +9,8 @@ from symposion.mas.ownership import MemoryAccess, Ownership, RecordKind
 from symposion.mas.understanding import PeerReading
 
 if TYPE_CHECKING:
-    from symposion.mas.runtime import RoundResult
+    from symposion.mas.beliefs import Belief
+    from symposion.mas.runtime import RoundResult, StageResult
 
 
 def _reading_record(access: MemoryAccess, actor: str, reading: PeerReading,
@@ -29,6 +30,25 @@ def _reading_record(access: MemoryAccess, actor: str, reading: PeerReading,
                           (ArgumentRef(source.id, reading.focus_ref),))
     record.check_write(access, actor)
     return record
+
+
+def speaker_updates(access: MemoryAccess, result: "StageResult", response: DebateMessage,
+                    beliefs: "tuple[Belief, ...] | None",
+                    latest: dict[str, BeliefVersion]) -> tuple[MemoryRecord, ...]:
+    """Derive the same records on commit and when inspecting one speaker's saved turns."""
+    actor = result.agent_id
+    if (response is None or response.sender_id != actor or response.round_id != access.next_round - 1
+            or response not in access.completed):
+        raise ValueError("Missing current publication for private memory")
+    records = []
+    if reading := result.reading:
+        source = next((m for m in access.completed if m.id == reading.message_id), None)
+        if source is None:
+            raise ValueError("Missing peer reading source")
+        records.append(_reading_record(access, actor, reading, source, response))
+    if beliefs is not None:
+        records.extend(belief_updates(access, response, beliefs, result.revision, latest))
+    return tuple(records)
 
 
 def extract_private_memories(access: MemoryAccess, batch: "RoundResult",
@@ -67,17 +87,8 @@ def extract_private_memories(access: MemoryAccess, batch: "RoundResult",
     records = list(previous)
     for result, response in zip(batch.results, batch.messages, strict=True):
         actor = result.agent_id
-        if (response is None or response.sender_id != actor or response.round_id != round_id
-                or messages.get(response.id) != response):
-            raise ValueError("Missing current publication for private memory")
-        reading = result.reading
-        if reading is not None:
-            source = messages.get(reading.message_id)
-            if source is None:
-                raise ValueError("Missing peer reading source")
-            records.append(_reading_record(access, actor, reading, source, response))
-        if beliefs is not None:
-            records.extend(belief_updates(access, response, beliefs[actor], result.revision, latest[actor]))
+        after = beliefs[actor] if beliefs is not None else None
+        records.extend(speaker_updates(access, result, response, after, latest[actor]))
     if len({r.memory_id for r in records}) != len(records):
         raise ValueError("Duplicate private memory ID")
     return tuple(sorted(records, key=lambda r: (r.ownership.round_id, r.memory_id)))

@@ -17,7 +17,7 @@ from symposion.models.client import ENDPOINTS
 from symposion.mas.storage import DebateStore
 from symposion.mas.context_budget import budget_from_config
 from symposion.mas.termination import TerminationPolicy
-from symposion.web.sessions import belief_history, inspect_turn, lookup, prepare, snapshot, summary
+from symposion.web.sessions import belief_history, inspect_memory, inspect_turn, lookup, prepare, snapshot, summary
 from symposion.web.stream import EventBuffer, frame
 
 
@@ -172,6 +172,15 @@ def create_app(path: Path, *, user_id="local", allow_live=False, allow_diagnosti
     def require_permission(options):
         if not allow_diagnostics or not options.confirm:
             raise HTTPException(403, "Private diagnostics require explicit permission")
+
+    @app.post(turn_path + "/memory")
+    async def memory(debate_id: str, agent_id: str, options: DiagnosticRequest,
+                     round_id: int = PathParam(ge=1, le=2**63 - 1)):
+        require_permission(options)
+        try:
+            return await read_owned(inspect_memory, debate_id, round_id, agent_id)
+        except (ValueError, PermissionError):
+            raise HTTPException(409, "Cannot verify committed memory") from None
 
     @app.post(turn_path + "/beliefs")
     async def beliefs(debate_id: str, agent_id: str, options: DiagnosticRequest,

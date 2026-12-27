@@ -2,7 +2,7 @@
 
 [Symposion](../README.md) · [Documentation](README.md)
 
-[Install and start the workspace](../README.md#quick-start) · [Topology](#interactive-topology) · [Inspector](#agent-inspector) · [Arguments](#argument-graph-and-belief-evolution) · [Metrics](#metrics-and-execution-timeline)
+[Install and start the workspace](../README.md#quick-start) · [Topology](#interactive-topology) · [Inspector](#agent-inspector) · [Memory](#memory-inspector) · [Arguments](#argument-graph-and-belief-evolution) · [Metrics](#metrics-and-execution-timeline)
 
 ## Browser workspace
 
@@ -22,8 +22,9 @@ The inspector shows the configured topology and a round index. On narrow screens
 open either panel from the toolbar. Examples stay separate from saved sessions.
 
 1. Choose **New debate** in the library. Give it a unique name, choose two
-   speakers and a topology, then select **Start debate**. **Scripted preview**
-   saves a session using a fixed question and excerpts without provider calls.
+   speakers, a topology and a [memory mode](#memory-configuration), then select
+   **Start debate**. **Scripted preview** uses a fixed question and scripted
+   answers without provider calls.
 2. Expand **Recent activity** to see up to 50 recent events for the current
    run. Answers appear after a full round commits. Switching sessions or
    closing the page leaves the worker running. Reopen a session from the
@@ -41,6 +42,29 @@ For development, keep the API on port 8000 and run
 `npm --prefix frontend run dev` in another terminal. Vite proxies API requests and SSE.
 Without a built workspace the server still provides the API and its docs.
 The separate `symposion ui` command continues to serve offline evaluation replay.
+
+### Memory configuration
+
+In **New debate**, choose which earlier contributions speakers receive when
+writing their answers. The complete debate stays available for replay.
+
+| Memory | Answer context | Settings |
+| --- | --- | --- |
+| **Full history** (default) | All previous turns by the speaker and messages delivered to them | None |
+| **Window** | Only the most recent rounds of that history | **Recent rounds** defaults to 1 |
+| **Recall** | The same window plus relevant older records the speaker can access | **Recent rounds** defaults to 1, **History items** to 3, **Character limit** to 2,048 |
+
+Try **Scripted preview → Decentralized → Recall** with the defaults. In round 3,
+round 2 stays in the window and round 1 becomes eligible for retrieval. A
+two-round Hybrid debate has no older round to retrieve. **History items** limits
+ranked history. The character limit covers the complete serialized memory
+section, including eligible active beliefs. [Selection and packing](memory-evolution.md#what-fits-in-the-answer-context)
+can return no records.
+
+Check **Inspector → Overview → Session details** for the saved mode. Resume
+keeps the original mode and limits. Create a new debate to change them.
+The label identifies the policy only. Scripted answers are fixed, so use the
+[paired evaluation](evaluation.md#debate-memory-cost-and-effectiveness) to study response quality and costs.
 
 ### Metrics and execution timeline
 
@@ -111,3 +135,28 @@ It permits any caller with access to that local server to explicitly request
 the saved peer interpretation, dialogue act and revision fields for that
 owner's sessions. Switching speakers or rounds hides the previous selection.
 No model call is needed. The API excludes prompts and raw private envelopes.
+
+### Memory Inspector
+
+On a trusted local machine, run `symposion serve --allow-diagnostics`.
+For a free demo, create a scripted **Decentralized** debate with **Belief
+revision** enabled. Any [memory mode](#memory-configuration) works.
+
+1. In the saved session, open **Inspector → Memory**. Choose **Epictetus**
+   and round 3, then **Reveal private memory**.
+2. **Active beliefs** shows the latest active version of each commitment.
+   Retaining a belief leaves its original save round unchanged. **Source**
+   opens the speaker's public claim in **Arguments**.
+3. **Peer readings** shows how Epictetus interpreted Epicurus. In the scripted
+   example, the reading saved in round 3 links to **Focus · Epicurus · R2 · p1**.
+   Follow it to compare the interpretation with the peer's public premise.
+4. Switch back to round 1 and reveal again. Only the opening belief is present.
+   Switching owners, rounds or sessions, leaving the Memory tab or closing the
+   Inspector hides previously revealed records. **Follow latest** uses the
+   latest committed round and requires fresh confirmation when it advances.
+
+The snapshot shows what the speaker had saved by the end of that round.
+An answer may have used only a subset of earlier memories. See
+[Belief evolution](#argument-graph-and-belief-evolution) for withdrawn
+claims and individual revision decisions. Examples in the library have no
+saved private turns.

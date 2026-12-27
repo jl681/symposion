@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CornerUpLeft } from 'lucide-react'
 import { type Debate, request, title } from './model'
-import { locateClaim, supportRows, type Argument } from './argumentGraph'
+import { locateClaim, supportRows, type Argument, type ClaimLocation } from './argumentGraph'
 import { Passages, type Trace } from './AgentInspector'
 import { BeliefHistory } from './BeliefHistory'
 import { Portrait } from './Portrait'
@@ -50,14 +50,15 @@ function Graph({ graph, path, focus, choose }: {
   </>
 }
 
-interface Location { round: number; agent: string; ref?: string }
-
-export function Arguments({ debate, diagnostics }: { debate: Debate; diagnostics: boolean }) {
+export function Arguments({ debate, diagnostics, location: selected, setLocation }: {
+  debate: Debate; diagnostics: boolean; location?: ClaimLocation; setLocation: (next: ClaimLocation) => void
+}) {
   const rounds = debate.rounds.filter(r => r.answers.some(a => a.argument))
   const latest = rounds.at(-1)!
-  const [location, setLocation] = useState<Location>(() => ({
+  const [initial] = useState<ClaimLocation>(() => ({
     round: latest.round_id, agent: latest.answers.find(a => a.argument)!.agent_id,
   }))
+  const location = selected ?? initial
   const round = rounds.find(r => r.round_id === location.round)!
   const agent = location.agent
   const answer = round.answers.find(a => a.agent_id === agent)!

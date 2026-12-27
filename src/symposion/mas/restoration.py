@@ -4,20 +4,32 @@ import json
 from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
+from symposion.mas.belief_versions import BeliefVersion
 from symposion.mas.centralized import ChairResult
 from symposion.mas.context import AgentContext
+from symposion.mas.memory import MemoryRecord
 from symposion.mas.memory_checkpoint import memory_rows, verify_memories
 from symposion.mas.messages import AssignmentMessage, DebateMessage
 from symposion.mas.ownership import MemoryAccess
+from symposion.mas.private_memory import speaker_updates
+from symposion.mas.retrieval import current_private, visible_private
 from symposion.mas.runtime import RoundResult, _publication
 from symposion.mas.serialization import PrivateTurn, loads
 from symposion.mas.termination import RoundDecision
+from symposion.mas.understanding import PeerReading
 
 
-def _coordination(row, runtime, published):
+def _coordination_data(row):
     data = json.loads(row["orchestration_state"])
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid coordination state")
+    if data["version"] not in (1, 2, 3):
+        raise ValueError("Unknown coordination version")
+    return data
+
+
+def _coordination(row, runtime, published):
+    data = _coordination_data(row)
     fields = {"version", "chair", "termination"}
     options = data.get("exchange_options")
     if options is not None and not isinstance(options, dict):
@@ -31,8 +43,6 @@ def _coordination(row, runtime, published):
             raise ValueError("Exchange options differ from checkpoint")
         if data.get("corpora") != runtime.corpus_fingerprints:
             raise ValueError("Corpus contents changed since checkpoint")
-    elif data["version"] != 1:
-        raise ValueError("Unknown coordination version")
     if set(data) != fields:
         raise ValueError("Invalid coordination fields")
     plan = None
@@ -42,6 +52,10 @@ def _coordination(row, runtime, published):
         if runtime.topology != "decentralized":
             raise ValueError("Unexpected termination decision")
     return plan, data["termination"], data["version"]
+
+
+def _publishes(topology, n):
+    return topology == "decentralized" or (topology != "independent" and n == 1)
 
 
 def _messages(db, debate, n, ids, plan):
@@ -61,10 +75,58 @@ def _messages(db, debate, n, ids, plan):
             speakers[message.sender_id] = message
     if assignments != ({m.id: m for m in plan.messages} if plan else {}):
         raise ValueError("Assignments differ from the chair plan")
-    exchange = debate.topology == "decentralized" or (debate.topology != "independent" and n == 1)
-    if set(speakers) != (set(ids) if exchange else set()):
+    if set(speakers) != (set(ids) if _publishes(debate.topology, n) else set()):
         raise ValueError("Incomplete round publications")
     return tuple(speakers.get(actor) for actor in ids)
+
+
+def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[MemoryRecord, PeerReading | None], ...]:
+    """Replay only this speaker's committed prefix, without a live runtime or local corpus."""
+    ids = tuple(p.profile.agent_id for p in debate.participants)
+    turns = db.execute("""
+        SELECT t.round_id, t.payload, r.orchestration_state
+        FROM debate_turns t JOIN debate_rounds r USING (debate_id, round_id)
+        WHERE t.debate_id=? AND t.agent_id=? AND t.round_id<=? ORDER BY t.round_id
+    """, (debate.debate_id, actor, through)).fetchall()
+    if through < 1 or actor not in ids or len(turns) != through:
+        raise LookupError("Unknown contribution")
+    position = ids.index(actor)
+    published = ()
+    previous = None
+    latest = {}
+    records, readings, expected = [], {}, []
+    for row in turns:
+        n = row["round_id"]
+        # A private reading or belief always has a corresponding speaker publication.
+        if not _publishes(debate.topology, n):
+            continue
+        messages = _messages(db, debate, n, ids, None)
+        published += messages
+        access = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        state = loads(row["payload"], PrivateTurn, messages=published, previous_beliefs=previous)
+        if state.result.agent_id != actor or state.question != debate.question:
+            raise ValueError("Inconsistent private turn")
+        previous = state.beliefs_after
+        updates = speaker_updates(access, state.result, messages[position], previous, latest)
+        records.extend(updates)
+        for record in updates:
+            if isinstance(record, BeliefVersion):
+                latest[record.belief.id] = record
+            else:
+                readings[record.memory_id] = state.result.reading
+        if _coordination_data(row)["version"] == 3:
+            expected.extend(memory_rows(access, updates))
+
+    stored = db.execute("""
+        SELECT * FROM debate_memories WHERE debate_id=? AND private_agent_id=? AND round_id<=?
+        ORDER BY memory_id
+    """, (debate.debate_id, actor, through))
+    if [dict(row) for row in stored] != sorted(expected, key=lambda row: row["memory_id"]):
+        raise ValueError("Private memories differ from committed history")
+    if not records:
+        return ()
+    current = current_private(visible_private(access, actor, tuple(records)))
+    return tuple((r, readings.get(r.memory_id)) for r in current)
 
 
 def restore_rounds(db, debate, runtime):

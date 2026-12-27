@@ -2,6 +2,7 @@ import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, ChevronRight, Database, LibraryBig, MessagesSquare, PanelLeft, PanelRight, Plus, RefreshCw, Search, X } from 'lucide-react'
 import type { Selection } from './AgentInspector'
+import type { ClaimLocation } from './argumentGraph'
 import { Discussion, Inspector } from './Discussion'
 import { type Workspace, type Session, type Round, request, status } from './model'
 import { examples } from './examples'
@@ -30,6 +31,7 @@ function App() {
   const [library, setLibrary] = useState(tablet)
   const [inspector, setInspector] = useState(desktop)
   const [selection, setSelection] = useState<Selection>()
+  const [claim, setClaim] = useState<ClaimLocation>()
   const [query, setQuery] = useState('')
   const [sessions, setSessions] = useState<Session[]>([])
   const [connected, setConnected] = useState<boolean | null>(null)
@@ -97,6 +99,7 @@ function App() {
 
   function select(key: string) {
     setSelection(undefined)
+    setClaim(undefined)
     setId(key)
     history.replaceState(null, '', '#' + key)
     setTab('discussion')
@@ -116,6 +119,7 @@ function App() {
   }
 
   function go(r: Round, agent?: string) {
+    setClaim(undefined)
     setTab('discussion')
     if (!desktop) setInspector(false)
     requestAnimationFrame(() => {
@@ -123,6 +127,13 @@ function App() {
       target?.scrollIntoView()
       if (agent) target?.focus({preventScroll: true})
     })
+  }
+
+  function showSource(location: ClaimLocation) {
+    setClaim(location)
+    setTab('arguments')
+    if (!desktop) setInspector(false)
+    requestAnimationFrame(() => document.querySelector('.argument-view .claim')?.scrollIntoView({block: 'center'}))
   }
 
   const search = query.toLowerCase().trim()
@@ -186,13 +197,14 @@ function App() {
             }}
             activity={!example && options && <Activity debate={debate} events={events}
               reconnecting={reconnecting} resume={() => setDialog(debate)}/>}
-            events={events} tab={tab} setTab={setTab} diagnostics={!!options?.allow_diagnostics}/>
+            events={events} tab={tab} setTab={next => { if (next !== tab) setClaim(undefined); setTab(next) }}
+            claim={claim} setClaim={setClaim} diagnostics={!!options?.allow_diagnostics}/>
             : !error && <p role="status">Loading workspace…</p>}
         </div>
       </div>
     </main>
     {inspector && debate && <aside aria-label="Inspector">
-      <Inspector debate={debate} close={() => setInspector(false)} go={go}
+      <Inspector debate={debate} close={() => setInspector(false)} go={go} showSource={showSource}
         selection={selection} select={setSelection} events={events} enabled={!!options?.allow_diagnostics}/>
     </aside>}
   </div>

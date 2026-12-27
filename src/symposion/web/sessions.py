@@ -7,9 +7,11 @@ from pathlib import Path
 
 from symposion.agent.philosopher import validate_corpus
 from symposion.knowledge.corpus import Corpus
+from symposion.mas.belief_versions import BeliefVersion
 from symposion.mas.checkpoint import RoundCheckpoint
 from symposion.mas.context_budget import budget_from_config, memory_options
 from symposion.mas.debate_sessions import validate_config
+from symposion.mas.restoration import private_snapshot
 from symposion.mas.runner import PROFILES, corpus_path, execute_debate
 from symposion.mas.runtime import Participant
 from symposion.mas.storage import StoredParticipant
@@ -17,8 +19,11 @@ from symposion.models.client import ModelClient
 
 
 def summary(debate):
+    # Show the configured policy, never its private limits or retrieved records.
+    mode = debate.config.get("memory", "full")
     return dict(debate_id=debate.debate_id, name=debate.name, question=debate.question,
                 topology=debate.topology, status=debate.status, created_at=debate.created_at,
+                memory=mode if mode in ("full", "window", "recall") else None,
                 agents=[p.profile.agent_id for p in debate.participants],
                 live=debate.config.get("live"), provider=debate.config.get("provider"),
                 model=debate.config.get("model"))
@@ -160,6 +165,30 @@ def inspect_turn(store, debate_id, round_id, agent_id, *, private=False):
         except (OSError, ValueError, KeyError):
             passages = []
     return dict(tools=result["metrics"].get("actions", []), passages=passages)
+
+
+def inspect_memory(store, debate_id, round_id, agent_id):
+    """Project active commitments and interpretations without private reasoning."""
+    with closing(store._connect()) as db:
+        db.execute("BEGIN")
+        debate = _owned(store, db, debate_id)
+        snapshot = private_snapshot(db, debate, agent_id, round_id)
+    records = []
+    for record, reading in snapshot:
+        owner = record.ownership
+        source, = record.refs
+        item = dict(kind=owner.kind.value, round_id=owner.round_id, subject_id=owner.subject_id,
+                    source_message=source.message_id, source_ref=source.ref_id)
+        if isinstance(record, BeliefVersion):
+            item.update(role=record.belief.role.value, claim=record.belief.claim)
+        elif reading is not None:
+            # The formatted memory text also contains the reader's private rationale.
+            item.update(thesis=reading.thesis, qualifications=reading.qualifications,
+                        uncertainty=reading.uncertainty)
+        else:
+            raise ValueError("Unexpected private record")
+        records.append(item)
+    return dict(owner_id=agent_id, through_round=round_id, records=records)
 
 
 def belief_history(store, debate_id, round_id, agent_id):

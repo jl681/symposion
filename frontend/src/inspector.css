@@ -30,6 +30,18 @@
 .private code { display: inline; color: var(--ink) }
 .private button { color: var(--green); text-decoration: underline; text-underline-offset: 3px }
 .private b { color: var(--ink); font-weight: 600 }
+.memory-heading,.memory-entry h5 { display: flex; align-items: center; justify-content: space-between }
+.memory-heading { margin: 22px 0 9px }
+.memory-heading h4 { margin: 0 }
+.memory-view button { font-size: 12px; color: var(--green); font-weight: 550 }
+.memory-view button:hover { text-decoration: underline; text-underline-offset: 3px }
+.memory-view .memory-reveal { background: var(--green); color: white; border-radius: 7px; padding: 10px 14px; margin-top: 12px }
+.memory-entry { border-top: 1px solid var(--line); padding: 12px 0 }
+.memory-entry h5 { margin: 0 }
+.memory-entry span,.memory-entry small { color: var(--muted); font-size: 11px; font-weight: 450 }
+.memory-entry p { margin: 7px 0 }
+.memory-entry p:first-of-type { color: var(--ink); font: 400 15px/1.45 var(--serif); white-space: pre-line }
+.memory-entry button { gap: 3px; margin-top: 9px }
 @media(max-width: 650px) {
   .speech header .inspect-action span { display: none }
   .speech header { flex-wrap: wrap }

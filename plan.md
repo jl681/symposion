@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.6.4 已完成回放 UI。02.7.1 记忆归属与权限已完成，02.7.2 SQLite 持久化与恢复已完成，02.UI.1–8 实时工作台已完成，02.7.3 记忆提取、更新与整轮事务提交已完成。02.7.4 检索、上下文注入、运行时集成与恢复验证已完成。02.7.5.1–5 已完成[记忆隔离、检索、消融、盲评及成本与效果分析](docs/evaluation.md#debate-memory-cost-and-effectiveness)。补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.UI.9 Memory Visualization。02.UI.9.1 [记忆配置](docs/user-guide.md#memory-configuration)和 02.UI.9.2 [记忆检查器](docs/user-guide.md#memory-inspector)已完成，下一步是 02.UI.9.3 Shared Memory。02.6.4 回放、02.UI.1–8 实时工作台与 02.7 MAS Memory 已完成。[记忆评测](docs/evaluation.md#debate-memory-cost-and-effectiveness)补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -157,7 +157,7 @@
     - [ ] **02.6.5.8 · CLI and demos** — Separate command adapters, packaged demos and standalone examples. Verify installed commands and offline examples.
     - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
   - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
-- [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
+- [ ] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
   - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
   - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
@@ -166,6 +166,12 @@
   - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](docs/user-guide.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
   - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
   - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
+  - [ ] **02.UI.9 · Memory Visualization** — Let a presenter follow a speaker's memory from configuration to evidence use in the existing workspace.
+    - [x] **02.UI.9.1 · Memory Configuration** — [Choose a mode](docs/user-guide.md#memory-configuration) at launch and explain which earlier rounds are eligible. Show the saved mode in the Inspector and on resume. Keep private limits and retrieved records out of public summaries.
+    - [x] **02.UI.9.2 · Memory Inspector** — A belief timeline omits peer readings. [Inspect](docs/user-guide.md#memory-inspector) one owner's active claims and interpretations through a committed round after separate confirmation. Open each public source or focus in Arguments.
+    - [ ] **02.UI.9.3 · Shared Memory** — Distinguish validated agreements from unresolved issues. Link each to the public contributions that support it.
+    - [ ] **02.UI.9.4 · Retrieval Trace** — A saved mode cannot tell us what entered a request. Show eligible candidates, ranking, exclusions, budget and injected records for one answer. Mark missing traces explicitly.
+    - [ ] **02.UI.9.5 · Memory Evolution** — Trace retained, revised and withdrawn claims across committed rounds. Preserve source and trigger links and respect the selected round on replay.
 
 - [x] **02.7 · MAS Memory** — 支持用户返回讨论，同时保持新实验默认相互独立。
   - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
@@ -713,3 +719,17 @@
 - **Evidence** — In a hybrid response round the stream identified a failed speaker and the terminal reported the first rejected answer. Both omitted the reason the corrected answer failed.
 - **Previous plan and decision** — Extend the existing event protocol with an optional public reason on agent failure. Render the final reason in the execution timeline and print it to stderr. Preserve the round and debate failure summaries.
 - **Verification** — An offline regression triggers two distinct validation errors and checks the second reason in the event and terminal while keeping a model-supplied passage string private.
+
+### 2026-12-27 · 02.UI.9 Memory visualization
+
+- **Evidence** — After 02.7.4 and 02.7.5 the API accepted three memory modes. The browser created only full-history sessions. The default two-round Hybrid debate has no material older than a one-round window when speakers respond.
+- **Previous plan and decision** — Extend the completed 02.UI.1–8 workspace with 02.UI.9.1–5. Start with launch settings and read-only mode labels. Reuse the Inspector for subsequent steps and keep private access explicit. Keep the existing 02.7.4.4 storage and resume contract and the 02.7.5.5 evaluation baseline.
+- **Verification criteria** — Check creation in all three modes, switching modes, invalid limits, legacy sessions, saved configuration on resume and a three-round Decentralized preview. Verify later views against committed records and actual requests. Keep private content out of public snapshots and events.
+- **02.UI.9.1 verification** — The frontend build, 11 Node tests and 476 Python tests passed. A local browser check covered all three scripted modes, invalid input, mode switching, read-only resume, and desktop and mobile layouts. SQLite preserved custom recall limits on resume. The short desktop layout now scrolls above the footer. No live provider calls were made. 02.UI.9.2–5 remain planned.
+
+### 2026-12-27 · 02.UI.9.2 Memory Inspector
+
+- **Evidence** — In a scripted exchange, Epictetus records a reading in round 3 about a premise Epicurus published in round 2. The stored reading also includes a private reason. An opening belief may survive several rounds unchanged. Some saved Centralized openings also contain tracked beliefs.
+- **Previous plan and decision** — 02.UI.9.1 showed the configured history mode. 02.UI.9.2 adds a separately confirmed snapshot for one owner through one committed round. Reuse 02.7.3 extraction and 02.7.4 visibility rules, verify the saved projection, and link each claim or reading focus to its message-local argument. Keep shared records, actual injection and version history in 02.UI.9.3–5 respectively.
+- **Verification criteria** — Check owner and round isolation, confirmation, redaction, retention, narrowing, withdrawal, legacy replay, and source navigation. Changing the selected speaker or cutoff must hide revealed records.
+- **Verification** — 479 Python tests, 12 Node tests and the production build passed. Local scripted browser checks covered desktop and mobile, changing speaker and round, and navigation from a reading to the peer premise. No live model calls were made.

@@ -72,14 +72,31 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}` | Read committed tool names and verified cited passages. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/diagnostics` | Requires `--allow-diagnostics` and JSON `{"confirm":true}` for this contribution. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/beliefs` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` to return that speaker's committed history through this round. |
+| `POST /api/debates/{id}/rounds/{round}/agents/{agent}/memory` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for one speaker's active beliefs and peer readings through a committed round. |
 | `GET /api/debates/{id}/events` | Subscribe to JSON messages over SSE. Disconnecting does not cancel the worker. |
 | `POST /api/debates/{id}/resume` | Send `{}` for an interrupted scripted session. Active or completed runs return 409. |
 
 On creation, `memory` accepts `full` (default), `window` or `recall`. Both windowed
 modes accept `window_size` (default 1). Only `recall` accepts `memory_top_k`
 (default 3) and `max_memory_chars` (default 2048). All three limits are positive
-integers. Resume reuses the saved [memory settings](cli-reference.md#debate-memory).
-The public snapshot and event stream omit the recalled material.
+integers. Resume reuses the saved [memory settings](cli-reference.md#debate-memory)
+and rejects overrides. Creation, resume, list and detail responses expose only
+the configured `memory` mode for this feature. Sessions predating the setting
+report `full`. An unrecognized stored mode displays as null. Limits and recalled
+records stay out of the public responses and event stream.
+
+The [Memory Inspector](user-guide.md#memory-inspector) reads a single SQLite
+snapshot. Its response contains `owner_id`, `through_round` and `records`.
+Each record identifies its `kind`, `subject_id`, save round (`round_id`) and
+public focus (`source_message`, `source_ref`). A `belief` includes `role` and
+`claim`. A `peer_reading` includes `thesis`, `qualifications` and `uncertainty`.
+Reasons, raw memory text and retrieval decisions stay private. Earlier checkpoint
+formats reconstruct records from saved turns without writing to the database.
+
+The endpoint returns an empty list of records for a valid contribution with
+no active beliefs or readings. Disabled access or refused confirmation returns
+403. Unknown sessions, speakers and uncommitted rounds return 404. A mismatch
+between stored memory and the selected speaker's committed history returns 409.
 
 Offline runs use the built-in question and excerpts. To enable paid requests,
 start with `symposion serve --allow-live` and explicitly send `"live": true` on

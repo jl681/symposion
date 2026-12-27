@@ -3,9 +3,11 @@ import { BookOpen, ChevronDown, LockKeyhole, Search, Send, Wrench } from 'lucide
 import { request, sourceLabel, title, type Answer, type Debate } from './model'
 import type { Progress } from './useDebate'
 import { Portrait } from './Portrait'
+import { MemoryInspector } from './MemoryInspector'
+import type { ClaimLocation } from './argumentGraph'
 import './inspector.css'
 
-export interface Selection { agent: string; round?: number }
+export interface Selection { agent: string; round?: number; memory?: boolean }
 type Diagnostics = Record<string, Record<string, string>>
 export interface Trace {
   tools: string[]
@@ -93,30 +95,44 @@ function Contribution({ path, answer, enabled }: { path: string; answer: Answer;
   </>
 }
 
-export function AgentInspector({ debate, selection, select, events, enabled }: {
+export function AgentInspector({ debate, selection, select, events, enabled, showSource }: {
+  showSource: (location: ClaimLocation) => void
   debate: Debate; selection: Selection; select: (s: Selection) => void; events: Progress[]; enabled: boolean
 }) {
-  const { agent, round } = selection
-  const latest = Math.max(debate.rounds.length, events[0]?.round_id ?? 0, 1)
+  const { agent, round, memory } = selection
+  const latest = memory ? debate.rounds.length : Math.max(debate.rounds.length, events[0]?.round_id ?? 0, 1)
   const number = round ?? latest
   const record = debate.rounds.find(r => r.round_id === number)
   const answer = record?.answers.find(a => a.agent_id === agent)
   const path = '/' + encodeURIComponent(debate.debate_id) + '/rounds/' + number + '/agents/' + encodeURIComponent(agent)
+  const controls = <>
+    <h4>{memory ? 'Memory owner' : 'Speaker'}</h4>
+    <div className="speakers">{debate.agents.map(id =>
+      <button key={id} aria-pressed={id === agent} onClick={() => select({...selection, agent: id})}>
+        <Portrait id={id} size={32}/>{title(id)}
+      </button>)}</div>
+    <select aria-label="Inspect round" disabled={!latest} value={round ?? ''}
+      onChange={e => select({...selection, round: Number(e.target.value) || undefined})}>
+      <option value="">{latest ? 'Follow latest · Round ' + latest : 'No committed rounds'}</option>
+      {debate.rounds.map(r => <option key={r.round_id} value={r.round_id}>Round {r.round_id} · {title(r.stage)}</option>)}
+    </select>
+  </>
+  if (memory) return <div className="agent-view">
+    {controls}
+    {!answer ? <p role="status">Memory appears after the round commits.</p>
+      : !enabled ? <div className="private"><h4><LockKeyhole size={13}/>Private memory</h4>
+          <p>Start the local server with <code>--allow-diagnostics</code> to inspect private records.</p>
+        </div>
+      : <MemoryInspector key={path} path={path} debate={debate} agent={agent} through={number} showSource={showSource}/>}
+  </div>
+
   const progress = events.filter(e => e.agent_id === agent && e.round_id === number)
   const steps = new Map<number, Progress>()
   for (const e of progress) {
     if (e.step && e.tool && !steps.has(e.step)) steps.set(e.step, e)
   }
   return <div className="agent-view">
-    <h4>Speaker</h4>
-    <div className="speakers">{debate.agents.map(id =>
-      <button key={id} aria-pressed={id === agent} onClick={() => select({agent: id, round})}>
-        <Portrait id={id} size={32}/>{title(id)}
-      </button>)}</div>
-    <select aria-label="Inspect round" value={round ?? ''} onChange={e => select({agent, round: Number(e.target.value) || undefined})}>
-      <option value="">Follow latest · Round {latest}</option>
-      {debate.rounds.map(r => <option key={r.round_id} value={r.round_id}>Round {r.round_id} · {title(r.stage)}</option>)}
-    </select>
+    {controls}
     {answer ? <Contribution key={path} path={path} answer={answer} enabled={enabled}/> : <>
       <h4>{debate.active ? 'Live tools' : 'Uncommitted round'}</h4>
       <ol>{Array.from(steps.values()).reverse().map(e =>
