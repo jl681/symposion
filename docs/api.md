@@ -23,6 +23,10 @@ consumers. A callback exception detaches that observer for the rest of the run.
   committed round in `debate.resumed`. It does not publish old messages again.
 - Tool events describe executed handlers. Rejected decisions and answer retries
   have separate events. Agent completion is provisional until `round.committed`.
+  An `agent.failed` event can include a public `reason` for the terminal failure.
+  After a correction, this describes the final attempt. Known validation rules
+  include their diagnostic, while other exceptions report their category.
+  The workspace timeline and terminal display the same reason.
   A failed round emits no publications or belief changes.
 - `message.published` carries routing references only. Its round is the commit
   round, including for chair assignments based on earlier openings. Independent

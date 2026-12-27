@@ -8,6 +8,7 @@ export interface Progress {
   tool?: string
   step?: number
   stage?: string
+  reason?: string
   code?: string
   active?: boolean
   debate_id?: string

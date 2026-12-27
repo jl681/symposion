@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from functools import partial
 from http.client import HTTPException
+import sys
 from time import monotonic
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from symposion.mas.belief_versions import BeliefVersion
 from symposion.mas.context import AgentContext
 from symposion.mas.context_budget import AnswerView, ContextBudget, memory_options, pack_memory
 from symposion.mas.events import EventSink, RuntimeEvents
+from symposion.mas.failure_reason import public_failure_reason
 from symposion.mas.memory import MemoryRecord
 from symposion.mas.ownership import MemoryAccess
 from symposion.mas.private_memory import extract_private_memories
@@ -462,10 +464,17 @@ class OrchestrationRuntime:
                         script=script_for(context) if script_for else None,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)
-            except Exception:
-                self.events.emit("agent.failed", agent_id=key, stage=stage)
+            except Exception as exc:
+                reason = type(exc).__name__
+                print(f"{stage} | {key} failed: {reason}", file=sys.stderr)
+                self.events.emit("agent.failed", agent_id=key, stage=stage, reason=reason)
                 raise
-            self.events.emit("agent.failed" if result.error else "agent.completed",
+            reason = None
+            if result.error:
+                prefix = "After answer retry: " if result.metrics.get("correction_count") else ""
+                reason = prefix + public_failure_reason(result.error)
+                print(f"{stage} | {key} failed: {reason}", file=sys.stderr)
+            self.events.emit("agent.failed" if result.error else "agent.completed", reason=reason,
                              agent_id=key, stage=stage, llm_calls=result.metrics["llm_calls"],
                              input_tokens=result.metrics["input_tokens"],
                              output_tokens=result.metrics["output_tokens"])

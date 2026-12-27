@@ -1,4 +1,6 @@
 import json
+from contextlib import redirect_stderr
+from io import StringIO
 from dataclasses import FrozenInstanceError
 from unittest.mock import Mock
 
@@ -96,6 +98,25 @@ class RuntimeEventTests(StructuredExchangeTestCase):
         self.assertEqual(self.names()[-2:], ["chair.failed", "debate.failed"])
         self.assertEqual(self.names().count("round.committed"), 1)
         self.assertNotIn("private details", str(self.events))
+
+    def test_final_failure_reports_the_corrected_answers_error(self):
+        from tests.fixtures.responses import response
+
+        calls = opening(self.keys[0], 1)[:2]
+        calls += [response("answer", interpretation="", citations=[self.keys[0]],
+                           clarification="", application=""),
+                  response("answer", interpretation="Second attempt", citations=["private-passage"],
+                           clarification="What follows?", application="")]
+        self.client.complete.side_effect = calls + opening(self.keys[1], 1)
+        log = StringIO()
+        with redirect_stderr(log):
+            run_independent(*self.args, on_event=self.events.append)
+        failed, = [event for event in self.events if event.event == "agent.failed"]
+        self.assertEqual(failed.to_dict()["reason"],
+                         "After answer retry: The answer cited a passage the agent had not read")
+        self.assertIn(failed.reason, log.getvalue())
+        self.assertNotIn("private-passage", log.getvalue())
+        self.assertNotIn("private-passage", str(self.events))
 
     def test_observer_failure_does_not_interrupt_execution(self):
         sink = Mock(side_effect=RuntimeError("disconnected"))

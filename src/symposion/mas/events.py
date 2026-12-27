@@ -44,6 +44,7 @@ class RuntimeEvent:
     input_tokens: int | None = None
     output_tokens: int | None = None
     schema_version: int = 1
+    reason: str | None = None
 
     def to_dict(self):
         return {k: v for k, v in asdict(self).items() if v is not None and v != ()}

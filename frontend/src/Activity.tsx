@@ -10,6 +10,7 @@ export function description(item: Progress) {
   parts.push(title(action))
   if (item.stage) parts.push(title(item.stage))
   if (item.code) parts.push(title(item.code))
+  if (item.reason) parts.push(item.reason)
   return parts.join(' · ')
 }
 
