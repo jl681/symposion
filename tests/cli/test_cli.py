@@ -112,3 +112,16 @@ print(*sorted(name for name in sys.modules if name.startswith("symposion.")), se
             self.assertEqual(result.exception.code, 0)
             for option in options:
                 self.assertIn(option, log.getvalue())
+
+    def test_debate_help_has_one_schedule_and_separate_advanced_options(self):
+        with redirect_stdout(StringIO()) as output, self.assertRaises(SystemExit) as result:
+            main(["debate", "--help"])
+        self.assertEqual(result.exception.code, 0)
+        help_text = output.getvalue()
+        self.assertIn("Decentralized", help_text)
+        for removed in ("--topology", "independent", "centralized", "hybrid"):
+            self.assertNotIn(removed, help_text.split())
+        start, advanced = help_text.split("Advanced:")
+        self.assertIn("--live", start)
+        self.assertIn("--resume", start)
+        self.assertIn("--no-belief-revision", advanced)

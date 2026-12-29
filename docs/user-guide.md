@@ -26,14 +26,23 @@ open either panel from the toolbar. The library starts empty on a new installati
 with `symposion serve --allow-live` to generate answers. Without this flag,
 you can inspect saved sessions. Older scripted sessions remain read-only.
 
-1. Choose **New debate**. Enter a unique name and a question, choose two speakers,
-   a topology and a [memory mode](#memory-configuration). Review the provider
-   and model, confirm paid usage and choose **Start debate**.
-2. Expand **Recent activity** to see up to 50 recent events for the current
+1. Choose **New debate**, enter a question and check the two speakers. By default,
+   Epictetus and Epicurus open independently and respond directly to each other
+   twice. This **Decentralized** exchange takes three rounds.
+2. Optionally open **Debate settings** to change the provider, model, belief revision,
+   dynamic termination or [memory](#memory-configuration). The defaults include
+   belief revision and full history. Leave **Session name** blank to use a short
+   version of the question. The workspace adds a number if that name is already
+   in the library. A name you enter yourself must be unique.
+3. Check the provider and model, confirm paid usage and choose **Start debate**.
+   Changing the provider or model clears the confirmation. Each response after
+   the opening includes separate calls for peer reading and dialogue act selection,
+   plus belief revision when enabled.
+4. Expand **Recent activity** to see up to 50 recent events for the current
    run. Answers appear after a full round commits. Switching sessions or
    closing the page leaves the worker running. Reopen a session from the
    library or bookmark its URL. Refresh to discover sessions created elsewhere.
-3. For a **Paused** session, use **Resume** to retry from the last committed
+5. For a **Paused** session, use **Resume** to retry from the last committed
    round. An unfinished round runs again. Check that no separate CLI or
    server is still working on the same session before resuming.
 
@@ -48,7 +57,7 @@ or an explicit `--run` path. The workspace above reads the session database.
 
 ### Memory configuration
 
-In **New debate**, choose which earlier contributions speakers receive when
+In **New debate → Debate settings → Memory**, choose which earlier contributions speakers receive when
 writing their answers. The complete debate stays available for replay.
 
 | Memory | Answer context | Settings |
@@ -57,10 +66,9 @@ writing their answers. The complete debate stays available for replay.
 | **Window** | Only the most recent rounds of that history | **Recent rounds** defaults to 1 |
 | **Recall** | The same window plus relevant older records the speaker can access | **Recent rounds** defaults to 1, **History items** to 3, **Character limit** to 2,048 |
 
-Try **Decentralized → Recall** with the defaults. In round 3,
-round 2 stays in the window and round 1 becomes eligible for retrieval. A
-two-round Hybrid debate has no older round to retrieve. **History items** limits
-ranked history. The character limit covers the complete serialized memory
+Try **Memory → Recall** with the defaults. In round 3,
+round 2 stays in the window and round 1 becomes eligible for retrieval.
+**History items** limits ranked history. The character limit covers the complete serialized memory
 section, including eligible active beliefs. [Selection and packing](memory-evolution.md#what-fits-in-the-answer-context)
 can return no records.
 
@@ -106,6 +114,9 @@ message ID, thesis or assignment excerpt. Follow the source link to the
 original contribution. The active speaker indicator tracks live work only
 while following the latest round. Arrows represent committed recipients,
 so an interrupted round cannot add speculative routes.
+
+The inspector shows the session's saved routes. Older debates can also show
+Independent, Centralized or Hybrid delivery.
 
 | Topology | Opening routes | Later routes |
 | --- | --- | --- |
@@ -155,7 +166,7 @@ Select the sources of an agreement to compare the public claims in
   questions within a round and keeps a link to each origin. The system
   does not track whether a later answer resolved them.
 
-Choose **Centralized** to compare visibility. A speaker can inspect only
+In saved **Centralized** debates, a speaker can inspect only
 their own opening, while the Chair can inspect both. **Hybrid** sends the
 openings to both speakers and the Chair. Assignments add no shared claims.
 **Independent** has no shared publications. Visibility alone does not tell

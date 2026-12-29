@@ -3,10 +3,10 @@
 [配置模型并导入语料](configuration.md)后运行以下命令。每次选择新的记录路径。模型请求可能产生费用。
 
 ```bash
-symposion debate --live --topology decentralized --metrics --trace --transcript runs/exchange.jsonl
+symposion debate --live --no-structured-arguments --metrics --trace --transcript runs/exchange.jsonl
 ```
 
-这条命令运行固定三轮的文本基线，每位角色每轮有独立的六步动作预算，顺利完成共六次发言。打开[对话行为选择](37-dialogue-act-selection.md)或[动态终止](39-dynamic-termination.md)后，后续发言的任务或轮数会变化。
+这条命令关闭结构化论证及依赖它的后续步骤，复现固定三轮的文本基线。每位角色每轮有独立的六步动作预算，顺利完成共六次发言。去掉 `--no-structured-arguments` 后恢复默认的结构化论证、同行阅读、立场修订和[对话行为选择](37-dialogue-act-selection.md)。此时还可启用[动态终止](39-dynamic-termination.md)。
 
 ## 从 Epicurus 的位置观察
 

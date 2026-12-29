@@ -1,98 +1,128 @@
 # Multi-agent architecture
 
-[Documentation](README.md) · [System architecture](architecture.md) · [Single-agent architecture](single-agent-architecture.md)
+[Documentation](README.md) · [Code map](architecture.md) · [One speaker](single-agent-architecture.md) · [Historical experiments](#historical-experiments)
 
 > Can a perfectly virtuous person be happy despite lifelong suffering?
 
-Epictetus asks whether suffering can take away a person’s capacity to choose. Epicurus asks what happens to pleasure while pain persists. To bring those arguments into contact, Symposion must decide **who sees which claim**, **who chooses the point of disagreement** and **when a response becomes visible**.
+Epictetus argues that pain can hinder the body while leaving judgment intact. Epicurus distinguishes bodily pain from fear of pain. **Where does that distinction show up in Epictetus's reply?** Follow Epicurus's opening through the next two rounds of a Decentralized debate.
 
-This walkthrough follows a recorded two-round **Hybrid** debate. The example is a local run. For a new debate, follow the [model and corpus setup](configuration.md) and select Hybrid in the workspace or [specify it on the CLI](cli-reference.md#debate-options). The terminal defaults to Independent.
+The message IDs, actions and interpretations below come from the recorded `beliefs-02` run, summarized in English. The storage and recall examples explain how the current runtime handles those decisions. The local transcript is optional. [Offline checks](#verify-the-flow) exercise the same boundaries with test responses.
 
-## 1. System overview
+## 1. From question to debate
 
-Start at **User**. The CLI and web app share a debate runner. It selects the topology, loads each participant’s profile and corpus, and creates a private session for each speaker. A **turn** is one speaker’s contribution. A **round** groups the turns that start from the same snapshot of the debate.
+New debates use **Decentralized** exchange. Each philosopher chooses which part of the other argument to address. Python schedules the turns, controls delivery and decides when a round can become visible.
 
-![The runtime schedules Epictetus and Epicurus with separate sessions and book collections. In chaired debates it sends both openings to a Chair and receives assignments.](diagrams/multi-agent-overview.svg)
+```mermaid
+flowchart TD
+    Q["1. Ask a question in the workspace or CLI"] --> C["2. Resolve settings and load both speakers"]
+    C --> R["3. Build both inboxes from committed messages"]
+    R --> A["Epictetus · private session<br/>The Enchiridion"]
+    R --> B["Epicurus · private session<br/>Principal Doctrines"]
+    A -->|Proposed turn| V{"4. Both turns valid?"}
+    B -->|Proposed turn| V
+    V -->|Yes| K["5. Commit the round together"]
+    V -->|No| F["Keep the last committed state"]
+    K -->|Another round| R
+    K -->|Finished| D["Review arguments and sources"]
+    classDef entry fill:#163c62,color:#fff,stroke:#163c62
+    classDef runtime fill:#e3edf8,color:#11385a,stroke:#336794
+    classDef stoic fill:#dcf2ec,color:#124b45,stroke:#267669
+    classDef garden fill:#f9e7d8,color:#743b19,stroke:#b56334
+    classDef failure fill:#fbe6e4,color:#792e26,stroke:#ab5246
+    class Q,D entry
+    class C,R,V,K runtime
+    class A stoic
+    class B garden
+    class F failure
+```
 
-The **orchestration runtime** is Python control logic. It prepares contexts, runs speakers, checks delivery and commits rounds. The **Chair** is a separate model call in centralized and hybrid debates. It selects a claim and a challenge for each respondent. The runtime checks those choices and routes the assignments.
-
-Each philosopher uses the [single-agent execution loop](single-agent-architecture.md#1-from-question-to-answer) with corpus tools. Epictetus searches *The Enchiridion* and Epicurus searches *Principal Doctrines*. They can use the same underlying model. Their instructions, private histories, incoming messages and available passages differ.
+1. **Launch.** [Start debate](../frontend/src/debate/LaunchDialog.tsx) sends a question and settings to [FastAPI](../src/symposion/web/api.py). The [web worker](../src/symposion/web/sessions.py) and [CLI](../src/symposion/cli/debate.py) share [`DebateConfig.for_launch`](../src/symposion/mas/config.py) and [`run_configured`](../src/symposion/mas/runner.py).
+2. **Prepare the speakers.** Each [`PhilosopherAgent`](../src/symposion/agent/philosopher.py) has a profile, a private in-memory session and its own [corpus](31-philosopher-corpora.md). They can use the same model. Each corpus loads JSONL passages by ID and builds a BM25 index in memory.
+3. **Run three rounds by default.** The [schedule](../src/symposion/mas/topology/decentralized.py) calls [`OrchestrationRuntime.run_round`](../src/symposion/mas/runtime.py) once per round. One **turn** is one speaker's contribution and can take several model calls. One **round** groups both turns from the same starting snapshot.
 
 ## 2. Who sees what?
 
-The **topology** determines which messages reach each speaker and who chooses the focus. Every speaker starts with the same user question and an empty inbox.
+The runtime builds both [inboxes](../src/symposion/mas/communication/messages.py) **before either speaker begins**. It filters committed messages by round and recipient. The speakers then run in order. Even when Epictetus finishes first, Epicurus cannot see that answer until the next round.
 
-| Topology | What reaches a speaker after opening | Who chooses the focus? | Standard ending |
+| Round | Epictetus's incoming messages | Epicurus's incoming messages | What each speaker does |
 | --- | --- | --- | --- |
-| Independent | No peer messages | Each speaker works alone | After opening |
-| Decentralized | Earlier messages addressed to that speaker, including the latest peer argument | The responding speaker | Opening, objection, reply |
-| Centralized | A Chair assignment with a selected excerpt from the peer’s opening | The Chair | After one response each |
-| Hybrid | The complete peer opening and the corresponding Chair assignment | The Chair, with surrounding context available to the respondent | After one response each |
+| 1 · Opening | Empty | Empty | Answer the original question using their own texts. |
+| 2 · Response | `1-epicurus` | `1-epictetus` | Select one point in the other opening. |
+| 3 · Response | `1-epicurus`, **`2-epicurus`** | `1-epictetus`, **`2-epictetus`** | Address the latest peer response in bold. |
 
-For example, a short excerpt about the limits of pleasure might omit a qualification about chronic illness elsewhere in the opening. Hybrid preserves that qualification for the respondent. It also sends more text to the model. The [topology evaluation](48-topology-evaluation.md) can give each speaker two turns across all four modes, including private self-critique for independent speakers. Equal turn counts still allow different numbers of model calls and tokens.
+[`AgentContext`](../src/symposion/mas/communication/context.py) binds the question, speaker, round, stage and inbox. The speaker's [`Session`](../src/symposion/agent/session.py) supplies its **own** committed turns separately. Feeding the complete diagnostic transcript to both models would expose private decisions and bypass these delivery rules.
 
-## 3. One question, two rounds
+## 3. Follow one inference into a response
 
-In the recorded *hybrid-01* trial, the runtime ran Epictetus first. Epicurus still opened without seeing what Epictetus had said. The runtime prepared **both inboxes before either speaker began**.
+In round 1, Epicurus's inference `1-epicurus/i1` tied the answer to the distinction between physical pain and fear. The ID `i1` is local to that argument. In round 2, Epictetus addressed this inference in `2-epictetus`.
 
-![Two independent openings commit together. The Chair assigns Epicurus’s p1 to Epictetus and Epictetus’s t1 to Epicurus. The speakers respond from separate inboxes.](diagrams/hybrid-exchange.svg)
-
-**Round 1.** Each speaker published a structured argument. Its nodes identify the thesis, premises, assumptions and questions. Inferences connect supporting nodes to conclusions.
-
-**Between rounds.** The Chair received the original question and both opening graphs. In one model call it selected a peer node and a challenge for each speaker. A node ID is local to one message, so the [runtime](../src/symposion/mas/topology/centralized.py) paired each node with its opening message ID. The following summaries translate the recorded claims into English.
-
-| Respondent | Peer claim selected by the Chair | Assigned challenge |
+| Step | What happened in this turn | What the peer can see after commit |
 | --- | --- | --- |
-| Epictetus | `1-epicurus / p1` · Pleasure reaches its limit when all pain is removed. | **Assumption** · What unstated assumption does this claim depend on? |
-| Epicurus | `1-epictetus / t1` · Happiness can survive suffering if it depends on how one exercises judgment and choice. | **Scope** · Under which conditions does this claim hold or fail? |
+| [Read the peer](../src/symposion/mas/deliberation/understanding.py) | The model read the latest graph and selected `i1`. It recorded the thesis, reasoning, qualifications and uncertainty privately. | The target message and focus ID. |
+| [Reconsider a belief](../src/symposion/mas/deliberation/beliefs.py) | Epictetus chose `clarify` for his own opening thesis `1-epictetus/t1`. His added qualification acknowledged the reality of suffering. | The revised sentence in the new argument. The revision reason stays private. |
+| [Choose a dialogue act](../src/symposion/mas/deliberation/acts.py) | He chose `clarify` to ask whether suffering includes fear. This decision concerns how to engage the peer. | The act label and the public question. The private goal stays with Epictetus. |
+| [Prepare an answer](../src/symposion/agent/dialogue.py) | He searched his corpus, read `epictetus_epicench_s1` and used it to support his answer. | The argument graph, citations and any explicit endorsements. |
 
-**Round 2.** Both responses referenced their assigned IDs. Epictetus then examined whether pain could impair judgment. That tests a condition of his own position and leaves the assumption behind Epicurus’s premise largely unexplored. This is a useful distinction when reading the transcript. A matching reference proves which claim the speaker pointed to. Assessing the quality of the response requires reading the argument.
+The two uses of `clarify` are independent. In the same round Epicurus **retained** his own thesis and chose **`distinguish`** in public. Both rounds after opening are scheduled as `response`. The model chooses whether to object, agree, ask for evidence or take another permitted action.
 
-The run used **23 model calls** across four speaker turns and one Chair decision. The openings took 4 and 7 calls, the Chair took 1, and the responses took 5 and 6. The user received both responses. Hybrid ended there, so the runtime had no further peer inboxes to populate.
+[Validation](../src/symposion/mas/communication/response.py) requires `target_refs` to contain exactly the selected premise, assumption or inference ID. A changed belief must appear verbatim in a public claim marked `interpretation` or `application`. A question alone cannot carry that change. A peer reference identifies **what the speaker is answering**. A citation identifies **what the speaker read in their own corpus this turn**. Neither check establishes that the response interpreted the argument fairly.
 
-## 4. From a message to a model request
+Epictetus's first answer failed the wording check. The model corrected it using the passages already read. This explains part of the gap between [five actions and nine model calls](architecture.md#how-many-model-calls-make-one-turn) for this turn.
 
-Follow the opening `1-epicurus` as it travels to Epictetus.
+## 4. What the round leaves behind
 
-| Step | What happens |
+After both turns succeed, the runtime derives memory from the decisions and public messages. This step makes no extra extraction call. For the round above, the current rules produce these links.
+
+| Record | Example | Visibility |
+| --- | --- | --- |
+| [Public message](../src/symposion/mas/communication/messages.py) | `2-epictetus` targets `1-epicurus/i1`. | Delivered to Epicurus for round 3. |
+| [Peer reading](../src/symposion/mas/memory/private.py) | `peer_reading/2-epictetus` records how Epictetus understood the round 1 inference. | Private to Epictetus, even though Epicurus wrote the original. |
+| [Belief version](../src/symposion/mas/memory/belief_versions.py) | `belief/1-epictetus/t1/v2` links to v1, the trigger `1-epicurus/i1` and the new wording in `2-epictetus/t1`. | Private to Epictetus. The wording is public. Retaining a claim creates no new version. |
+| [Shared issue](../src/symposion/mas/memory/shared.py) | `issue/2-epictetus/q1` links to the question of whether pain includes fear. | Visible to speakers who can read the source. |
+
+Opening beliefs come from the speaker's non-textual thesis and assumptions. A shared **agreement** requires both speakers to explicitly endorse identical wording in the same round. A dialogue act such as `agree` alone cannot establish one.
+
+## 5. What enters the next answer?
+
+In round 3 Epictetus chose **`2-epicurus/i1`**. Its local ID matches the opening inference, but its message and reasoning have changed. [Memory settings](user-guide.md#memory-configuration) affect the answer request after the private decisions. The complete delivery and current target stay intact.
+
+| Answer mode | What Epictetus receives in round 3 |
 | --- | --- |
-| Publish | One **DebateMessage** names Epicurus as sender and both Epictetus and the Chair as recipients. It carries the argument and passage IDs. Private session history stays with Epicurus. |
-| Assign | The runtime checks the Chair’s selected node against the opening and copies its wording into an **AssignmentMessage** addressed to Epictetus. |
-| Deliver | The runtime builds the **inbox** from earlier publications addressed to Epictetus and his validated assignment. It orders them by round and message ID. No background queue or speaker-to-speaker API is required. |
-| Prepare | **AgentContext** binds the question, recipient, round, stage and inbox. It checks that the assignment refers to the opening Epictetus received. |
-| Decide | The model request combines that context with Epictetus’s own history, tool results and available actions. The hybrid request includes the peer graph once, the selected node and the challenge. The Chair’s rationale and the other assignment stay out. |
+| **Full history** · default | His own first two turns and both earlier peer messages. No separate `debate_memory` block. |
+| **Window** · one round | His round 2 turn and `2-epicurus`. |
+| **Recall** · one round | The same window plus his reading of `1-epicurus/i1` and both opening questions. |
 
-There are two kinds of reference. **Target references** identify the peer claim under discussion. **Passage citations** identify primary sources the responding speaker read in this turn. Seeing Epicurus’s citation gives Epictetus a way to understand the argument. It cannot satisfy the requirement to read evidence from his own corpus.
+The Recall row comes from an [offline reconstruction](../src/symposion/evaluation/memory/prefix.py) with three history slots and a 2,048-character budget. Why include a reading written in round 2 when that round is already in the window? Its **source** is the opening inference from round 1. The window contains Epictetus's public response but omits his private interpretation of that earlier argument.
 
-## 5. How a speaker can change position
+[Recall](memory-evolution.md#what-fits-in-the-answer-context) checks access, ranks references and word overlap, then fits complete records into a character budget. The current revision already supplies the speaker's beliefs, so the answer avoids duplicate copies. BM25 searches books. Debate recall uses neither an embedding model nor a speaker tool call.
 
-The [decentralized exchange](33-message-protocol.md) supports three optional private decisions before a speaker responds. These steps help a speaker respond to a particular argument when there is no Chair. The hybrid trial above used the Chair path.
-
-1. **Peer understanding.** The speaker restates the latest peer thesis, identifies a supporting claim or inference, and records qualifications and uncertainty.
-2. **Belief revision.** When enabled, the speaker compares that reading with its own thesis and assumptions. It may propose retaining, clarifying, narrowing, retracting or replacing a claim.
-3. **Dialogue act.** The speaker chooses how to respond, for example by objecting, asking for evidence or conceding a point. Its public response can carry that act. The private reading and proposed revision stay separate.
-
-**When does the debate stop?** With dynamic termination enabled, the [progress check](../src/symposion/mas/deliberation/termination.py) runs after both speakers have responded and before the round commits. By default the evaluator can assess the public arguments in rounds 2–4. Round 5 is a hard stop with no evaluator call. New arguments or uncertainty keep the exchange open within that budget. The runtime can stop on consensus. Stable disagreement, repetition or a shared blocking question require confirmation across assessments.
+The default schedule ends after round 3. With [dynamic termination](39-dynamic-termination.md) enabled, a separate model can assess the public arguments after both answers and before commit. With the default bounds it can assess rounds 2–4. Python enforces the stopping rules and ends at round 5 at the latest.
 
 ## 6. What survives a failed round?
 
-Suppose Epictetus completes a response and Epicurus fails. The user may already have seen a completion event for Epictetus. His proposed turn still cannot enter either speaker’s next context. The runtime commits a round only when every speaker succeeds.
+Suppose Epictetus finishes round 2 and Epicurus fails. The workspace may have received `agent.completed` for Epictetus. His proposed answer, new reading and belief change cannot enter round 3. **Round 1 remains the last committed state.**
 
-![Both speakers propose turns from one snapshot. A failure preserves the previous checkpoint. A successful round saves turns, messages, coordination state and new memories together.](diagrams/round-checkpoint.svg)
+![Both speakers work from the same committed snapshot. A failed proposal preserves it. A complete round saves both turns, messages, memories and coordination state together.](diagrams/round-checkpoint.svg)
 
-A named debate uses **one SQLite transaction per round** in `data/sessions/debates.sqlite3` by default. Each speaker uses an in-memory session. MAS derives records from the round's private decisions and public messages. The chat excerpt extractor and E5 cache belong to [Agent Memory Lab](agent-memory-lab.md).
+- **Save.** Browser sessions and [named CLI debates](cli-reference.md#named-debate-sessions) use `data/sessions/debates.sqlite3` by default. [`RoundCheckpoint.commit`](../src/symposion/mas/persistence/checkpoint.py) writes the round, both private turns, routed messages, new memories and completion status in one transaction. A failed write rolls back the staged session appends. An unnamed CLI run keeps state in process.
+- **Publish.** After success, the [event stream](api.md) announces `round.committed`. The [workspace](../frontend/src/debate/useDebate.ts) fetches the saved answers. An exported JSONL transcript can contain private decisions and failed attempts. Recovery uses SQLite.
+- **Resume.** [Restoration](../src/symposion/mas/persistence/restoration.py) checks the saved settings, corpus fingerprints and committed records, reconstructs each speaker's state and resumes at round 2 in this example. Both speakers run again. Earlier API charges still apply. A completed session can be replayed without generating new answers.
 
-The [answer context](memory-evolution.md#what-fits-in-the-answer-context) defaults to full history. A speaker can instead receive a window of recent rounds, optionally supplemented by older records with source references. This changes the speaker's answer request only. The runtime retains the complete authorized delivery for routing, publication and recovery.
+## Verify the flow
 
-| Record | What it preserves |
-| --- | --- |
-| Private turns | Each speaker’s answer and metrics, plus private readings, decisions and belief history when enabled. |
-| Routed messages | Publications and assignments with sender, recipients and source references. The Chair plan based on round 1 is saved with round 2. |
-| [Derived memories](memory-evolution.md#saving-a-round) | New private readings and belief versions, plus questions and agreements with links to the public evidence. |
-| Coordination state | Round and stage, corpus fingerprints, exchange options, and any Chair plan or termination decision needed to restore the run. |
+In a saved debate, open **Arguments** in round 2 and follow a response's focus back to the opening. Compare the selected inference with the answer and its own citations. The [Memory Inspector](user-guide.md#memory-inspector) shows shared questions. Private readings and versions require local diagnostics and explicit confirmation.
 
-On **resume**, the runtime validates the saved configuration and corpora, rebuilds each private session and reconstructs message visibility. It resumes at the next uncommitted round. An interrupted hybrid response round can repeat the Chair call and both speaker turns, with additional API cost.
+From the repository root, run these checks with the project environment active. They use local responses and temporary databases, with no model credentials or recorded runs required.
 
-The [web workspace](api.md) streams tool and speaker events over Server-Sent Events. After a round commits, it refreshes the saved snapshot for answers, citations and metrics. A JSONL transcript is useful for inspecting a run. Recovery uses the SQLite checkpoint.
+```sh
+python -m unittest \
+  tests.mas.test_debate_config.DebateConfigTests.test_primary_launch_runs_the_full_decision_sequence_and_commits_memory \
+  tests.mas.test_orchestration_runtime.OrchestrationTests.test_first_success_stays_pending_while_second_speaker_runs \
+  tests.mas.persistence.test_round_checkpoint.CheckpointTests.test_restart_at_third_round_restores_full_exchange
+```
 
-[Message routing](43-unified-inbox-routing.md) · [Belief revision](38-belief-revision.md) · [Dynamic termination](39-dynamic-termination.md) · [Hybrid debate](47-hybrid-debate.md) · [Evaluation](evaluation.md)
+The tests check the three stages and private records, same-round isolation and recovery after an interrupted third round. The isolation test deliberately fails the second opening with `OSError` to verify that the first stays private. Expect the suite to finish with `OK`. The fixtures use predetermined responses. Live generations can differ.
+
+## Historical experiments
+
+[Independent openings](32-independent-openings.md), the [Centralized walkthrough](46-debate-execution-walkthrough.md) and the [Hybrid case study](47-hybrid-debate.md#recorded-example-from-hybrid-01) explain the controls used in [topology evaluation](evaluation.md#topology-experiments). Existing sessions keep their original schedules. New debates use direct exchange.

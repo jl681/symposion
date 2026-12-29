@@ -108,8 +108,7 @@ class TerminationTests(unittest.TestCase):
             self.assertEqual(events[5].termination.stop_reason, status)
 
     def test_cli_limits_and_transcript(self):
-        args = ["debate", "--topology", "decentralized", "--structured-arguments",
-                "--peer-understanding", "--dialogue-acts", "--belief-revision"]
+        args = ["debate"]
         for flags in (["--min-rounds", "2"], ["--dynamic-termination", "--max-rounds", "1"]):
             with self.assertRaises(SystemExit):
                 run_debate_cli(args + flags)
@@ -133,9 +132,8 @@ class TerminationTests(unittest.TestCase):
     def test_replay_ignores_failed_round_and_records_invalid_calls(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "debate.jsonl"
-            run_debate_cli(["debate", "--topology", "decentralized", "--structured-arguments",
-                  "--peer-understanding", "--dialogue-acts", "--dynamic-termination",
-                  "--transcript", str(path)])
+            run_debate_cli(["debate", "--no-belief-revision", "--dynamic-termination",
+                            "--transcript", str(path)])
             rows = list(map(json.loads, path.read_text().splitlines()))
             rows[5]["message"] = None
             rows[5]["result"]["error"] = "failed"

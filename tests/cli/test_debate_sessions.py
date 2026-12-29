@@ -12,6 +12,7 @@ from symposion.paths import PACKAGE
 from symposion.web.sessions import belief_history, inspect_memory, inspect_retrieval, inspect_shared_memory
 
 from tests import CHECKOUT
+from tests.fixtures.saved_debates import seed_debate
 
 
 INTERRUPT = """
@@ -56,15 +57,32 @@ class DebateSessionCLI(unittest.TestCase):
                 WHERE d.name = ? ORDER BY m.round_id, m.memory_id
             """, (name,)).fetchall()
 
+    def test_default_cli_debate_resumes_in_web_worker_and_replays_in_cli(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        from symposion.web.sessions import prepare
+        from tests.fixtures.model import provider
+
+        self.cli("--session", "primary", interrupt_after=1, status=42)
+        store = DebateStore(self.db, "local")
+        events = []
+        with provider(), redirect_stdout(StringIO()):
+            _, execute = prepare(store, None, store.load("primary"))
+            execute(events.append)
+        self.assertEqual([e.round_id for e in events if e.event == "round.committed"], [2, 3])
+        replay = self.cli("--resume", "primary", live=False)
+        self.assertIn("Saved debate replay (no model calls) | decentralized", replay.stdout)
+        self.assertEqual(replay.stdout.count("Private revision | committed"), 4)
+
     def test_restart_and_export_all_topologies(self):
         for topology in ("independent", "centralized", "hybrid", "decentralized"):
             with self.subTest(topology=topology):
-                options = ["--matched-rounds"]
                 if topology == "decentralized":
-                    options = ["--structured-arguments", "--peer-understanding", "--dialogue-acts",
-                               "--belief-revision", "--dynamic-termination"]
-                self.cli("--session", topology, "--topology", topology, *options,
-                         interrupt_after=1, status=42)
+                    self.cli("--session", topology, "--dynamic-termination", interrupt_after=1, status=42)
+                else:
+                    seed_debate(DebateStore(self.db, "local"), topology, topology,
+                                matched_rounds=True, stop_after=1)
                 opening = self.memories(topology)
                 expected = {"independent": 0, "centralized": 2, "hybrid": 2, "decentralized": 4}
                 self.assertEqual(len(opening), expected[topology])
@@ -74,6 +92,7 @@ class DebateSessionCLI(unittest.TestCase):
                 self.assertNotIn("Opening |", resumed.stdout)
                 self.assertIn("Round 2 |", resumed.stdout)
                 rows = [json.loads(line) for line in transcript.read_text().splitlines()]
+                self.assertEqual({row["topology"] for row in rows}, {topology})
                 self.assertEqual(sum(row.get("round_id") == 1 for row in rows), 2)
                 if topology == "decentralized":
                     self.assertIn("Private revision |", resumed.stdout)
@@ -85,7 +104,7 @@ class DebateSessionCLI(unittest.TestCase):
                     self.assertGreater(len(committed), len(opening))
                 else:
                     self.assertEqual(committed, opening)
-                result = self.cli("--resume", topology, "--transcript", replay)
+                result = self.cli("--resume", topology, "--transcript", replay, live=False)
                 self.assertIn("Saved debate replay", result.stdout)
                 self.assertEqual(replay.read_bytes(), transcript.read_bytes())
                 self.assertEqual(self.memories(topology), committed)
@@ -99,9 +118,7 @@ class DebateSessionCLI(unittest.TestCase):
                         retrieval=inspect_retrieval(*args), evolution=belief_history(*args))
 
         for limit, outcome in ((2048, "included"), (100, "budget")):
-            options = ("--topology", "decentralized", "--structured-arguments", "--peer-understanding",
-                       "--dialogue-acts", "--belief-revision", "--memory", "recall",
-                       "--window-size", "1", "--max-memory-chars", str(limit))
+            options = ("--memory", "recall", "--window-size", "1", "--max-memory-chars", str(limit))
             control, restarted = f"control-{limit}", f"restart-{limit}"
             self.cli("--session", control, *options)
             self.cli("--session", restarted, *options, interrupt_after=2, status=42)
@@ -135,6 +152,9 @@ class DebateSessionCLI(unittest.TestCase):
                      ("--resume", "a", "--session", "b"), ("--resume", "a", "--provider", "openai"),
                      ("--resume", "a", "another question"), ("--resume", "a", "--model", "other")):
             self.cli(*args, status=2)
+        conflict = self.cli("--resume", "a", "--no-belief-revision", status=2)
+        self.assertIn("Saved session conflicts with belief-revision", conflict.stderr)
+        self.cli("--list-sessions", "--no-belief-revision", status=2)
         self.assertIn("a | completed", self.cli("--list-sessions").stdout)
 
     def test_context_options_are_validated_stored_and_restored(self):
@@ -145,8 +165,7 @@ class DebateSessionCLI(unittest.TestCase):
             with self.subTest(options=options):
                 self.cli("--session", "invalid", *options, status=2)
         self.assertIn("No saved debates", self.cli("--list-sessions").stdout)
-        self.cli("--session", "budget", "--topology", "decentralized", "--structured-arguments",
-                 "--peer-understanding", "--dialogue-acts", "--belief-revision",
+        self.cli("--session", "budget",
                  "--memory", "recall", "--memory-top-k", "1", "--max-memory-chars", "1024",
                  interrupt_after=1, status=42)
         for flag, value in (("--memory", "full"), ("--window-size", "2"),
@@ -172,26 +191,29 @@ class DebateSessionCLI(unittest.TestCase):
                          metrics)
 
     def test_legacy_session_without_memory_options_keeps_full_history(self):
-        self.cli("--session", "old", "--topology", "decentralized", "--structured-arguments",
-                 interrupt_after=1, status=42)
+        seed_debate(DebateStore(self.db, "local"), "old", "decentralized",
+                    structured_arguments=True, stop_after=1)
         with closing(sqlite3.connect(self.db)) as db, db:
             config = json.loads(db.execute("SELECT config FROM debates").fetchone()[0])
             for key in ("memory", "window_size", "memory_top_k", "max_memory_chars"):
                 config.pop(key)
             db.execute("UPDATE debates SET config = ?", (json.dumps(config),))
         self.cli("--resume", "old", "--memory", "window", status=2)
+        conflict = self.cli("--resume", "old", "--belief-revision", status=2)
+        self.assertIn("Saved session conflicts with belief-revision", conflict.stderr)
         result = self.cli("--resume", "old", "--memory", "full", "--metrics")
         self.assertNotIn('"context"', result.stderr)
         self.assertIn("Round 3 | reply", result.stdout)
 
     def test_live_continuation_requires_explicit_flag(self):
-        self.cli("--session", "live", "--topology", "hybrid", interrupt_after=1, status=42)
+        seed_debate(DebateStore(self.db, "local"), "live", "hybrid", stop_after=1)
         result = self.cli("--resume", "live", status=2, live=False)
         self.assertIn("requires --live", result.stderr)
 
     def test_archived_previews_are_read_only(self):
-        self.cli("--session", "finished", "--topology", "hybrid")
-        self.cli("--session", "paused", "--topology", "hybrid", interrupt_after=1, status=42)
+        store = DebateStore(self.db, "local")
+        seed_debate(store, "finished", "hybrid")
+        seed_debate(store, "paused", "hybrid", stop_after=1)
         with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("UPDATE debates SET config = json_set(config, '$.live', json('false'))")
         self.assertIn("Saved debate replay", self.cli("--resume", "finished", live=False).stdout)
@@ -205,20 +227,20 @@ class DebateSessionCLI(unittest.TestCase):
         from unittest.mock import patch
 
         from symposion.cli import main
-        from symposion.knowledge.corpus import Corpus
         from symposion.models.client import ModelClient
-        from tests.fixtures.debates import opening
+        from tests.fixtures.model import complete
 
-        calls = []
-        for agent in ("epictetus", "epicurus"):
-            calls.extend(opening(Corpus(PACKAGE / "data" / agent).search("pain")[0].id, 1))
         client = ModelClient("deepseek", "fixture", "test-secret")
         with patch.object(ModelClient, "configure", return_value=client) as configure, \
-                patch.object(ModelClient, "complete", side_effect=calls) as complete, \
+                patch.object(ModelClient, "complete", side_effect=complete) as calls, \
                 redirect_stdout(StringIO()):
             main(["debate", "--session-db", str(self.db), "--session", "saved", "--live",
                   "--directory", str(PACKAGE / "data"), "A custom question?"])
-            main(["debate", "--session-db", str(self.db), "--resume", "saved"])
             configure.assert_called_once()
-            self.assertEqual(complete.call_count, len(calls))
+            calls.assert_called()
+            configure.reset_mock()
+            calls.reset_mock()
+            main(["debate", "--session-db", str(self.db), "--resume", "saved"])
+            configure.assert_not_called()
+            calls.assert_not_called()
         self.assertNotIn(b"test-secret", self.db.read_bytes())

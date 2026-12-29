@@ -144,12 +144,10 @@ class BeliefTests(unittest.TestCase):
 
     def test_cli_and_opening_roles(self):
         with self.assertRaises(SystemExit):
-            run_debate_cli(["debate", "--belief-revision"])
+            run_debate_cli(["debate", "--no-dialogue-acts", "--belief-revision"])
         with TemporaryDirectory() as folder:
             path = Path(folder) / "preview.jsonl"
-            run_debate_cli(["debate", "--topology", "decentralized", "--structured-arguments",
-                  "--peer-understanding", "--dialogue-acts", "--belief-revision",
-                  "--transcript", str(path)])
+            run_debate_cli(["debate", "--transcript", str(path)])
             rows = [json.loads(line) for line in path.read_text().splitlines()]
         self.assertEqual(len(rows), 6)
         self.assertEqual(rows[2]["result"]["revision"]["before"], rows[0]["beliefs_after"])

@@ -1,10 +1,6 @@
-"""Shared model-backed topology dispatch for CLI and web sessions."""
+"""Run a direct peer debate or delegate an explicit control to the experiment schedules."""
 
-from symposion.mas.config import DebateConfig
-from symposion.mas.topology.centralized import run_centralized
-from symposion.mas.topology.decentralized import run_decentralized
-from symposion.mas.topology.hybrid import run_hybrid
-from symposion.mas.topology.independent import run_independent, run_self_critique
+from symposion.mas.config import PRIMARY_TOPOLOGY, DebateConfig
 from symposion.paths import PACKAGE, ROOT
 
 
@@ -31,24 +27,21 @@ def run_configured(config: DebateConfig, participants, client, *, checkpoint=Non
     participants = tuple(participants)
     if tuple(p.profile.agent_id for p in participants) != config.agents:
         raise ValueError("Participants differ from debate configuration")
-    common = dict(trace=trace, checkpoint=checkpoint, resume=resume, on_event=on_event,
-                  context_budget=config.context_budget)
-    args = (config.question, participants, client)
-    topology = config.topology
     if not config.live and not (resume and checkpoint and checkpoint.debate.status == "completed"):
         raise ValueError("Model generation requires live=True. Archived scripted debates are read-only.")
-    if topology == "decentralized":
+
+    common = dict(trace=trace, checkpoint=checkpoint, resume=resume, on_event=on_event,
+                  context_budget=config.context_budget)
+    if config.topology == PRIMARY_TOPOLOGY:
+        from symposion.mas.topology.decentralized import run_decentralized
+
         return run_decentralized(
-            *args, **common,
+            config.question, participants, client,
             structured=config.structured_arguments, matched_rounds=config.matched_rounds,
             peer_understanding=config.peer_understanding, dialogue_acts=config.dialogue_acts,
-            belief_revision=config.belief_revision, termination=config.termination)
-    if topology == "independent":
-        if not config.matched_rounds:
-            return run_independent(*args, **common)
+            belief_revision=config.belief_revision, termination=config.termination, **common)
 
-        openings, replies = run_self_critique(*args, **common)
-        return openings, None, replies
+    from symposion.mas.topology.experiments import run_control
 
-    run = {"centralized": run_centralized, "hybrid": run_hybrid}[topology]
-    return run(*args, **common)
+    return run_control(config.question, participants, client, topology=config.topology,
+                       matched_rounds=config.matched_rounds, **common)

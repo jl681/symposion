@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { newestFirst, resolveSessionId } from '../src/app/sessions.ts'
+import { suggestSessionName } from '../src/shared/labels.ts'
 
 const rows = [
   { debate_id: 'archived', created_at: '2026-12-01', live: false },
@@ -21,4 +22,22 @@ test('missing sessions fall back to the newest debate or the empty library', () 
   assert.deepEqual(rows.map(row => row.debate_id), ['recent', 'selected', 'archived'])
   assert.equal(resolveSessionId(rows, 'removed', '#unknown'), 'recent')
   assert.equal(resolveSessionId([], 'removed', '#archived'), '')
+})
+
+test('the question becomes a single-line name without changing the question', () => {
+  assert.equal(suggestSessionName('  Is\n virtue\t enough?  ', []), 'Is virtue enough?')
+  assert.equal(suggestSessionName('  \n ', []), '')
+})
+
+test('a repeated question gets the first available suffix across saved debates', () => {
+  const used = ['Why?', 'Why? (2)', 'Why? (4)'].map(name => ({name}))
+  assert.equal(suggestSessionName(' Why? ', used), 'Why? (3)')
+  assert.equal(suggestSessionName('why?', used), 'why?')
+})
+
+test('long questions with a shared prefix leave room for a suffix and preserve Unicode code points', () => {
+  const prefix = '哲'.repeat(78) + '💭'
+  const name = suggestSessionName(prefix + 'a'.repeat(800), [])
+  assert.equal(name, prefix + '…')
+  assert.equal(suggestSessionName(prefix + 'bb', [{name}]), name + ' (2)')
 })

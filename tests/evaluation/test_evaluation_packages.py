@@ -43,6 +43,18 @@ print([name for name in sys.modules if name.startswith(excluded)])
             [sys.executable, "-B", "-S", "-c", script], cwd=PACKAGE.parent, text=True)
         self.assertEqual(output.strip(), "[]")
 
+    def test_topology_reports_and_preview_do_not_load_debate_schedules(self):
+        script = """
+import sys
+from symposion.evaluation.topology import costs, dataset, pilot, quality
+trials = list(pilot.schedule([{"id": "T01"}], 1))
+print(" ".join(trial["topology"] for trial in trials))
+print([name for name in sys.modules if name.startswith("symposion.mas.topology")])
+"""
+        output = subprocess.check_output(
+            [sys.executable, "-B", "-S", "-c", script], cwd=PACKAGE.parent, text=True)
+        self.assertEqual(output.splitlines(), ["independent decentralized centralized hybrid", "[]"])
+
     def test_fixed_scores_belong_to_each_experiment(self):
         from symposion.evaluation.memory.rubric import MemoryRubric
         from symposion.evaluation.topology.rubric import Rubric as TopologyRubric

@@ -1,5 +1,15 @@
 # Deferred work
 
+## 02.10 · Architecture Consolidation
+
+Follow [one primary debate path](plan.md#0210--architecture-consolidation). Keep earlier experiments reproducible while new features target direct peer exchange.
+
+- [x] **02.10.1 · Primary Debate Architecture** — [Verified](plan.md#2026-12-29--02101-primary-debate-architecture) one default across the CLI, API and workspace. Three Decentralized rounds use structured arguments, peer reading, belief revision, dialogue acts and full history. Recall and dynamic termination remain optional.
+- [x] **02.10.2 · Experimental Topology Isolation** — [Separated control dispatch](src/symposion/mas/topology/experiments.py) and saved Chair data from primary execution. [Verified](plan.md#2026-12-29--02102-experimental-topology-isolation) imports, session recovery, evaluation and replay compatibility.
+- [x] **02.10.3 · CLI & Configuration Simplification** — New CLI, API and browser debates use Decentralized exclusively. [Verified](plan.md#2026-12-29--02103-cli-and-configuration-simplification) old sessions, form submissions and matched evaluations.
+- [x] **02.10.4 · UI Simplification** — Start with the question and speakers. The [workspace](docs/user-guide.md#browser-workspace) suggests a name and groups optional settings. [Verified](plan.md#2026-12-29--02104-ui-simplification) paid confirmation, mobile layout and saved Hybrid resume.
+- [x] **02.10.5 · Architecture Documentation** — [Follow one three-round exchange](docs/multi-agent-architecture.md) from launch through private decisions, public messages, memory and recovery. [Verified](plan.md#2026-12-29--02105-architecture-documentation) the example and separated [historical experiments](docs/README.md#historical-topology-experiments).
+
 ## 02.9 · MAS Architecture Refactoring
 
 All nine steps are complete. See the [acceptance checks](plan.md#029--mas-architecture-refactoring) and [Python import migration table](docs/python-imports.md).

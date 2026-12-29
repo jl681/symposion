@@ -1,1 +1,1 @@
-"""Round schedules and routing policies for the four debate topologies."""
+"""Direct peer exchange and the control schedules used for comparisons."""

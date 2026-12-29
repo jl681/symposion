@@ -15,9 +15,6 @@ from symposion.instrumentation import BudgetedClient
 from symposion.knowledge.corpus import Corpus
 from symposion.mas.persistence.transcript import exchange_row, two_round_rows
 from symposion.mas.runtime import Participant
-from symposion.mas.topology.centralized import run_chaired
-from symposion.mas.topology.decentralized import run_decentralized
-from symposion.mas.topology.independent import run_self_critique
 from symposion.models.client import ModelClient, add_model_options
 from symposion.paths import PACKAGE, ROOT
 
@@ -25,6 +22,7 @@ from ..shared.reports import usage, write_json
 from . import ablation, fixed as fixed_inputs
 
 PROFILES = (EPICTETUS_PROFILE, EPICURUS_PROFILE)
+# Pin the rotation used by saved trials independently of the launch menu.
 TOPOLOGIES = ("independent", "decentralized", "centralized", "hybrid")
 DATA = PACKAGE / "data/topology_pilot.json"
 
@@ -49,15 +47,17 @@ def run_trial(question, topology, participants, client, *, controlled=False, sha
     # Each runner creates fresh agents and sessions. Only profiles and corpora are shared.
     metadata = dict(question=question, provider=client.provider, live=True, matched_rounds=True)
     if topology == "decentralized":
+        from symposion.mas.topology.decentralized import run_decentralized
+
         events = run_decentralized(question, participants, client, structured=True, matched_rounds=True,
                                    controlled=controlled)
         return [exchange_row(event, structured=True, **metadata) for event in events]
-    if topology == "independent":
-        openings, replies = run_self_critique(question, participants, client, controlled=controlled)
-        plan = None
-    else:
-        openings, plan, replies = run_chaired(question, participants, client, topology=topology,
-                                             shared_plan=shared_plan)
+
+    from symposion.mas.topology.experiments import run_control
+
+    openings, plan, replies = run_control(
+        question, participants, client, topology=topology, matched_rounds=True,
+        controlled=controlled, shared_plan=shared_plan)
     return two_round_rows(openings, plan, replies, topology=topology, **metadata)
 
 

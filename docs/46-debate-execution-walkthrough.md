@@ -1,12 +1,14 @@
 # 从点击 Start debate 到两位哲学家回应
 
+[Current three-round exchange](multi-agent-architecture.md) · [Historical Centralized experiment](40-centralized-debate.md) · [Topology evaluation](evaluation.md#topology-experiments)
+
 > 如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？
 
-打开允许发起模型请求的[工作台](user-guide.md)，在 **New debate** 中选中 Epictetus、Epicurus、Centralized 和 DeepSeek Flash，填写会话名和辩题，确认费用后点击 **Start debate**。两位哲学家先各自作答，Chair 从两份开场中选出值得追问的论点，再请双方回应。
+本章复盘一场历史 Centralized 实验。Epictetus 和 Epicurus 先各自作答，Chair 从两份开场中选出值得追问的论点，再请双方回应。当前[工作台](user-guide.md)和 CLI 新建辩论统一使用 [Decentralized](multi-agent-architecture.md)，双方直接阅读彼此的开场。
 
 [启动表单](../frontend/src/debate/LaunchDialog.tsx) 通过 [launch](../frontend/src/shared/api.ts) 提交 `POST /api/debates`。[FastAPI](../src/symposion/web/api.py) 调用 [prepare](../src/symposion/web/sessions.py) 创建命名会话和检查点，后台任务进入 `run_configured`。[useDebate](../frontend/src/debate/useDebate.ts) 监听事件流，收到 `round.committed` 后重新加载快照。
 
-下文从共用同一执行入口的 CLI 追踪这次调用。论点、动作序列和调用次数来自重构前的真实记录 `runs/centralized-01.jsonl`。没有这份记录时，可以用第 7 节的离线测试检查调度和事件。
+下文沿历史 Centralized 路径追踪一次调用。论点、动作序列和调用次数来自重构前的真实记录 `runs/centralized-01.jsonl`。没有这份记录时，可以用第 7 节的离线测试检查调度和事件。
 
 ## 1. 先看一场讨论，再放大一次发言
 
@@ -52,22 +54,20 @@ Chair 在两轮之间做一次分配。它有单独的模型请求和成本记�
 
 ## 2. 从入口到两个私有 Session
 
-在 CLI 中使用以下命令可运行相同的讨论设置。它会调用真实 API，需要[配置密钥并导入语料](configuration.md)。只想看执行过程可以直接跳到第 7 节。
+![Historical chaired schedule. Python runs each speaker with a separate session and corpus. The Chair assigns challenges between rounds.](diagrams/multi-agent-overview.svg)
+
+当前 CLI 可以回放已完成的 Centralized 命名会话。先列出本地会话，再将下方名称换成已有会话名。回放依赖 SQLite 中的检查点，单独的 JSONL 文件只能用于阅读记录。
 
 ```bash
-symposion debate \
-  --agents epictetus epicurus \
-  --topology centralized \
-  --live --provider deepseek --model deepseek-flash \
-  --metrics \
-  "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
+symposion debate --list-sessions
+symposion debate --resume "saved-centralized-session" --metrics
 ```
 
-沿着下面三个入口阅读代码。
+已完成的会话回放不会重新调用模型。沿着下面三个入口阅读旧会话的恢复路径。
 
-1. [cli.main](../src/symposion/cli/__init__.py) 将 `debate` 子命令交给 [debate.main](../src/symposion/cli/debate.py)。后者检查参数和语料目录，为两位哲学家创建 Participant，并配置 ModelClient。
-2. [run_configured](../src/symposion/mas/runner.py) 根据 [DebateConfig](../src/symposion/mas/config.py) 中的拓扑选择入口，中心化模式调用 [run_centralized](../src/symposion/mas/topology/centralized.py)。这里决定先开场，再交给 Chair，最后做定向回应。
-3. [OrchestrationRuntime](../src/symposion/mas/runtime.py) 调用 [prepare_agents](../src/symposion/mas/runtime.py)，将参与者配置变成可运行的哲学家，并初始化 `next_round=1` 和空的 `completed`。
+1. [cli.main](../src/symposion/cli/__init__.py) 将 `debate` 子命令交给 [debate.main](../src/symposion/cli/debate.py)。后者读取保存的参数，检查语料目录，为两位哲学家创建 Participant，并配置 ModelClient。
+2. [run_configured](../src/symposion/mas/runner.py) 根据 [DebateConfig](../src/symposion/mas/config.py) 中保存的拓扑，经 [run_control](../src/symposion/mas/topology/experiments.py) 进入 [run_chaired](../src/symposion/mas/topology/centralized.py)。
+3. [OrchestrationRuntime](../src/symposion/mas/runtime.py) 恢复已提交的轮次。已完成的讨论直接返回开场、主持任务和回应。下文追踪的是这些内容最初如何生成。
 
 | 对象 | 它负责什么 | Epictetus 的例子 |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ symposion debate \
 | [ToolRegistry](../src/symposion/agent/tools/registry.py) | 按名称和动作类型查找[工具定义](architecture.md#speaker-tools) | 允许查阅自己的原著并提交论证 |
 | [ModelClient](../src/symposion/models/client.py) | 适配模型提供方并发送请求 | 双方和 Chair 共用客户端 |
 
-这里可以回答一个常见疑问。**同一个模型为什么能扮演两个 Agent？** 每次请求分别使用各自的身份、历史、消息和工具结果。共用客户端不会自动合并两个 Session。本例没有传入 `--session`，仅在进程内保留历史。[命名辩论](cli-reference.md#named-debate-sessions)由 MAS 按整轮保存。
+这里可以回答一个常见疑问。**同一个模型为什么能扮演两个 Agent？** 每次请求分别使用各自的身份、历史、消息和工具结果。共用客户端不会自动合并两个 Session。历史实验没有传入 `--session`，仅在进程内保留历史。[命名辩论](cli-reference.md#named-debate-sessions)由 MAS 按整轮保存。
 
 ## 3. 放大 Epictetus 的第一次发言
 
@@ -172,7 +172,7 @@ flowchart TD
 
 ## 6. 一场讨论的结果和成本
 
-`run_centralized` 返回 `(openings, plan, replies)`。当前 CLI 展示两份开场、主持分配、两份回应及其来源。指定 `--transcript` 后，成功运行会写出五行 JSONL。[工作台](user-guide.md)通过事件流展示进度，提交后读取已保存的轮次。当前流程到两位哲学家回应为止，没有额外的裁决或综合总结。
+`run_centralized` 返回 `(openings, plan, replies)`。CLI 回放这类会话时展示两份开场、主持分配、两份回应及其来源。指定 `--transcript` 后，成功运行会写出五行 JSONL。[工作台](user-guide.md)通过事件流展示进度，提交后读取已保存的轮次。中心化流程到两位哲学家回应为止，没有额外的裁决或综合总结。
 
 在 `centralized-01.jsonl` 中，按行读取哲学家的 `result.metrics` 和主持的 `chair.metrics`，可以复核以下数字。
 

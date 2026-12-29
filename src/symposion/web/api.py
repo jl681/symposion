@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from symposion.paths import ROOT
 from symposion.mas.config import DEFAULT_AGENTS, DEFAULT_PROVIDER, PROFILES, QUESTION, DebateConfig
+from symposion.mas.memory.context_budget import memory_options
 from symposion.models.client import ENDPOINTS
 from symposion.mas.persistence.storage import DebateStore
 from symposion.web.sessions import (
@@ -41,17 +42,23 @@ class DiagnosticRequest(BaseModel):
 
 
 class NewDebate(RunOptions):
+    """Start a Decentralized debate with two speakers.
+
+    The default is three rounds of structured peer exchange with belief revision.
+    Matched rounds use two structured turns per speaker without private deliberation.
+    """
+
     name: str = Field(min_length=1, max_length=120)
-    topology: Literal["independent", "decentralized", "centralized", "hybrid"] = "hybrid"
     agents: list[Literal["epictetus", "epicurus", "mill"]] = list(DEFAULT_AGENTS)
     question: str = Field(default=QUESTION, min_length=1, max_length=8000)
     provider: Literal["deepseek", "openai", "minimax"] = DEFAULT_PROVIDER
     model: str | None = Field(default=None, min_length=1, max_length=128)
     matched_rounds: bool = False
-    structured_arguments: bool = False
-    peer_understanding: bool = False
-    dialogue_acts: bool = False
-    belief_revision: bool = False
+    # Conditional defaults must stay out of OpenAPI client-generated requests.
+    structured_arguments: bool = Field(default_factory=bool)
+    peer_understanding: bool = Field(default_factory=bool)
+    dialogue_acts: bool = Field(default_factory=bool)
+    belief_revision: bool = Field(default_factory=bool)
     dynamic_termination: bool = False
     min_rounds: int | None = None
     max_rounds: int | None = Field(default=None, le=50)
@@ -62,9 +69,8 @@ class NewDebate(RunOptions):
 
     @cached_property
     def debate_config(self) -> DebateConfig:
-        options = self.model_dump(exclude={"name", "question", "topology", "agents"})
-        return DebateConfig.resolve(self.question, self.agents, self.topology, options,
-                                    infer_prerequisites=True)
+        options = self.model_dump(exclude={"name", "question", "agents"}, exclude_unset=True)
+        return DebateConfig.for_launch(self.question, self.agents, options)
 
     @model_validator(mode="after")
     def check_options(self):
@@ -73,6 +79,7 @@ class NewDebate(RunOptions):
         self.structured_arguments = config.structured_arguments
         self.peer_understanding = config.peer_understanding
         self.dialogue_acts = config.dialogue_acts
+        self.belief_revision = config.belief_revision
         return self
 
 
@@ -141,8 +148,12 @@ def create_app(path: Path, *, user_id="local", allow_live=False, allow_diagnosti
 
     @app.get("/api/workspace")
     async def workspace_options():
+        primary = DebateConfig.for_launch(QUESTION, DEFAULT_AGENTS, {})
+        defaults = dict(topology=primary.topology, belief_revision=primary.belief_revision,
+                        dynamic_termination=primary.termination is not None,
+                        memory=memory_options(primary.context_budget)["memory"])
         return dict(allow_live=allow_live, allow_diagnostics=allow_diagnostics, question=QUESTION,
-                    agents=list(PROFILES), providers=list(ENDPOINTS))
+                    agents=list(PROFILES), providers=list(ENDPOINTS), defaults=defaults)
 
     @app.get("/api/debates")
     async def debates():

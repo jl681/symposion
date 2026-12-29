@@ -2,9 +2,9 @@
 
 [Symposion](../README.md) · [Documentation](README.md) · [CLI reference](cli-reference.md)
 
-Symposion runs a debate in **rounds**. Each speaker prepares a **turn** from the same round boundary. The speaker's own session supplies conversation history, the topology controls peer messages, and the speaker's books supply citations. The orchestrator publishes the round only after all contributions pass validation.
+Start with the [three-round Decentralized walkthrough](multi-agent-architecture.md) to follow one question from Epictetus and Epicurus's openings to their final responses. Use this page to find the code behind each step.
 
-[One speaker](single-agent-architecture.md) · [Two speakers and a Chair](multi-agent-architecture.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) · [Experiment design](mas-experiment.md)
+**Python controls who can read which messages and when a round takes effect.** The model chooses a peer claim, considers a change to its own position and decides how to respond. Both speakers use the [same turn loop](single-agent-architecture.md), each with a private session and separate books.
 
 ## Repository map
 
@@ -13,14 +13,28 @@ Follow a question from the top row. All Python package paths below are under [sr
 | Step | Entry points | Responsibility |
 | --- | --- | --- |
 | Start a debate | [CLI](../src/symposion/cli/__init__.py) → [debate command](../src/symposion/cli/debate.py) or [React form](../frontend/src/debate/LaunchDialog.tsx) → [FastAPI](../src/symposion/web/api.py) → [web sessions](../src/symposion/web/sessions.py) | Both resolve a [DebateConfig](../src/symposion/mas/config.py) and call [run_configured](../src/symposion/mas/runner.py). The browser follows [runtime events](api.md). |
-| Prepare a round | [OrchestrationRuntime](../src/symposion/mas/runtime.py), [messages](../src/symposion/mas/communication/messages.py), [AgentContext](../src/symposion/mas/communication/context.py) | Route published messages and any Chair assignments to each eligible recipient before speakers run. |
-| Prepare one turn | [PhilosopherAgent](../src/symposion/agent/philosopher.py), [Session](../src/symposion/agent/session.py), [history](../src/symposion/agent/history.py) | Bind the speaker's profile and corpus. Select a snapshot of its completed turns. |
+| Bind the speakers | [Participant and prepare_agents](../src/symposion/mas/runtime.py), [PhilosopherAgent](../src/symposion/agent/philosopher.py) | Check authorship and create one in-memory session and tool registry per speaker. |
+| Prepare a round | [run_decentralized](../src/symposion/mas/topology/decentralized.py), [OrchestrationRuntime.run_round](../src/symposion/mas/runtime.py), [MemoryAccess](../src/symposion/mas/memory/ownership.py), [AgentContext](../src/symposion/mas/communication/context.py) | Build both inboxes from the same committed messages before running either speaker. Both inboxes start empty. |
+| Respond to a peer | [read_peer](../src/symposion/mas/deliberation/understanding.py) → [propose_revision](../src/symposion/mas/deliberation/beliefs.py) → [select_act](../src/symposion/mas/deliberation/acts.py) | Skip these steps on opening. On a default response, select one focus in the latest peer graph, assess one active commitment if available and choose a dialogue act. |
+| Prepare one answer | [AnswerView](../src/symposion/mas/memory/context_budget.py), [Session.prepare_turn](../src/symposion/agent/session.py), [history](../src/symposion/agent/history.py) | Apply an optional window or recall policy to the answer. Keep the original delivery for validation and commit. |
 | Request a decision | [dialogue](../src/symposion/agent/dialogue.py), [request builder](../src/symposion/agent/turn_request.py), [provider](../src/symposion/models/client.py), [policy](../src/symposion/agent/policy.py) | Present the visible evidence and legal tools. Decode the proposed action. |
 | Execute actions | [runtime](../src/symposion/agent/runtime.py), [speaker tools](#speaker-tools), [execution rules](../src/symposion/agent/execution.py), [recovery](../src/symposion/agent/recovery.py) | Check prerequisites, update [turn state](../src/symposion/agent/state.py) and validate citations. |
 | Find a passage | [Corpus](../src/symposion/knowledge/corpus.py), [BM25](../src/symposion/knowledge/retrieval.py), [data and import guide](../data/README.md) | Rank each author's JSONL passages and read a discovered passage by ID. |
-| Commit the round | [Turn and argument records](../src/symposion/domain/), [checkpoint](../src/symposion/mas/persistence/checkpoint.py), [store](../src/symposion/mas/persistence/storage.py), [restoration](../src/symposion/mas/persistence/restoration.py) | Accept turns and publish messages together. Named debates save the round in SQLite and can resume from the last commit. |
-| Measure outcomes | [Experiment packages](evaluation.md#evaluation-package-guide), [shared scoring](../src/symposion/evaluation/shared/), [test guide](../tests/README.md) | Compare [topologies, evidence, memory and cost](evaluation.md) and replay fixed scenarios. |
-| Inspect a debate | [Live workspace](#live-workspace-and-offline-replay) or [offline replay](evaluation.md#debate-replay-ui) | Follow a saved session or compare recorded topology experiments. |
+| Validate the response | [DebateResponse.validate](../src/symposion/mas/communication/response.py), [DebateMessage](../src/symposion/mas/communication/messages.py) | Check the selected focus and any revised wording. Project the public argument and act from the private result. |
+| Commit the round | [OrchestrationRuntime._commit_round](../src/symposion/mas/runtime.py), [checkpoint](../src/symposion/mas/persistence/checkpoint.py), [store](../src/symposion/mas/persistence/storage.py) | Apply both turns and their [memory updates](#where-memory-enters-the-loop) together. Publish after the checkpoint succeeds for a saved debate. |
+| Inspect or resume | [Live workspace](#live-workspace-and-offline-replay), [restoration](../src/symposion/mas/persistence/restoration.py) | Browse committed answers or rebuild the sessions and resume at the first unfinished round. |
+
+### How many model calls make one turn?
+
+In the [recorded round 2 response](multi-agent-architecture.md#3-follow-one-inference-into-a-response), Epictetus executed **five actions** and made **nine model calls**.
+
+| Calls | What happened |
+| --- | --- |
+| 3 | Read the peer, reconsider the opening thesis and select a dialogue act. |
+| 5 | Choose `search → read → search → search → answer`. Python executes search and read locally. |
+| 1 | Correct an answer that omitted the exact revised sentence from an eligible claim. The corrected answer used the same observations. |
+
+The [six-action budget](../src/symposion/agent/turn_request.py) counts executed actions. Private decisions and correction requests can add calls without advancing the action counter. The [speaker meter](../src/symposion/mas/runtime.py) already includes the private calls. Adding the nested meters again would double count them.
 
 ### Where the data lives
 
@@ -84,11 +98,11 @@ Import `ToolSpec`, `ToolRegistry` and `DEFAULT_TOOLS` from [`symposion.agent.too
 
 ## MAS package guide
 
-Start at [runner.py](../src/symposion/mas/runner.py) to see which topology runs. Follow [OrchestrationRuntime.run_round](../src/symposion/mas/runtime.py) to see how a round is prepared, validated and published. Configuration, dispatch, the shared runtime and event reporting stay at the package root.
+Start at [run_configured](../src/symposion/mas/runner.py). A default debate goes straight to [run_decentralized](../src/symposion/mas/topology/decentralized.py). Follow [OrchestrationRuntime.run_round](../src/symposion/mas/runtime.py) to see how a round is prepared, validated and published.
 
 | Question | Package | Where to look |
 | --- | --- | --- |
-| Who speaks next and who receives the result? | [topology](../src/symposion/mas/topology/) | Independent, decentralized, centralized and hybrid schedules. Hybrid reuses the chaired round with direct peer delivery. |
+| Who speaks next and who receives the result? | [topology](../src/symposion/mas/topology/) | [Direct peer exchange](../src/symposion/mas/topology/decentralized.py) sends each opening and response to the other speaker. [Control schedules](../src/symposion/mas/topology/experiments.py) vary peer visibility and Chair involvement. |
 | What can a speaker see and send? | [communication](../src/symposion/mas/communication/) | Message types, inbox construction, the speaker's context and response validation. |
 | How does a speaker respond to a peer? | [deliberation](../src/symposion/mas/deliberation/) | Peer reading, dialogue acts and proposed belief revisions. The progress evaluator also lives here. |
 | What survives into the next round? | [memory](../src/symposion/mas/memory/) | Private and shared records, ownership, belief versions, retrieval, ranking and the context budget. |
@@ -100,11 +114,11 @@ Import schedules from `symposion.mas.topology` and shared execution types such a
 
 ## How debate settings reach the runner
 
-The CLI starts with independent openings and requires explicit peer-reading prerequisites. The web form defaults to Hybrid. In a new Decentralized debate, selecting belief revision in the form enables dialogue acts, peer understanding and structured arguments. The [equivalent CLI request](cli-reference.md#debate-options) names all four flags.
+[DebateConfig.for_launch](../src/symposion/mas/config.py) fixes new CLI and API debates to Decentralized exchange. The browser reads the defaults from `GET /api/workspace`. Both speakers publish structured openings. By default, each of the two response rounds uses private peer reading, belief revision and dialogue act selection. Full history is the default. Recall and dynamic termination are optional.
 
-Both paths resolve the same speaker order, capabilities, termination policy and memory budget before creating a session. The [experiment entry point](../src/symposion/mas/runner.py) accepts a mapping and uses the same resolver. Credentials, filesystem paths and permission to start a live run stay with the adapters.
+The CLI and API resolve speaker order, [capabilities](cli-reference.md#debate-options), termination policy and memory budget before creating a session. Credentials, filesystem paths and permission to start a live run stay with the adapters. With dialogue acts enabled the stages are `opening → response → response`. Turning off act selection changes the last two stages to fixed `objection` and `reply`.
 
-Named sessions save the resolved model and limits. Resume validates the stored settings without inferring missing peer capabilities. Earlier sessions may omit the memory fields (full history), leave dynamic limits unset (rounds 2–5) or record a disabled structured flag for a chair-led debate (the chair always used structured arguments).
+Named sessions save the resolved model and limits. [`DebateConfig.from_saved`](../src/symposion/mas/config.py) reads the original schedule and flags without inferring missing peer capabilities. Earlier sessions may omit memory fields (full history) or leave dynamic limits unset (rounds 2–5).
 
 ## Where memory enters the loop
 
@@ -113,3 +127,11 @@ Named sessions save the resolved model and limits. Resume validates the stored s
 **Read before the next answer.** Full authorized history is the default. In [recall mode](cli-reference.md#debate-memory), MAS checks [ownership](../src/symposion/mas/memory/ownership.py) and [scope](../src/symposion/mas/memory/retrieval.py), [ranks](../src/symposion/mas/memory/ranking.py) older records and [packs](../src/symposion/mas/memory/context_budget.py) the speaker's view. The view travels through AgentContext into the [answer request](../src/symposion/mas/communication/response.py). A memory can explain why a peer changed position. A citation still requires primary text.
 
 **Outside a debate.** [Mill chat](cli-reference.md#multi-turn-chat) uses the same turn loop and keeps history in process. [Agent Memory Lab](agent-memory-lab.md) owns the separate named chat, extraction and embedding experiments. See [how memory evolved](memory-evolution.md) for the design trade-offs.
+
+## Historical schedules and comparisons
+
+The [experiment entry point](../src/symposion/mas/runner.py) validates an explicit mapping with `DebateConfig.resolve` without adding launch defaults. The [topology pilot](../src/symposion/evaluation/topology/pilot.py) uses all four schedules with two matched rounds and no private decision sequence. Its rotation order stays fixed for reproducibility. [Scoring](../src/symposion/evaluation/shared/) and [offline replay](evaluation.md#debate-replay-ui) run separately from a live debate.
+
+[run_control](../src/symposion/mas/topology/experiments.py) dispatches Independent, Centralized and Hybrid for evaluations and historical sessions. [ChairResult](../src/symposion/mas/communication/messages.py) keeps recorded assignments readable without importing the Chair's execution code. Earlier chaired sessions always used structured arguments even if they saved the flag as disabled.
+
+[Independent openings](32-independent-openings.md) · [Centralized walkthrough](46-debate-execution-walkthrough.md) · [Hybrid example](47-hybrid-debate.md#recorded-example-from-hybrid-01) · [Experimental results](evaluation.md#topology-experiments)

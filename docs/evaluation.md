@@ -23,6 +23,8 @@ Two [fingerprints](../src/symposion/evaluation/shared/digest.py) protect differe
 
 ## Topology experiments
 
+The pilot compares [four schedules](README.md#historical-topology-experiments) over two matched rounds. Even the Decentralized condition skips private peer reading, belief revision and dialogue act selection. Its results measure that controlled exchange. The [default debate](multi-agent-architecture.md) uses all three decisions and a third round.
+
 Preview the [topology pilot](48-topology-evaluation.md) with
 `symposion evaluate topology --repeat 2`. The preview needs no corpus or API key.
 For a new batch, [import the two corpora](31-philosopher-corpora.md),

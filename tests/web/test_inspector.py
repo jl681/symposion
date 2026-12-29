@@ -13,7 +13,7 @@ class InspectorTests(LiveAPITestCase):
             "hybrid": [(2, 4), (2, 2)],
         }.items():
             with self.subTest(topology=topology):
-                key = self.start(name=topology, topology=topology)
+                key = self.resume_saved(topology)
                 events = self.events(key)
                 rounds = self.request(key)["rounds"]
                 self.assertEqual(len(rounds), len(counts))
@@ -50,7 +50,8 @@ class InspectorTests(LiveAPITestCase):
         self.assertNotIn("peer_understanding", metrics)
 
         for topology in ("hybrid", "decentralized"):
-            key = self.start(name=topology, topology=topology, dynamic_termination=topology == "decentralized")
+            key = (self.start(name=topology, dynamic_termination=True) if topology == "decentralized"
+                   else self.resume_saved(topology))
             self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
             rounds = self.request(key)["rounds"]
             for row in rounds:
@@ -65,7 +66,7 @@ class InspectorTests(LiveAPITestCase):
             self.assertEqual([m["actor"] for m in rounds[1]["metrics"]].count(extra), 1)
 
     def test_inspector_scope_evidence_and_private_opt_in(self):
-        key = self.start(name="inspect", topology="decentralized", belief_revision=True)
+        key = self.start(name="inspect")
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         path = key + "/rounds/2/agents/epictetus"
         public = self.request(path)

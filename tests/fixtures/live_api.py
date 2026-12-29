@@ -77,3 +77,14 @@ class LiveAPITestCase(unittest.TestCase):
     def start(self, **options):
         info = self.request(data=dict(live=True, **options), status=202)
         return "/" + info["debate_id"]
+
+    def resume_saved(self, topology, **options):
+        """Continue a historical session interrupted before its first round committed."""
+        from symposion.mas.persistence.storage import DebateStore
+        from tests.fixtures.saved_debates import seed_debate
+
+        saved = seed_debate(DebateStore(self.path, "alice"), topology, topology, stop_after=0, **options)
+        key = "/" + saved.debate_id
+        info = self.request(key + "/resume", {"live": True}, status=202)
+        self.assertEqual(info["topology"], topology)
+        return key

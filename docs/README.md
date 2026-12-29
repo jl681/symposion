@@ -4,13 +4,18 @@
 
 ## Current system
 
+Start with [one question, two philosophers and three rounds](multi-agent-architecture.md).
+Trace one inference from Epicurus's opening into Epictetus's response, then
+check what each speaker remembers. The [repository map](architecture.md#repository-map)
+links each step to its implementation.
+
 | What do you want to do? | Start here |
 | --- | --- |
 | Run a debate or review a saved session | [Model and corpus setup](configuration.md) · [Workspace guide](user-guide.md) · [CLI reference](cli-reference.md) |
-| Follow a question through the code | [One speaker](single-agent-architecture.md) · [Multiple speakers](multi-agent-architecture.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) |
+| Follow a question through the code | [Three-round exchange](multi-agent-architecture.md) · [One speaker's tools](single-agent-architecture.md) · [Offline checks](multi-agent-architecture.md#verify-the-flow) |
 | Understand what each speaker can see | [Message routing](43-unified-inbox-routing.md) · [Debate memory](memory-evolution.md#remembering-a-debate) · [Memory Inspector](user-guide.md#memory-inspector) |
 | Connect a client or edit the UI | [API and events](api.md) · [React workspace and HTML export](architecture.md#live-workspace-and-offline-replay) |
-| Compare experiments | [Evaluation guide](evaluation.md) · [Offline replay](evaluation.md#debate-replay-ui) |
+| Compare experiments | [Historical schedules](#historical-topology-experiments) · [Evaluation guide](evaluation.md) · [Offline replay](evaluation.md#debate-replay-ui) |
 | Study earlier chat memory experiments | [Memory design history](memory-evolution.md) · [Agent Memory Lab handoff](agent-memory-lab.md) |
 
 After [installing the CLI](cli-reference.md#quick-start), these checks use bundled data and require no credentials. The first ranks Mill passages. The second checks what each participant can see in a debate using local test responses.
@@ -22,7 +27,7 @@ symposion evaluate memory-isolation
 
 ## Symposion 学习笔记
 
-编号保留了项目的演进顺序。想了解当前实现，可以先看[一场辩论的执行流程](46-debate-execution-walkthrough.md)，再按问题选读。早期的[实验设想](00-mas.md)和[独立聊天记忆实验](#phase-01-memory-lab)各有适用范围。文中引用的 `runs/` 是本地实验记录，新检出的仓库不包含这些结果。
+编号保留了项目的演进顺序。想了解当前实现，可以先看[一场辩论的执行流程](multi-agent-architecture.md)，再按问题选读。早期的[实验设想](00-mas.md)和[独立聊天记忆实验](#phase-01-memory-lab)各有适用范围。文中引用的 `runs/` 是本地实验记录，新检出的仓库不包含这些结果。
 
 ## Symposion · Agent runtime
 
@@ -52,7 +57,6 @@ symposion evaluate memory-isolation
 | --- | --- |
 | [02.1.1 · Agent Abstraction & Profile](30-agent-profile.md) | 如何共享 Runtime，同时隔离身份、记忆与证据？ |
 | [02.1.2 · 哲学家语料库](31-philosopher-corpora.md) | 为什么短摘录与完整节段需要不同的引用 ID？ |
-| [02.1.3 · 独立开场与调度](32-independent-openings.md) | 顺序执行时，怎样保证后发言者看不到前一份回答？ |
 | [02.2 · 消息协议与通信](33-message-protocol.md) | 为什么收到的质疑可以指向自己的开场？ |
 | [02.3.1 · 结构化论证表示](34-structured-arguments.md) | 为什么结构合法不等于论证忠实？同伴如何指认具体前提？ |
 | [02.3.1 · 论证图的设计依据](35-argument-design-rationale.md) | 从文本辩论到论证图，为什么要给推论单独分配 ID？ |
@@ -60,13 +64,22 @@ symposion evaluate memory-isolation
 | [02.3.3 · 自主选择对话行为](37-dialogue-act-selection.md) | 理解对方后，应该反驳、认同，还是先澄清？ |
 | [02.3.4 · 立场修订](38-belief-revision.md) | 如何区分澄清、收窄和撤回，并在整轮成功后更新立场？ |
 | [02.3.5 · 动态终止](39-dynamic-termination.md) | 如何识别重复追问，何时把问题交还用户？ |
-| [02.4 · 中心化辩论](40-centralized-debate.md) | 主持人如何选定争点，程序如何控制消息可见性？ |
-| [02.4 · 从去中心化到中心化](41-from-decentralized-to-centralized.md) | 双方已经能互相回应，为什么还要引入 Chair？ |
 | [02.4.4.1 · 统一消息协议](42-unified-message-protocol.md) | 主持任务和同行发言怎样共用消息头，同时保留观点来源？ |
 | [02.4.4.2 · 统一收件箱与消息路由](43-unified-inbox-routing.md) | 同一份消息记录如何按拓扑、收件人和轮次生成不同的 Inbox？ |
 | [02.4.4.3 · Agent Context](44-agent-context.md) | 如何让主持任务跨步骤保留，同时避免它被记录为用户原话？ |
 | [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 各拓扑如何共享轮次执行与失败处理，同时保留各自的决策？ |
-| [专题 · 执行流程](46-debate-execution-walkthrough.md) | 一次提问如何经过配置、分发、发言和提交？ |
+| [02.10.5 · Decentralized walkthrough](multi-agent-architecture.md) | How does one peer inference lead to a response, a memory and a recoverable checkpoint? |
+
+### Historical topology experiments
+
+These lessons explain earlier schedules and the controls used for [matched comparisons](evaluation.md#topology-experiments). A new debate starts with two independent openings within the Decentralized schedule. There is no Chair in that exchange.
+
+| 章节 | 自测 |
+| --- | --- |
+| [02.1.3 · 独立开场与调度](32-independent-openings.md) | 顺序执行时，怎样保证后发言者看不到前一份回答？ |
+| [02.4 · 中心化辩论](40-centralized-debate.md) | 主持人如何选定争点，程序如何控制消息可见性？ |
+| [02.4 · 从去中心化到中心化](41-from-decentralized-to-centralized.md) | 双方已经能互相回应，为什么还要引入 Chair？ |
+| [专题 · Centralized 执行流程](46-debate-execution-walkthrough.md) | 一次提问如何经过配置、分发、发言和提交？ |
 | [02.5 · Hybrid Debate 与同轮次对照](47-hybrid-debate.md) | 如何同时看到同行论证与主持任务？为什么两轮对照仍需单独比较成本？ |
 
 ## Symposion · Evaluation and replay

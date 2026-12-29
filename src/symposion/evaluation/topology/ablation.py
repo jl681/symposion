@@ -4,8 +4,7 @@ import json
 from dataclasses import asdict
 
 from symposion.domain.argument import Argument
-from symposion.mas.communication.messages import AssignmentMessage, supporting_claims
-from symposion.mas.topology.centralized import ChairResult, chair
+from symposion.mas.communication.messages import AssignmentMessage, ChairResult, supporting_claims
 
 from ..shared.digest import json_digest
 from ..shared.reports import write_json
@@ -64,6 +63,8 @@ def shared_plan(run, trial, block, question, client):
     def select(openings):
         cached = path.exists()
         if not cached:
+            from symposion.mas.topology.centralized import chair
+
             plan = chair(question, openings, client, scope_only=True)
             data = dict(policy=POLICY, opening=block["opening_sha256"], chair=plan.transcript())
             if "token_budget" in block:

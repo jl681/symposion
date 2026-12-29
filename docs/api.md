@@ -47,7 +47,7 @@ another terminal. Use a new name for each run.
 ```bash
 base=http://127.0.0.1:8000
 events=$(curl -fsS "$base/api/debates" -H 'Content-Type: application/json' \
-  -d '{"name":"pain-01","topology":"hybrid","live":true}' \
+  -d '{"name":"pain-01","live":true}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["events_url"])')
 curl -N "$base$events"
 curl -fsS "$base${events%/events}" | python3 -m json.tool
@@ -61,7 +61,7 @@ client-selected user IDs, corpus paths, credentials or database paths.
 
 | Method and path | Behavior |
 | --- | --- |
-| `GET /api/workspace` | Read available speakers, providers, default question and server permissions. |
+| `GET /api/workspace` | Read speakers, providers, question, permissions and launch defaults. `defaults.topology` describes the fixed Decentralized schedule. |
 | `GET /api/debates` | List sessions. `active` indicates a worker on this server. A stored `running` session with no worker may have been interrupted. |
 | `POST /api/debates` | Include `"live":true` to create a named session and start execution. HTTP 202 includes `debate_id` and `events_url`. |
 | `GET /api/debates/{id}` | Read a committed snapshot with speaker answers, routing information and per-round metrics. Private readings, revisions and prompts are excluded. |
@@ -74,11 +74,18 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `GET /api/debates/{id}/events` | Subscribe to JSON messages over SSE. Disconnecting does not cancel the worker. |
 | `POST /api/debates/{id}/resume` | Send `{"live":true}` for an interrupted model run. Active, completed and archived scripted sessions return 409. |
 
-New debates default to `hybrid`. In `decentralized` mode, requesting
-`belief_revision` or `dynamic_termination` also enables `dialogue_acts`,
-`peer_understanding` and `structured_arguments`. These shortcuts require
-unmatched rounds. Invalid combinations return HTTP 422 before a session starts.
-Resume checks the [saved configuration](architecture.md#how-debate-settings-reach-the-runner)
+Create a debate with `{"name":"happiness","live":true}` after enabling live
+requests on the server. All new debates use Decentralized exchange. The default
+is three rounds with structured arguments, private peer reading, dialogue acts
+and belief revision. Setting one of those features to
+`false` also turns off dependent defaults. For example, `"belief_revision":false`
+keeps peer reading and dialogue acts. Contradictory requests fail validation.
+`matched_rounds` uses the two-round comparison without private decisions.
+
+The creation endpoint rejects a `topology` field, including `"decentralized"`,
+with HTTP 422 before starting a session. Remove it from older clients. Session
+responses still describe the actual schedule, including earlier Independent,
+Centralized and Hybrid runs. Resume checks the [saved configuration](architecture.md#how-debate-settings-reach-the-runner)
 and rejects inconsistent settings with HTTP 409.
 
 On creation, `memory` accepts `full` (default), `window` or `recall`. Both windowed

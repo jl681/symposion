@@ -15,7 +15,7 @@ All three questions use the same history. Each needs a different selection of ev
 | [Testing the design](#testing-the-design) | What did the pilot establish about recall, cost and the value of extraction? |
 | [Remembering a debate](#remembering-a-debate) | [6. Why structure the exchange?](#6-can-structure-make-agents-engage) · [7. Why separate belief from state?](#7-why-separate-belief-from-state) · [8. What does ownership add?](#8-how-does-ownership-differ-from-belief) |
 | [Saving a round](#saving-a-round) | Why can a chat survive a failed extraction while a debate must discard an incomplete round? |
-| [Retrieving debate memories](#retrieving-debate-memories) | How can the same Chair assignment produce different candidates? [Which memories get selected?](#which-memories-get-selected) |
+| [Retrieving debate memories](#retrieving-debate-memories) | How does a speaker's focus guide retrieval? [Which memories get selected?](#which-memories-get-selected) |
 
 ## Writing a memory
 
@@ -279,16 +279,16 @@ Named debates use `data/sessions/debates.sqlite3`. The [round checkpoint](../src
 
 ## Retrieving debate memories
 
-Suppose both speakers publish one question and endorse the same claim. The Chair asks Epictetus to find a counterexample to premise `p1` in `1-epicurus`. The [runtime](../src/symposion/mas/runtime.py) can build a [retrieval scope](../src/symposion/mas/memory/retrieval.py) with the same question, stage, excerpt and challenge in two topologies.
+In [round 3 of the direct exchange](multi-agent-architecture.md#5-what-enters-the-next-answer), Epictetus focuses on `2-epicurus/i1`. The [runtime](../src/symposion/mas/runtime.py) uses that inference's premises, warrant and conclusion to form the query. A focus on a premise or assumption supplies its published text. Without a reading, the query uses the latest peer thesis or the body of a plain message. Openings and independent self-critique use only the debate question and stage.
+
+The [retrieval scope](../src/symposion/mas/memory/retrieval.py) includes only the speaker's active belief versions, committed private readings and shared records with visible sources. A new reading can guide the query before it becomes a committed memory. A failed round leaves the previous scope intact.
+
+**Historical access check.** Suppose both speakers publish one question each and endorse the same claim. The Chair asks Epictetus to find a counterexample to premise `p1` in `1-epicurus`. Two [experimental schedules](README.md#historical-topology-experiments) give him the same assignment but different access to its source.
 
 | Delivery to Epictetus | Shared records eligible for retrieval |
 | --- | --- |
 | Centralized · Chair assignment only | His own question. The selected excerpt gives him no access to the rest of Epicurus's opening. |
 | Hybrid · Chair assignment and peer opening | Both questions and the agreement. He can inspect every source of the agreement. |
-
-In a direct exchange, a private reading selects a focus by message and local ID. The query uses the published node text or the inference's premises, warrant and conclusion. Without a reading, it uses the latest peer thesis or the body of a plain message. Openings and independent self-critique use only the debate question and stage.
-
-The scope includes only the speaker's active belief versions, committed private readings and shared records with visible sources. A new reading can guide the query before it becomes a committed memory. A failed round leaves the previous scope intact.
 
 ### Which memories get selected?
 
@@ -313,7 +313,7 @@ In round 3 of `beliefs-02`, a one-round window keeps Epictetus's round 2 answer 
 | Setting | Effect on the speaker's answer request |
 | --- | --- |
 | `window_size` | Keep at least one complete previous round when available. The stored turns and delivered Inbox stay intact. |
-| `max_memory_chars` | Cap the serialized `debate_memory` array, including attribution, escaping and separators. Zero gives a window alone. The rest of the request, including instructions and corpus observations, has no token cap from this setting. |
+| `max_memory_chars` | Cap the serialized `debate_memory` array, including attribution, escaping and separators. The [CLI](cli-reference.md#debate-memory) requires a positive budget for recall. Use `--memory window` for a window alone. The rest of the request, including instructions and corpus observations, has no token cap from this setting. |
 | `top_k` | Include up to this many historical records that fit. Skip oversized entries whole so a condition or uncertainty cannot be cut off. Older active beliefs have first use of the character budget and take no history slots. A current revision already includes them. |
 
 [OrchestrationRuntime.answer_context](../src/symposion/mas/runtime.py) checks the full delivery before preparing a private view for one speaker. The [answer request](../src/symposion/mas/communication/response.py) keeps the current focus, Chair assignment, dialogue decision and revision. Each recalled entry names its source speakers, messages, rounds and local references. A private reading also names its reader. Only this turn's corpus observations can supply citations. Search, read and correction reuse the same selection.

@@ -74,6 +74,12 @@ export interface Debate extends Session {
 export interface Workspace {
   allow_live: boolean
   allow_diagnostics: boolean
+  defaults: {
+    topology: 'decentralized'
+    belief_revision: boolean
+    dynamic_termination: boolean
+    memory: MemoryMode
+  }
   question: string
   agents: string[]
   providers: string[]

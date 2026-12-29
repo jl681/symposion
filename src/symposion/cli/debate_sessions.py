@@ -9,11 +9,12 @@ from symposion.paths import ROOT
 
 
 def configure_sessions(parser):
-    group = parser.add_mutually_exclusive_group()
+    sessions = parser.add_argument_group("Sessions")
+    group = sessions.add_mutually_exclusive_group()
     group.add_argument("--session", metavar="NAME", help="Create a new persistent debate")
     group.add_argument("--resume", metavar="NAME", help="Continue or replay a saved debate")
     group.add_argument("--list-sessions", action="store_true", help="List saved local debates")
-    parser.add_argument("--session-db", type=Path, help="Override the local debate SQLite path")
+    sessions.add_argument("--session-db", type=Path, help="Override the local debate SQLite path")
     # Distinguish omitted defaults from explicit overrides when resuming.
     parser.set_defaults(provider=None)
 
@@ -27,9 +28,8 @@ def open_sessions(args):
     if args.transcript and args.transcript.resolve() == path.resolve():
         raise ValueError("Use separate database and transcript paths")
     if args.list_sessions:
-        if any(getattr(args, key) is not None and getattr(args, key) is not False
-               for key in (*OPTIONS, "agents", "question", "topology",
-                           "directory", "transcript", "trace", "metrics")):
+        if args.trace or args.metrics or any(getattr(args, key) is not None for key in (
+                *OPTIONS, "agents", "question", "directory", "transcript")):
             raise ValueError("--list-sessions only accepts --session-db")
         if not path.exists():
             print("No saved debates.")
@@ -54,11 +54,10 @@ def restore_options(args, checkpoint) -> DebateConfig:
         raise ValueError("Archived scripted sessions are read-only")
     if config.live and not args.live and debate.status != "completed":
         raise ValueError("Continuing this live session requires --live")
-    saved = dict(config.options(config.model), agents=list(config.agents),
-                 question=config.question, topology=config.topology)
+    saved = dict(config.options(config.model), agents=list(config.agents), question=config.question)
     for key, value in saved.items():
         supplied = getattr(args, key)
-        if supplied is not None and supplied is not False and supplied != value:
+        if supplied is not None and supplied != value:
             raise ValueError(f"Saved session conflicts with {key.replace('_', '-')}")
     print(f"Session {debate.name!r} | {debate.status} | {checkpoint.store.path}")
     return config

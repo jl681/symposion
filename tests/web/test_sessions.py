@@ -19,7 +19,7 @@ class SessionTests(LiveAPITestCase):
             return commit(cp, *args)
 
         with patch.object(RoundCheckpoint, "commit", hold):
-            key = self.start(name="hybrid")
+            key = self.start(name="primary")
             try:
                 self.assertTrue(blocked.wait(4))
                 with self.request(key + "/events", stream=True) as first:
@@ -40,14 +40,15 @@ class SessionTests(LiveAPITestCase):
         end = tail[-1]
         self.request(key + "/events", headers={"Last-Event-ID": f"{end['run_id']}:{end['sequence']}"},
                      status=204)
-        self.assertEqual(len(self.request(key)["rounds"]), 2)
+        self.assertEqual(len(self.request(key)["rounds"]), 3)
         self.request(key + "/resume", {"live": True}, status=409)
 
     def test_topologies_and_owner_isolation(self):
         for topology in ("independent", "centralized", "hybrid", "decentralized"):
-            key = self.start(name=topology, topology=topology, belief_revision=topology == "decentralized")
+            key = self.start(name=topology) if topology == "decentralized" else self.resume_saved(topology)
             self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
             view = self.request(key)
+            self.assertEqual(view["topology"], topology)
             self.assertEqual(view["status"], "completed")
             self.assertEqual(len(view["rounds"][0]["answers"]), 2)
             for answer in view["rounds"][0]["answers"]:
@@ -71,7 +72,7 @@ class SessionTests(LiveAPITestCase):
             return commit(cp, *args)
 
         with patch.object(RoundCheckpoint, "commit", interrupt):
-            key = self.start(name="restart", memory="recall", memory_top_k=2)
+            key = self.resume_saved("hybrid", memory="recall", memory_top_k=2)
             events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.failed")
         self.assertNotIn("SECRET", str(events))
@@ -80,12 +81,15 @@ class SessionTests(LiveAPITestCase):
         self.port = self.serve("alice")
         self.assertEqual(self.events(key)[0]["event"], "stream.reset")
         self.request(key + "/resume", {"live": True, "memory": "full"}, status=422)
+        self.request(key + "/resume", {"live": True, "topology": "decentralized"}, status=422)
         self.assertEqual(self.request(key + "/resume", {"live": True}, status=202)["memory"], "recall")
         resumed = self.events(key)
         self.assertEqual(resumed[0]["event"], "debate.resumed")
         self.assertEqual(resumed[-1]["event"], "debate.completed")
         self.assertNotEqual(events[0]["run_id"], resumed[0]["run_id"])
         self.assertEqual([e["round_id"] for e in resumed if e["event"] == "round.committed"], [2])
-        saved = self.request(key)["rounds"]
+        view = self.request(key)
+        self.assertEqual(view["topology"], "hybrid")
+        saved = view["rounds"]
         self.assertEqual(saved[:1], first)
         self.assertEqual([len(r["metrics"]) for r in saved], [2, 3])

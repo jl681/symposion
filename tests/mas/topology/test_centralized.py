@@ -7,14 +7,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+from symposion.cli import main
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
-from tests.fixtures.model import debate as run_debate_cli
 from symposion.knowledge.corpus import Corpus
+from symposion.mas.persistence.storage import DebateStore
 from symposion.mas.runtime import Participant
 from symposion.mas.topology.centralized import chair, run_centralized
 from symposion.paths import PACKAGE
 from tests.fixtures.debates import structured_turn
 from tests.fixtures.responses import response
+from tests.fixtures.saved_debates import seed_debate
 
 
 class CentralizedTests(unittest.TestCase):
@@ -85,10 +87,13 @@ class CentralizedTests(unittest.TestCase):
         self.assertIn("A thesis", calls[10])
         self.assertNotIn("Chair private comparison", str(calls[7:]))
 
-    def test_cli_transcript(self):
+    def test_cli_replays_saved_chair_assignments(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "central.jsonl"
-            run_debate_cli(["debate", "--topology", "centralized", "--metrics", "--transcript", str(path)])
+            db = Path(folder) / "sessions.db"
+            seed_debate(DebateStore(db, "local"), "saved", "centralized")
+            main(["debate", "--session-db", str(db), "--resume", "saved", "--metrics", "--transcript", str(path)])
             rows = list(map(json.loads, path.read_text().splitlines()))
+        self.assertEqual({r["topology"] for r in rows}, {"centralized"})
         self.assertEqual([r["stage"] for r in rows], ["opening"] * 2 + ["assignment"] + ["response"] * 2)
         self.assertEqual(rows[2]["chair"]["assignments"][0]["source_message"], rows[1]["id"])

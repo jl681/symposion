@@ -136,9 +136,10 @@ class ExchangeTests(unittest.TestCase):
     def test_transcript_reconstructs_inboxes(self):
         with TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             path = Path(folder) / "events.jsonl"
-            run_debate_cli(["debate", "--topology", "decentralized", "--transcript", str(path)])
+            run_debate_cli(["debate", "--no-structured-arguments", "--transcript", str(path)])
             rows = [json.loads(line) for line in path.read_text().splitlines()]
         self.assertEqual(len(rows), 6)
+        self.assertEqual({row["protocol"] for row in rows}, {"text"})
         log = [DebateMessage(**row["message"]) for row in rows]
         for row in rows:
             inbox = build_inbox(row["result"]["agent_id"], log, round_id=row["round_id"])

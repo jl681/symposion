@@ -24,7 +24,7 @@ acts-01 中四次回应都选择了 distinguish。假如爱比克泰德原先就
 
 ## 如何复核
 
-在 [02.3.3](37-dialogue-act-selection.md) 命令上增加 `--belief-revision` 并更换 transcript 路径。模拟模型测试覆盖五种操作。两人三轮通常多四次模型调用，重试增加成本，全部撤回后跳过修订请求。metrics.belief_revision 已计入本轮总量。
+从 [02.3.3](37-dialogue-act-selection.md) 的命令中去掉 `--no-belief-revision`，并更换 transcript 路径。新建辩论默认开启信念修订。模拟模型测试覆盖五种操作。两人三轮通常多四次模型调用，重试增加成本，全部撤回后跳过修订请求。metrics.belief_revision 已计入本轮总量。
 
 以 1-epictetus/t1 为例，在 JSONL 中从 result.revision.before 找到旧句，根据 trigger_message 和 trigger_ref 读对方原论证，再看 statement、reason 和 beliefs_after。用更新后的 source_message 和 source_ref 核对公开节点。下一轮该作者的 before 应等于上轮提交的快照。
 

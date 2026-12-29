@@ -5,9 +5,11 @@
 Follow an objection back to the claim it challenges. Read the passage behind that claim.
 See whether the speaker defends it, revises it, or lets it go.
 
-[Quick start](#quick-start) · [Workspace guide](docs/user-guide.md) · [Architecture](docs/architecture.md) · [Research](docs/evaluation.md)
+[Quick start](#quick-start) · [Workspace guide](docs/user-guide.md) · [Architecture](docs/multi-agent-architecture.md) · [Research](docs/evaluation.md)
 
-![The Symposion workspace showing Epictetus and Epicurus debating happiness, with their exchange mapped in the inspector](docs/images/debate.png)
+![An earlier workspace showing Epictetus and Epicurus debating happiness, with their exchange mapped in the inspector](docs/images/debate.png)
+
+*The screenshot shows an earlier two-round example. New debates open with a question and two speakers and run for three rounds by default.*
 
 ## Can a virtuous person be happy despite lifelong pain?
 
@@ -37,9 +39,15 @@ Open [the workspace](http://127.0.0.1:8000/) in your browser.
 The library starts empty on a fresh installation. To create the first debate,
 [configure a model and import the texts](docs/configuration.md), then
 restart with `symposion serve --allow-live`. Choose **New debate**, enter a
-name and question, select **Hybrid** and confirm the provider charge.
+question and check the two speakers. The workspace names the session after the
+question. Use **Debate settings** to change the name, model or memory. Review the
+paid API confirmation and choose **Start debate**.
 
-Prefer the terminal? Use `symposion debate --live --session happiness --topology hybrid --metrics`
+New debates use **Decentralized** exchange with three rounds by default. Both speakers open
+independently, then respond to each other twice. Each response includes
+model calls to read the other argument, reconsider a position and choose a reply.
+
+Prefer the terminal? Use `symposion debate --live --session happiness --metrics`
 after setup. See the [CLI reference](docs/cli-reference.md) for replay and resume.
 
 To try the passage search without a key, run `symposion search opinion`.
@@ -47,42 +55,48 @@ To compare recorded experiments, [export an HTML replay](docs/evaluation.md#deba
 
 ## Follow the argument
 
-In a saved Hybrid debate, open **Arguments** and select a speaker in round two.
-Click the **Inference** to see how a premise supports the thesis. Follow
-**Chair focus** to find the claim that prompted the response.
-
-![An archived Hybrid debate showing a premise, inference and thesis alongside the chair's assignments to both speakers](docs/images/arguments.png)
+Open **Arguments** and select Epictetus in round two. Follow the target link
+to the point he chose in Epicurus's opening. Read the inference and compare it
+with his response. The [three-round walkthrough](docs/multi-agent-architecture.md)
+traces one example through delivery, belief revision and memory.
 
 | To explore | Open |
 | --- | --- |
 | Which passage supports this claim? | **Inspect** on a saved contribution to read its cited passages. |
 | Who saw which argument? | **Inspector → Overview** to trace deliveries by round. |
 | What did the speakers agree on? | [**Inspector → Memory → Shared**](docs/user-guide.md#shared-memory) to inspect agreements and their sources. |
-| Did a speaker change their mind? | **Arguments** to [inspect recorded revisions](docs/user-guide.md#argument-graph-and-belief-evolution) in an opted-in decentralized session. |
+| Did a speaker change their mind? | **Arguments** to [inspect recorded revisions](docs/user-guide.md#argument-graph-and-belief-evolution) in a session with belief revision enabled. |
 | Where did the time and tokens go? | **Metrics** to compare rounds and find retries or failures. |
 
 The speakers offer interpretations of historical texts. Symposion checks that
 cited passages were read. You decide whether they support the argument.
 
-## Change the conversation
+Saved debates stay in a local SQLite database. You can close the browser and
+return to the discussion, or [resume an interrupted session](docs/user-guide.md#browser-workspace)
+from its last completed round.
 
-Try the same question with different rules for what each speaker can see.
+## Compare recorded experiments
 
-| Debate mode | What the speakers receive |
+The [topology evaluation](docs/evaluation.md) compares the same question under
+four delivery rules. The three controls remain available to the evaluator and
+to saved sessions. New debates always use direct peer exchange.
+
+| Evaluation condition | What the speakers receive |
 | --- | --- |
 | **Independent** | Each answers the question without seeing the other's answer. |
 | **Decentralized** | Speakers exchange arguments directly and respond to each other. |
 | **Centralized** | A chair selects a claim and assigns a challenge to each speaker. |
 | **Hybrid** | Speakers see the full opposing opening alongside the chair's assignment. |
 
-Saved debates stay in a local SQLite database. You can close the browser and
-return to the discussion, or [resume an interrupted session](docs/user-guide.md#browser-workspace)
-from its last completed round.
+In an [archived Hybrid debate](docs/47-hybrid-debate.md#recorded-example-from-hybrid-01),
+**Chair focus** opens the claim assigned to the speaker.
+
+![An archived Hybrid debate showing a premise, inference and thesis alongside the chair's assignments to both speakers](docs/images/arguments.png)
 
 ## Explore further
 
 - **Use Symposion** — [Workspace guide](docs/user-guide.md) · [CLI](docs/cli-reference.md) · [Model setup](docs/configuration.md)
-- **Build on it** — [Repository map](docs/architecture.md#repository-map) · [API and event streaming](docs/api.md) · [Execution walkthrough](docs/46-debate-execution-walkthrough.md) · [Tests](tests/README.md)
+- **Build on it** — [Execution walkthrough](docs/multi-agent-architecture.md) · [Repository map](docs/architecture.md#repository-map) · [API and event streaming](docs/api.md) · [Tests](tests/README.md)
 - **Study the experiments** — [Research design](docs/mas-experiment.md) · [Evaluation and replay](docs/evaluation.md) · [Learning notes in Chinese](docs/README.md)
 - **Study single-agent memory** — [Agent Memory Lab](docs/agent-memory-lab.md) continues the named Mill chats and semantic recall experiments. Debate memory and replay stay in Symposion.
 - **Follow development** — [Roadmap](plan.md) · [Deferred work](TODO.md)

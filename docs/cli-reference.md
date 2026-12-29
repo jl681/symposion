@@ -37,55 +37,56 @@ The [Agent Memory Lab guide](agent-memory-lab.md#command-and-source-map) maps th
 
 ## Debate options
 
-The CLI defaults to **independent** openings by Epictetus and Epicurus.
-The browser defaults to **Hybrid**. Choose `--topology hybrid` on the CLI
-to compare the same mode. [Import the speakers' books](configuration.md#live-debates)
-before generating a debate. Each [speaker](30-agent-profile.md) retrieves
-passages from one author's corpus and must cite passages read in that turn.
+New CLI and browser debates always use **Decentralized** exchange. After
+[importing the books and configuring the provider](configuration.md#live-debates),
+start with a question.
 
-| `--topology` | Default run | Additional options |
-| --- | --- | --- |
-| `independent` | One opening per speaker | Accepts two or three distinct speakers. Matched rounds use two speakers and add self-critique. |
-| `decentralized` | Opening, objection and reply | Two speakers. Supports structured arguments, private readings, dialogue acts, belief revision and dynamic termination. |
-| `centralized` | Opening and a response to the Chair's selected excerpt | Two speakers. Structured arguments are automatic. |
-| `hybrid` | Opening and a response with both the peer graph and Chair assignment | Two speakers. Structured arguments are automatic. |
+```bash
+symposion debate --live "Can virtue alone secure happiness?"
+```
 
-Use `--agents` with distinct IDs from `epictetus`, `epicurus` and `mill`.
-When specifying a custom question, place it before `--agents` or put another
-option between the list and the question. See [corpus directory layout](../data/README.md#select-a-corpus)
+Epictetus and Epicurus open with separate structured arguments. In each of
+the next two rounds, both speakers privately read the other's argument,
+consider a belief revision and choose how to respond. These steps use
+additional model calls. Each [speaker](30-agent-profile.md) must cite
+passages read from that author's corpus during the current turn.
+
+| Task | Option |
+| --- | --- |
+| Pick two distinct speakers from `epictetus`, `epicurus` and `mill` | `--agents epictetus mill` |
+| Choose a provider and model | `--provider deepseek --model deepseek-flash` |
+| Save progress in SQLite | `--session NAME` |
+| Limit earlier context | [`--memory window` or `--memory recall`](#debate-memory) |
+| Check progress and stop dynamically | [`--dynamic-termination --min-rounds 2 --max-rounds 5`](39-dynamic-termination.md) |
+| Show usage and export the debate to a fresh path | `--metrics --transcript runs/exchange.jsonl` |
+
+The opening counts as round one. The transcript and terminal can include
+private decisions. See [corpus directory layout](../data/README.md#select-a-corpus)
 for custom imports.
-
-After import and provider setup, use `symposion debate --live --metrics "Can virtue alone secure happiness?"`
-for [independent openings](32-independent-openings.md) with the configured model.
-For a two-author [exchange](33-message-protocol.md), run
-`symposion debate --topology decentralized --live --metrics --transcript runs/exchange.jsonl`.
 
 ### Decentralized exchange
 
-Add `--structured-arguments` for the typed [argument graph protocol](34-structured-arguments.md).
+The **Advanced** group in `symposion debate --help` lets you isolate individual
+steps. Each switch below also turns off later steps that depend on it.
 
-Add `--peer-understanding` with structured arguments for a [private reading](36-peer-understanding.md) before each objection and reply.
+| Option | Effect |
+| --- | --- |
+| `--no-belief-revision` | Skip [private commitment updates](38-belief-revision.md). Keep peer reading and dialogue acts. |
+| `--no-dialogue-acts` | Skip [act selection](37-dialogue-act-selection.md) and belief revision. Use fixed objections and replies. |
+| `--no-peer-understanding` | Skip [private readings](36-peer-understanding.md) and the decisions that depend on them. Keep structured arguments. |
+| `--no-structured-arguments` | Exchange text instead of [argument graphs](34-structured-arguments.md). |
+| `--matched-rounds` | Use two structured rounds without private deliberation for a fixed comparison. |
 
-Add `--dialogue-acts` to that configuration to [choose how to respond](37-dialogue-act-selection.md) after reading the peer.
-
-Add `--belief-revision` with dialogue acts to [track private commitments](38-belief-revision.md) across completed rounds.
-
-For example, the [web form](api.md#local-debate-api-and-live-streaming) can enable belief revision in one step. The equivalent CLI request lists its prerequisites explicitly.
-
-```bash
-symposion debate --live --topology decentralized --structured-arguments \
-  --peer-understanding --dialogue-acts --belief-revision
-```
-
-Add `--dynamic-termination --min-rounds 2 --max-rounds 5` with dialogue acts for [progress checks and bounded rounds](39-dynamic-termination.md). The opening counts as round one. Belief revision is optional.
+Dynamic termination requires dialogue acts. Conflicting settings are rejected
+before generation.
 
 ### Comparing topologies
 
-Run `symposion debate --live --topology centralized --metrics` for a [two-round chair-led debate](40-centralized-debate.md). The chair selects one peer claim and challenge per speaker.
-
-Run `symposion debate --live --topology hybrid --metrics` to combine full peer openings with chair assignments.
-
-Add `--matched-rounds` to any topology for [two structured turns per speaker](47-hybrid-debate.md). This comparison excludes private peer reading and features that depend on it. The CLI accepts `--transcript` for exchanges and matched runs. Use a new JSONL path for each export.
+The old `--topology` option has been removed. For the former plain
+Decentralized run use `--no-structured-arguments`. Existing sessions keep
+their original schedule on resume. The [topology evaluation](evaluation.md)
+still compares all four schedules. Preview the matched trials without making
+model calls with `symposion evaluate topology --probes T01`.
 
 ### Debate memory
 
@@ -100,9 +101,8 @@ The [speaker's answer context](memory-evolution.md#what-fits-in-the-answer-conte
 This three-round exchange sends model requests for both speakers.
 
 ```bash
-symposion debate --live --topology decentralized --structured-arguments \
-  --peer-understanding --dialogue-acts --belief-revision \
-  --memory recall --window-size 1 --memory-top-k 3 --max-memory-chars 2048 --metrics
+symposion debate --live --memory recall --window-size 1 \
+  --memory-top-k 3 --max-memory-chars 2048 --metrics
 ```
 
 Read `context.memory_chars` in the window and recall metrics. The example first has older material in round 3. A value of zero means the request contains no extra memory array. The character limit covers that array, including sources. Active beliefs use the same character budget and do not consume history slots. All limits must be positive. Plain exchanges produce no structured records to recall. One- and two-round debates already fit in the smallest window.
@@ -197,7 +197,7 @@ symposion evaluate debate-memory-costs \
 Only the first command generates a debate. After it completes, the third command exports its transcript. Listing sessions and replaying a completed one require no API key. Archived scripted sessions are read-only.
 
 ```bash
-symposion debate --live --session pain-live --topology hybrid
+symposion debate --live --session pain-live
 symposion debate --list-sessions
 symposion debate --resume pain-live --transcript runs/pain-replay.jsonl
 ```

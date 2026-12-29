@@ -4,6 +4,15 @@ export function title(id: string) {
   return id.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())
 }
 
+export function suggestSessionName(question: string, sessions: Session[]) {
+  const text = Array.from(question.trim().replace(/\s+/g, ' '))
+  const base = text.length > 80 ? text.slice(0, 79).join('').trimEnd() + '…' : text.join('')
+  const used = new Set(sessions.map(session => session.name))
+  let name = base
+  for (let n = 2; used.has(name); n++) name = base + ' (' + n + ')'
+  return name
+}
+
 export function sourceLabel(id: string) {
   const match = id.match(/^\w+?_(epicench|princdoc)_s(\d+)(?:_excerpt)?$/)
   if (!match) return id

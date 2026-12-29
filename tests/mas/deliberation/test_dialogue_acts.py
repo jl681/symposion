@@ -88,13 +88,12 @@ class DialogueActTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _decode(invalid)
         with self.assertRaises(SystemExit):
-            run_debate_cli(["debate", "--topology", "decentralized", "--dialogue-acts"])
+            run_debate_cli(["debate", "--no-peer-understanding", "--dialogue-acts"])
 
     def test_scripted_transcript_and_replay(self):
         with TemporaryDirectory() as d:
             path = Path(d) / "demo.jsonl"
-            run_debate_cli(["debate", "--topology", "decentralized", "--structured-arguments",
-                  "--peer-understanding", "--dialogue-acts", "--transcript", str(path)])
+            run_debate_cli(["debate", "--no-belief-revision", "--transcript", str(path)])
             rows = [json.loads(line) for line in path.read_text().splitlines()]
         log = [DebateMessage(**row["message"]) for row in rows]
         self.assertEqual([m.act for m in log], [None, None] + ["clarify"] * 4)

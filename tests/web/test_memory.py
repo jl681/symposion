@@ -7,7 +7,7 @@ from tests.fixtures.live_api import LiveAPITestCase
 
 class MemoryTests(LiveAPITestCase):
     def test_shared_memory_is_public_evidence_bounded_by_owner_reader_and_round(self):
-        key = self.start(name="agreement", topology="decentralized", belief_revision=True)
+        key = self.start(name="agreement")
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         path = key + "/rounds/3/agents/epictetus/shared-memory"
         data = self.request(path)
@@ -42,7 +42,7 @@ class MemoryTests(LiveAPITestCase):
 
     def test_shared_memory_respects_opening_routes_and_excludes_assignments(self):
         for topology in ("centralized", "hybrid"):
-            key = self.start(name=topology, topology=topology)
+            key = self.resume_saved(topology)
             self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
             path = key + "/rounds/2/agents/epicurus/shared-memory"
             records = self.request(path)["records"]
@@ -53,12 +53,12 @@ class MemoryTests(LiveAPITestCase):
             else:
                 issue, = records
                 self.assertEqual(issue["sources"], [{"message_id": "1-epicurus", "ref_id": "q1"}])
-        key = self.start(name="independent", topology="independent")
+        key = self.resume_saved("independent")
         self.events(key)
         self.assertEqual(self.request(key + "/rounds/1/agents/epictetus/shared-memory")["records"], [])
 
     def test_memory_requires_consent_and_one_committed_speaker(self):
-        key = self.start(name="memory", topology="decentralized", belief_revision=True, memory="recall")
+        key = self.start(name="memory", memory="recall")
         events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.completed")
         path = key + "/rounds/2/agents/epictetus/memory"
@@ -92,7 +92,7 @@ class MemoryTests(LiveAPITestCase):
             self.assertNotIn(f'"{field}"', public)
 
     def test_memory_verifies_only_the_selected_prefix_and_reader(self):
-        key = self.start(name="readings", topology="decentralized", peer_understanding=True)
+        key = self.start(name="readings", dialogue_acts=False)
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         enabled = self.serve("alice", allow_diagnostics=True)
         consent = {"confirm": True}
@@ -106,7 +106,7 @@ class MemoryTests(LiveAPITestCase):
         self.assertEqual([r["kind"] for r in earlier["records"]], ["peer_reading"])
         other = self.request(path.replace("epicurus", "epictetus"), consent, port=enabled)
         self.assertEqual([r["round_id"] for r in other["records"]], [2, 3])
-        plain = self.start(name="no-private-records")
+        plain = self.resume_saved("hybrid")
         self.events(plain)
         data = self.request(plain + "/rounds/1/agents/epicurus/memory", consent, port=enabled)
         self.assertEqual(data["records"], [])

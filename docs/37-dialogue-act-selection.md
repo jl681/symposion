@@ -38,11 +38,10 @@ flowchart LR
 
 ## 运行和检查
 
-以下命令会产生 API 请求和费用。真实实验使用新文件名，避免覆盖已有记录。
+以下命令使用默认的同行阅读与行为选择，关闭后续章节引入的立场修订。命令会产生 API 请求和费用。真实实验使用新文件名，避免覆盖已有记录。
 
 ```bash
-symposion debate --agents epictetus epicurus --topology decentralized \
-  --structured-arguments --peer-understanding --dialogue-acts \
+symposion debate --agents epictetus epicurus --no-belief-revision \
   --live --provider deepseek --model deepseek-flash --metrics \
   --transcript runs/acts-01.jsonl \
   "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"

@@ -8,7 +8,7 @@ from tests.fixtures.live_api import LiveAPITestCase
 
 class BeliefHistoryTests(LiveAPITestCase):
     def test_beliefs_require_separate_consent_and_stop_at_requested_round(self):
-        key = self.start(name="beliefs", topology="decentralized", belief_revision=True)
+        key = self.start(name="beliefs")
         events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.completed")
         view = self.request(key)
@@ -31,12 +31,12 @@ class BeliefHistoryTests(LiveAPITestCase):
         self.assertEqual(history[0]["claim"], history[1]["previous"])
         self.assertEqual(history[1]["trigger_message"], "1-epicurus")
         self.assertNotIn("reason", json.dumps(history))
-        plain = self.start(name="no-beliefs")
+        plain = self.resume_saved("hybrid")
         self.events(plain)
         self.request(path.replace(key, plain), consent, port=enabled, status=404)
 
     def test_evolution_verifies_only_the_selected_speaker_and_committed_prefix(self):
-        key = self.start(name="history", topology="decentralized", belief_revision=True)
+        key = self.start(name="history")
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         port = self.serve("alice", allow_diagnostics=True)
         path = key + "/rounds/3/agents/epicurus/beliefs"
@@ -63,7 +63,7 @@ class BeliefHistoryTests(LiveAPITestCase):
                            statement="The scope of pain needs to be specified.")
 
         with patch("symposion.mas.runtime.propose_revision", clarify_then_interrupt):
-            key = self.start(name="evolution", topology="decentralized", belief_revision=True)
+            key = self.start(name="evolution")
             self.assertEqual(self.events(key)[-1]["event"], "debate.failed")
         self.port = self.serve("alice", allow_diagnostics=True)
         path = key + "/rounds/3/agents/epictetus/beliefs"
@@ -91,7 +91,7 @@ class BeliefHistoryTests(LiveAPITestCase):
                            statement="The scope of pain needs to be specified.")
 
         with patch("symposion.mas.runtime.propose_revision", withdraw):
-            key = self.start(name="withdrawal", topology="decentralized", belief_revision=True)
+            key = self.start(name="withdrawal")
             self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         history = self.request(key + "/rounds/3/agents/epictetus/beliefs", {"confirm": True},
                                port=self.serve("alice", allow_diagnostics=True))

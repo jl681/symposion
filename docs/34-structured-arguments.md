@@ -1,15 +1,15 @@
 # 02.3.1 · 结构化论证表示
 
-固定三轮流程仍是 02.2 的文本基线。结构化模式只增加一层论证图，不改变 `opening → objection → reply` 的轮次、目标校验和结束条件。
+本节沿用 02.2 的固定三轮文本基线，只增加一层论证图，保留 `opening → objection → reply` 的轮次、目标校验和结束条件。
 
 设计背景与真实试跑分析见[我们为什么把哲学发言拆成论证图](35-argument-design-rationale.md)。
 
 ## 生成结构化论证
 
-[配置模型并导入语料](configuration.md)后运行以下命令。模型请求可能产生费用。
+[配置模型并导入语料](configuration.md)后运行以下命令。`--no-peer-understanding` 关闭同行阅读及后续的立场修订和对话行为选择。模型请求可能产生费用。
 
 ```sh
-symposion debate --topology decentralized --structured-arguments --live --metrics --transcript runs/structured-01.jsonl
+symposion debate --live --no-peer-understanding --metrics --transcript runs/structured-01.jsonl
 ```
 
 结构化模式下，模型只提交论证图与目标引用，不再提交自由正文。

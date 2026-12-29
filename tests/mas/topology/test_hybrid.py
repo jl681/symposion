@@ -7,16 +7,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+from symposion.cli import main
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
-from tests.fixtures.model import debate as run_debate_cli
 from symposion.knowledge.corpus import Corpus
+from symposion.mas.config import DEFAULT_AGENTS, QUESTION, DebateConfig
+from symposion.mas.persistence.storage import DebateStore
 from symposion.mas.runtime import Participant
 from symposion.mas.topology.centralized import chair
 from symposion.mas.topology.hybrid import run_hybrid
 from symposion.mas.topology.independent import run_self_critique
 from symposion.paths import PACKAGE
 from tests.fixtures.debates import structured_call, structured_turn
+from tests.fixtures.model import debate as run_debate_cli
 from tests.fixtures.responses import response
+from tests.fixtures.saved_debates import seed_debate
 
 
 class HybridTests(unittest.TestCase):
@@ -116,11 +120,18 @@ class HybridTests(unittest.TestCase):
 
     def test_matched_transcripts_and_reversed_roster(self):
         with TemporaryDirectory() as folder:
+            db = Path(folder) / "sessions.db"
+            store = DebateStore(db, "local")
+            agents = ("epicurus", "epictetus")
             for topology in ("independent", "decentralized", "centralized", "hybrid"):
                 path = Path(folder) / topology
-                run_debate_cli(["debate", "--topology", topology, "--matched-rounds",
-                      "--agents", "epicurus", "epictetus", "--transcript", str(path)])
+                if topology == "decentralized":
+                    run_debate_cli(["debate", "--matched-rounds", "--agents", *agents, "--transcript", str(path)])
+                else:
+                    seed_debate(store, topology, topology, agents=agents, matched_rounds=True)
+                    main(["debate", "--session-db", str(db), "--resume", topology, "--transcript", str(path)])
                 rows = list(map(json.loads, path.read_text().splitlines()))
+                self.assertEqual({r["topology"] for r in rows}, {topology})
                 self.assertTrue(all(r["matched_rounds"] for r in rows))
                 self.assertEqual([r["round_id"] for r in rows if "result" in r], [1, 1, 2, 2])
                 self.assertEqual(rows[0]["id"], "1-epicurus")
@@ -129,8 +140,9 @@ class HybridTests(unittest.TestCase):
                     self.assertEqual(rows[-1]["result"]["answer"]["target_refs"], ["t1"])
 
     def test_incompatible_modes(self):
-        for args in (["--topology", "hybrid", "--structured-arguments", "--peer-understanding"],
-                     ["--matched-rounds", "--dynamic-termination"]):
-            with self.assertRaises(SystemExit) as error:
-                run_debate_cli(["debate", *args])
-            self.assertEqual(error.exception.code, 2)
+        with self.assertRaisesRegex(ValueError, "Peer reading requires decentralized exchange"):
+            DebateConfig.resolve(QUESTION, DEFAULT_AGENTS, "hybrid",
+                                 dict(structured_arguments=True, peer_understanding=True))
+        with self.assertRaises(SystemExit) as error:
+            run_debate_cli(["debate", "--matched-rounds", "--dynamic-termination"])
+        self.assertEqual(error.exception.code, 2)

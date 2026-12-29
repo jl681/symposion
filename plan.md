@@ -2,7 +2,9 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**Current milestone** [02.9 · MAS Architecture Refactoring](#029--mas-architecture-refactoring) is complete through [02.9.9 Compatibility](#2026-12-29--0299-compatibility). See [Python import changes](docs/python-imports.md) for script migrations and [TODO](TODO.md) for deferred work.
+**Current milestone** [02.10 · Architecture Consolidation](#0210--architecture-consolidation) is complete through [02.10.5 Architecture Documentation](#2026-12-29--02105-architecture-documentation). Start with the [three-round walkthrough](docs/multi-agent-architecture.md) or see the [completed sequence](TODO.md#0210--architecture-consolidation).
+
+[02.9 · MAS Architecture Refactoring](#029--mas-architecture-refactoring) is complete through [02.9.9 Compatibility](#2026-12-29--0299-compatibility). See [Python import changes](docs/python-imports.md) for script migrations.
 
 02.8 Single Agent Memory Migration 已完成。[交接指南](docs/agent-memory-lab.md)列出两边的命令、课程和数据边界。Symposion 保留单轮执行、进程内聊天、辩论记忆和工作台。命名聊天、结构化摘录、E5 和五项单人评测移至独立项目 `agent-memory-lab`。后续实验见 [TODO](TODO.md)。
 
@@ -249,6 +251,30 @@ Phase 01 records the original experiments. Since [02.8](docs/agent-memory-lab.md
       - [x] [Map previous imports](docs/python-imports.md) and migrate runtime, example and test callers to their defining packages. Retain explicit shared type and tool schema exports.
       - [x] Retire temporary module redirects and prevent [offline scorers](tests/evaluation/test_evaluation_packages.py) from importing debate schedules.
       - [x] Check [CLI discovery](tests/cli/test_cli.py), package exports, offline results and [session recovery](tests/cli/test_debate_sessions.py) from source and installed wheels.
+
+### 02.10 · Architecture Consolidation
+
+- [x] **02.10 · Architecture Consolidation** — Give new debates one predictable path for studying how agents respond to each other and remember earlier arguments.
+  - [x] **02.10.1 · Primary Debate Architecture** — [Share one default](src/symposion/mas/config.py) across the terminal and workspace for new debates.
+    - [x] Use two Decentralized speakers, structured arguments, private peer readings, belief revision and dialogue act selection. Keep the Python runtime responsible for delivery and atomic round commits.
+    - [x] Start with an opening and two response rounds using full history. Allow optional recall and dynamic termination. Preserve matched rounds and saved configurations. Explicit topology selection for new debates ended in 02.10.3.
+    - [x] [Verify](tests/mas/test_debate_config.py) equivalent CLI, API and browser defaults, peer decisions and committed memory, third-round recall, model consent and replay.
+  - [x] **02.10.2 · Experimental Topology Isolation** — Keep Independent, Centralized and Hybrid available as controls. Separate experiment dispatch from the primary path and verify existing datasets and replays.
+    - [x] Route [direct peer debates](src/symposion/mas/runner.py) to their schedule and [share control dispatch](src/symposion/mas/topology/experiments.py) between historical sessions and matched evaluations.
+    - [x] Decouple [saved Chair assignments](src/symposion/mas/communication/messages.py) from Chair execution. Keep SQLite, transcript formats, delivery rules and memory access unchanged.
+    - [x] [Check imports](tests/mas/test_mas_packages.py) in fresh processes, recover older sessions and compare saved datasets, reports and offline replays.
+  - [x] **02.10.3 · CLI & Configuration Simplification** — Fix new CLI, API and workspace debates to Decentralized. Keep the other three schedules available for evaluation and existing sessions.
+    - [x] Remove the topology selector from the [CLI](src/symposion/cli/debate.py), [request schema](src/symposion/web/api.py) and [launch form](frontend/src/debate/LaunchDialog.tsx) (moved from 02.10.4). Reject obsolete inputs before generation.
+    - [x] Group [session, memory, round, output and advanced options](docs/cli-reference.md#debate-options). Keep a three-round default and allow explicit opt-outs without changing saved debates.
+    - [x] Check the launch form, help, invalid requests, [old session recovery](tests/cli/test_debate_sessions.py), transcript export and matched evaluation.
+  - [x] **02.10.4 · UI Simplification** — Put the question and speakers first in the [workspace](docs/user-guide.md#browser-workspace). Selector removal was completed in 02.10.3.
+    - [x] [Suggest a session name](frontend/src/shared/labels.ts) from the question, number duplicates in the library and allow a manual override.
+    - [x] Collapse model, deliberation and memory controls in the [launch form](frontend/src/debate/LaunchDialog.tsx). Keep the round range, memory mode and paid usage confirmation visible.
+    - [x] Check default and customized launches, narrow screens and resume from a saved experimental session.
+  - [x] **02.10.5 · Architecture Documentation** — Trace one direct exchange through messages, decisions, memory and recovery. Keep the historical topology lessons linked as experiments.
+    - [x] Follow [one recorded Decentralized exchange](docs/multi-agent-architecture.md) across three rounds and distinguish private decisions from published arguments.
+    - [x] Connect the example to the [current launch path](docs/architecture.md#repository-map), memory policies, checkpoint and [recovery tests](docs/multi-agent-architecture.md#verify-the-flow).
+    - [x] Separate [historical comparisons](docs/README.md#historical-topology-experiments) from the default reading path and check diagrams and links.
 
 ## 支线
 
@@ -912,3 +938,39 @@ The [Phase 01 chat backlog](TODO.md#phase-01-chat-experiments-transferred-to-age
 - **Previous plan and decision** — The package moves preserved imports pending this review. Verify replacements, migrate callers and retire the 51 temporary modules, the package path extensions and the eager pilot exports. [Document script changes](docs/python-imports.md), including patch targets. Retain the explicit domain and schema exports that predate 02.9, the speaker API, memory record exports and the mapping-based experiment entry point. Resolve test fixtures relative to the tests.
 - **Affected features** — Closes 02.9.1–9 and the earlier 02.6.5.6–10 tasks. External Python scripts using retired paths must update imports. CLI commands, API payloads, SQLite state, transcript and experiment formats are unchanged.
 - **Verification criteria and results** — Compared source and isolated wheels before and after cleanup. All 29 help pages, sample search, 389 isolation checks, 16 retrieval probes, topology preview and offline replay HTML matched byte for byte. Across all four topologies, the new wheel replayed completed sessions without model calls and resumed first-round checkpoints from the previous wheel. With local model responses and fixed clocks the transcripts matched uninterrupted runs. All 419 Python tests passed from source and from the [installed wheel](tests/README.md#check-an-installed-wheel) with local UI dependencies. The base wheel passed 396 tests and skipped 23 UI-dependent cases. No paid requests.
+
+### 2026-12-29 · 02.10.1 Primary Debate Architecture
+
+- **Evidence** — The CLI started with Independent openings and the workspace with two-round Hybrid. Neither exercised the private decision sequence from 02.3. With a one-round window, [older memory first becomes eligible in round three](docs/user-guide.md#memory-configuration). The [communication ablation](docs/55-communication-ablation.md) found no consistent advantage for Chair assignments. The sample cannot establish a best topology.
+- **Previous plan and decision** — The proposed capability expansion across topologies would introduce more combinations. Replace that proposal with 02.10.1–5. Concentrate new work on direct peer exchange. Keep the original 02.3 deliberation and termination policies, 02.4 Chair and 02.5 Hybrid implementations. Choose three rounds for a repeatable exchange and keep full history pending more [memory evidence](docs/evaluation.md#debate-memory-cost-and-effectiveness).
+- **Affected features** — 02.9.1 configuration and 02.UI.4 launch defaults change for new debates. Preserve 02.6 comparisons, 02.7.2 resume and 02.7.4 memory controls. Defer experiment isolation, command and form simplification and the architecture walkthrough to 02.10.2–5 respectively.
+- **Implementation** — [New launches](src/symposion/mas/config.py) without a topology use the primary sequence. [Explicit schedules](docs/cli-reference.md#debate-options) keep their historical flags. Matched runs stay at two rounds. The browser reads defaults from the workspace API. Session recovery uses the stored configuration.
+- **Verification criteria and results** — All 423 Python tests and 21 frontend tests passed. The frontend built successfully. A browser launch with local model responses committed three rounds, two beliefs, four private readings, six issues and one agreement. Verified third-round recall separately, CLI interruption with web continuation and CLI replay, live consent, the four-schedule T01 preview and all 389 isolation checks. No paid model calls. Answer quality remains unmeasured for this run.
+
+### 2026-12-29 · 02.10.2 Experimental Topology Isolation
+
+- **Evidence** — After 02.10.1, starting a default debate still imported all four schedules. Loading a checkpoint imported Chair execution through `ChairResult`. Even a [topology preview](tests/evaluation/test_evaluation_packages.py) loaded the debate runners.
+- **Previous plan and decision** — Keep all controls reproducible. Give the [primary runner](src/symposion/mas/runner.py) a direct path to Decentralized exchange. Load [control schedules](src/symposion/mas/topology/experiments.py) only when selected. The pilot preserves its four-way rotation, two matched rounds, fixed openings and shared assignments. Persistence reads the Chair record from the message protocol.
+- **Affected features** — 02.10.1 launch defaults, 02.6 evaluation formats, 02.7.2 checkpoints and 02.7.4 memory permissions stay unchanged. CLI option grouping and workspace simplification remain in 02.10.3 and 02.10.4.
+- **Verification criteria and results** — All 425 Python tests passed. Fresh processes loaded only the Decentralized schedule for primary launch and replay, and no schedules for offline reports and preview. Across 38 CLI invocations with local model fixtures, 10 pre-change sessions replayed without model calls and nine interrupted sessions resumed. Model requests, output, available transcripts and SQLite records matched under fixed clocks, excluding database timestamps. All 389 isolation checks passed. The 24-trial preview, three rebuilt datasets, quality and cost reports, five HTML replays and isolation results matched the previous 40 files byte for byte. No paid model calls.
+
+### 2026-12-29 · 02.10.3 CLI and configuration simplification
+
+- **Evidence** — After 02.10.2, both the command and the form still offered four schedules. Explicitly choosing Decentralized on the CLI bypassed the private decision defaults. A single launch path removes that ambiguity.
+- **Previous plan and decision** — 02.10.3 originally kept explicit controls in advanced help and 02.10.4 deferred removing the form selector. Move selector removal into 02.10.3 across CLI, API and the form. Reject requests that still specify a topology so an obsolete command cannot launch a different paid debate.
+- **Affected features** — Narrow the public launch path from 02.10.1. Retain 02.10.2 control implementations, 02.6 matched evaluations and 02.7.2 saved configurations. Leave broader form simplification in 02.10.4.
+- **Verification criteria and results** — All 431 Python and 21 frontend tests passed. The frontend built successfully. Checked CLI help, rejected launch options, OpenAPI and resume conflicts. In the browser the new form omitted topology and completed three rounds. A saved Hybrid session resumed after its opening and completed round two. With local model fixtures, ten pre-change sessions across four schedules replayed without model calls and nine interrupted sessions resumed with matching requests and transcripts. All 389 memory isolation checks passed. All 40 offline evaluation and replay files matched the 02.10.2 results byte for byte. No paid requests.
+
+### 2026-12-29 · 02.10.4 UI Simplification
+
+- **Evidence** — After 02.10.3 the form still required a unique name before the question and placed provider settings before speaker selection. The default debate needed no configuration changes.
+- **Previous plan and decision** — Grouping optional controls still left a naming step. Let the browser derive a short name from the question and check the loaded library for duplicates. Keep explicit names editable and report conflicts without retrying a paid launch. Put provider, model, deliberation and memory under **Debate settings**. Keep confirmation outside and reset it when the provider or model changes.
+- **Affected features** — 02.UI.4 changes for new browser sessions. Keep 02.10.3 API and CLI inputs, 02.7.2 resume and the stored settings of historical debates intact.
+- **Verification criteria and results** — The frontend built and all 24 frontend tests and 26 Web tests passed. Browser checks covered desktop and narrow layouts, duplicate names, collapsed invalid fields and paid usage confirmation. With a local model fixture a default debate completed three rounds, a second run of the same question used Recall and dynamic termination, and a saved Hybrid debate resumed its second round with only `live` in the request. No paid requests.
+
+### 2026-12-29 · 02.10.5 Architecture Documentation
+
+- **Evidence** — The architecture overview followed a two-round Hybrid debate. The execution walkthrough followed a Centralized debate. Both introduced a Chair to readers starting a three-round Decentralized exchange.
+- **Previous plan and decision** — Replace the Hybrid overview with [one direct exchange](docs/multi-agent-architecture.md) from `beliefs-02`. Use the [code map](docs/architecture.md) to locate each step. Keep the [Centralized walkthrough](docs/46-debate-execution-walkthrough.md) and move the recorded [Hybrid example](docs/47-hybrid-debate.md#recorded-example-from-hybrid-01) into the historical lessons.
+- **Affected features** — Document the 02.10.1–02.10.4 launch path, 02.3 private decisions, 02.7 memory and recovery, and 02.UI inspection. Preserve 02.4–02.6 experiments and saved sessions. No runtime changes.
+- **Verification criteria and results** — Checked recorded targets and model counts, reconstructed the round 3 inbox, belief versions and Recall records offline, and rendered the nine-node Mermaid diagram in a browser. The three documented checks, 204 MAS tests and 24 frontend tests passed. Checked local Markdown links and anchors. No paid requests.

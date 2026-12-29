@@ -1,6 +1,6 @@
 """Structured messages and deterministic inbox construction."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Iterable
 
@@ -190,6 +190,24 @@ class AssignmentMessage(MessageEnvelope):
 
 
 Message = DebateMessage | AssignmentMessage
+
+
+@dataclass(frozen=True)
+class ChairResult:
+    """Recorded assignments and usage, also readable without running a Chair."""
+
+    messages: tuple[AssignmentMessage, ...]
+    reason: str
+    metrics: dict
+    error: str | None = None
+
+    @property
+    def assignments(self):
+        return tuple(message.payload for message in self.messages)
+
+    def transcript(self):
+        return dict(assignments=[asdict(task) for task in self.assignments],
+                    reason=self.reason, metrics=self.metrics, error=self.error)
 
 
 def decode_message(data: dict) -> Message:

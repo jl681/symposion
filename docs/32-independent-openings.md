@@ -6,7 +6,7 @@
 
 ## 1. 从单个 Agent 到 Orchestrator
 
-先读 [debate.py](../src/symposion/cli/debate.py)，经 [run_configured](../src/symposion/mas/runner.py) 找到 [independent.py](../src/symposion/mas/topology/independent.py)。
+本章复盘早期的 Independent 实验。当前新建辩论统一使用 Decentralized。要看独立对照的实现，从 [run_control](../src/symposion/mas/topology/experiments.py) 进入 [independent.py](../src/symposion/mas/topology/independent.py)。
 
 ```mermaid
 flowchart TD
@@ -27,7 +27,7 @@ flowchart TD
 | Policy | 每位参与者自己的模型请求 | 用哪些关键词，阅读哪段原文，如何解释和追问 |
 | Runtime | 共享的执行规则 | 检查动作是否合法、预算是否足够、引用是否在本轮读过 |
 
-开场任务固定为 `TaskIntent("discuss", "corpus", "none")`。工具注册表只提供 Search、Read 和 Answer，引用必须来自本轮已读原文。每位参与者独享六步预算。默认只生成开场，`--matched-rounds` 在此基础上增加一轮[自我质疑](47-hybrid-debate.md)。
+开场任务固定为 `TaskIntent("discuss", "corpus", "none")`。工具注册表只提供 Search、Read 和 Answer，引用必须来自本轮已读原文。每位参与者独享六步预算。`run_independent` 只生成开场，[同轮次评测](47-hybrid-debate.md)中的 Independent 组使用 `run_self_critique` 增加一轮自我质疑。
 
 ## 2. 分两次运行
 
@@ -38,17 +38,17 @@ symposion search --directory data/processed/classics/epictetus pain
 symposion search --directory data/processed/classics/epicurus pain
 ```
 
-检查两份结果中的段落 ID 是否分别属于对应作者。以下命令需要模型配置，会产生 API 请求和费用。
+检查两份结果中的段落 ID 是否分别属于对应作者。再用本地模拟模型验证两份开场互不可见，不消耗 API 额度。
 
 ```sh
-symposion debate --agents epictetus epicurus --topology independent \
-  --live --provider deepseek --model deepseek-flash --metrics \
-  "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
+python3 -m unittest -v tests.mas.topology.test_independent
 ```
 
---live 会产生 API 调用，默认读取 data/processed/classics 下按角色划分的目录。可选的 mill 默认读取 data/processed/mill。若指定 --directory，则所有角色都从该根目录下与 agent_id 同名的子目录加载。--agents 可接多个值，问题可写在 --agents 前，或像示例一样在名单后先写其他选项。
+第 4 节保留了当时的真实开场记录。要比较第二轮的独立反思与同行回应，见[拓扑评测](48-topology-evaluation.md)。
 
 ## 3. 如何读结果
+
+以下说明对应早期 Independent 命令的输出。
 
 - 看 Sources，使用 symposion read --directory 指定对应目录并传入段落 ID。检查引文究竟支持结论，还是只支持一个前提。
 - 看 stderr 的每位参与者指标。actions 记录进入执行函数的动作，包含可能在执行时失败的动作。解析失败、重新规划也消耗模型请求，批量决策可能一次产生多个动作，因此 llm_calls 和动作数可以不同。

@@ -2,16 +2,20 @@ import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.cli import main
 from symposion.knowledge.corpus import Corpus
+from symposion.mas.persistence.storage import DebateStore
 from symposion.mas.runtime import Participant
 from symposion.mas.topology.independent import run_independent
 from symposion.paths import PACKAGE
 
 from tests.fixtures.debates import opening
+from tests.fixtures.saved_debates import seed_debate
 
 
 class IndependentTests(unittest.TestCase):
@@ -59,17 +63,34 @@ class IndependentTests(unittest.TestCase):
         self.assertIsNone(first.answer)
         self.assertEqual(second.answer.citations, (self.keys[1],))
 
-    def test_cli_partial_failure_keeps_success_and_signals_failure(self):
+    def test_cli_resume_partial_failure_keeps_success_and_signals_failure(self):
         self.client.complete.side_effect = [OSError("offline")] + opening(self.keys[1], 4)
-        with patch("symposion.cli.debate.ModelClient.configure", return_value=self.client):
+        with TemporaryDirectory() as folder, patch("symposion.cli.debate.ModelClient.configure",
+                                                   return_value=self.client):
+            path = Path(folder) / "sessions.db"
+            seed_debate(DebateStore(path, "local"), "saved", "independent", stop_after=0)
             with self.assertRaises(SystemExit) as exc:
-                main(["debate", "--agents", "epictetus", "epicurus", "--topology", "independent",
-                      "--directory", str(PACKAGE / "data"), "--live", "--metrics", "Pain?"])
+                main(["debate", "--session-db", str(path), "--resume", "saved", "--live", "--metrics"])
         self.assertEqual(exc.exception.code, 1)
         self.assertIn("epictetus failed", self.err.getvalue())
         self.assertIn(self.keys[1], self.out.getvalue())
         rows = [json.loads(s) for s in self.err.getvalue().splitlines() if s.startswith("{")]
         self.assertEqual([r["request_errors"] for r in rows], [1, 0])
+
+    def test_completed_openings_replay_but_cannot_be_exported_as_an_exchange(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sessions.db"
+            transcript = Path(folder) / "exchange.jsonl"
+            seed_debate(DebateStore(path, "local"), "saved", "independent")
+            args = ["debate", "--session-db", str(path), "--resume", "saved"]
+            main(args)
+            self.assertIn("Saved debate replay (no model calls) | independent", self.out.getvalue())
+            for key in self.keys:
+                self.assertIn(key, self.out.getvalue())
+            with self.assertRaises(SystemExit) as error:
+                main([*args, "--transcript", str(transcript)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertFalse(transcript.exists())
 
     def test_no_implicit_model_calls(self):
         with patch("symposion.models.client.ModelClient.configure") as configure, self.assertRaises(SystemExit):

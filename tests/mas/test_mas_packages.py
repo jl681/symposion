@@ -5,6 +5,7 @@ import sys
 import unittest
 
 from symposion.paths import PACKAGE
+from tests import CHECKOUT
 
 
 class MasPackageTests(unittest.TestCase):
@@ -40,3 +41,28 @@ print(sorted(exports.intersection(sys.modules)))
         output = subprocess.check_output(
             [sys.executable, "-B", "-S", "-c", script], cwd=PACKAGE.parent, text=True)
         self.assertEqual(output.splitlines(), ["[]", "[]"])
+
+    def test_primary_launch_and_replay_do_not_load_experiment_schedules(self):
+        script = """
+import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+sys.path.insert(0, sys.argv[1])
+from symposion.cli import main
+from symposion.web import sessions
+from tests.fixtures.model import provider
+
+with TemporaryDirectory() as tmp, provider() as calls, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+    cmd = ["debate", "--session-db", str(Path(tmp) / "debates.sqlite3")]
+    main([*cmd, "--live", "--session", "primary"])
+    calls.reset_mock()
+    main([*cmd, "--resume", "primary"])
+    calls.assert_not_called()
+print(sorted(name for name in sys.modules if name.startswith("symposion.mas.topology.")))
+print([name for name in sys.modules if name.startswith("symposion.evaluation")])
+"""
+        output = subprocess.check_output(
+            [sys.executable, "-B", "-S", "-c", script, str(CHECKOUT)], cwd=PACKAGE.parent, text=True)
+        self.assertEqual(output.splitlines(), ["['symposion.mas.topology.decentralized']", "[]"])

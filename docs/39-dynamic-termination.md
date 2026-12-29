@@ -25,9 +25,8 @@
 以下命令运行一次真实辩论，发言和进度评估均会产生模型请求和费用。
 
 ```bash
-symposion debate --live --topology decentralized --structured-arguments \
-  --peer-understanding --dialogue-acts --belief-revision \
-  --dynamic-termination --min-rounds 2 --max-rounds 5 --metrics --transcript runs/termination-02.jsonl
+symposion debate --live --dynamic-termination --min-rounds 2 --max-rounds 5 \
+  --metrics --transcript runs/termination-02.jsonl
 ```
 
 使用新的输出路径。每轮最后一行 JSONL 的 termination 保存模型判断 assessment、实际停止原因 stop_reason、追问、错误及独立 metrics。每轮评估成本只加一次。

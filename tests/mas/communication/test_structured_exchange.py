@@ -85,8 +85,7 @@ class StructuredExchangeTests(StructuredExchangeTestCase):
     def test_structured_cli_transcript_and_inbox_replay(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "structured.jsonl"
-            run_debate_cli(["debate", "--topology", "decentralized", "--structured-arguments",
-                  "--transcript", str(path)])
+            run_debate_cli(["debate", "--no-peer-understanding", "--transcript", str(path)])
             rows = [json.loads(line) for line in path.read_text().splitlines()]
         self.assertEqual(len(rows), 6)
         self.assertEqual({row["protocol"] for row in rows}, {"structured"})

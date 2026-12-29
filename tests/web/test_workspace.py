@@ -13,17 +13,34 @@ class WorkspaceTests(LiveAPITestCase):
             response = conn.getresponse()
             self.assertEqual(response.status, 200)
             options = json.load(response)
-        self.assertEqual(set(options), {"allow_live", "allow_diagnostics", "agents", "question", "providers"})
+        self.assertEqual(set(options), {"allow_live", "allow_diagnostics", "agents", "question", "providers",
+                                        "defaults"})
+        self.assertEqual(options["defaults"], dict(topology="decentralized", belief_revision=True,
+                                                   dynamic_termination=False, memory="full"))
         self.assertTrue(options["allow_live"])
         self.assertFalse(options["allow_diagnostics"])
         self.assertIn("deepseek", options["providers"])
         key = self.start(name="Browser", agents=options["agents"][:2])
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         saved = self.request(key)
+        self.assertEqual(saved["topology"], options["defaults"]["topology"])
+        self.assertTrue(saved["tracks_beliefs"])
+        self.assertEqual([r["stage"] for r in saved["rounds"]], ["opening", "response", "response"])
         self.assertEqual(saved["question"], options["question"])
         self.assertEqual(saved["provider"], "deepseek")
         self.assertEqual(saved["model"], self.request()[0]["model"])
         self.assertEqual(saved["memory"], "full")
+
+    def test_new_debates_offer_no_topology_override(self):
+        with closing(HTTPConnection("127.0.0.1", self.port, timeout=5)) as conn:
+            conn.request("GET", "/openapi.json")
+            schema = json.load(conn.getresponse())
+        self.assertNotIn("topology", schema["components"]["schemas"]["NewDebate"]["properties"])
+        for topology in ("independent", "centralized", "hybrid", "decentralized", None):
+            with self.subTest(topology=topology):
+                self.request(data=dict(live=True, name="unsupported", topology=topology), status=422)
+        self.calls.assert_not_called()
+        self.assertEqual(self.request(), [])
 
     def test_session_memory_mode_is_visible_without_private_settings(self):
         from symposion.web.sessions import summary
@@ -48,8 +65,7 @@ class WorkspaceTests(LiveAPITestCase):
                         dict(memory="recall", window_size=True), dict(memory="recall", memory_top_k=0)):
             self.request(data=dict(live=True, name="invalid", **options), status=422)
         self.assertEqual(self.request(), [])
-        key = self.start(name="recall", topology="decentralized", belief_revision=True,
-                         memory="recall", memory_top_k=1)
+        key = self.start(name="recall", memory="recall", memory_top_k=1)
         events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.completed")
         saved = DebateStore(self.path, "alice").load("recall")
@@ -85,14 +101,14 @@ class WorkspaceTests(LiveAPITestCase):
     def test_invalid_debate_settings_fail_before_launch_or_resume(self):
         from symposion.mas.persistence.storage import DebateStore
 
-        for options in (dict(topology="hybrid", belief_revision=True),
-                        dict(topology="decentralized", matched_rounds=True, dynamic_termination=True)):
+        for options in (dict(dialogue_acts=False, belief_revision=True),
+                        dict(matched_rounds=True, dynamic_termination=True)):
             self.request(data=dict(live=True, name="bad", **options), status=422)
         self.assertEqual(self.request(), [])
-        key = self.start(name="original")
+        key = self.resume_saved("hybrid")
         self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
         store = DebateStore(self.path, "alice")
-        original = store.load("original")
+        original = store.load("hybrid")
         broken = store.create("broken", original.question, original.topology, original.participants,
                               config=dict(original.config, belief_revision=True))
         archived = store.create("archived", original.question, original.topology, original.participants,

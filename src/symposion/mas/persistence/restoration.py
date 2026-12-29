@@ -6,7 +6,7 @@ from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.mas.communication.context import AgentContext
-from symposion.mas.communication.messages import AssignmentMessage, DebateMessage
+from symposion.mas.communication.messages import AssignmentMessage, ChairResult, DebateMessage
 from symposion.mas.deliberation.beliefs import Revision
 from symposion.mas.deliberation.termination import RoundDecision
 from symposion.mas.deliberation.understanding import PeerReading
@@ -21,7 +21,6 @@ from symposion.mas.persistence.memory_checkpoint import (
 )
 from symposion.mas.persistence.serialization import PrivateTurn, loads
 from symposion.mas.runtime import RoundResult, _publication
-from symposion.mas.topology.centralized import ChairResult
 
 
 def _coordination_data(row):

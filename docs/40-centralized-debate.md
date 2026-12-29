@@ -21,12 +21,12 @@ flowchart LR
 
 ## 验证
 
-[配置模型并导入语料](configuration.md)后使用新的日志路径。发言和主持都会产生模型请求和费用。
+新建辩论统一使用 Decentralized。要检查 Centralized 的主持分配与转发，可运行以下离线测试，不消耗 API 额度。
 
 ```bash
-symposion debate --live --topology centralized --metrics --transcript runs/chair-01.jsonl
+python3 -m unittest -v tests.mas.topology.test_centralized
 ```
 
-两轮成功时共五行，按 opening、opening、assignment、response、response 排列。对照 chair.assignments 里的 recipient、source_message 和 source_node 找回原文，再检查第二轮是否回应了指定争点。主持成本只计一次，位于 chair.metrics。
+查看[历史记录](46-debate-execution-walkthrough.md)或[拓扑评测](48-topology-evaluation.md)中的 Centralized 结果。两轮成功时共五行，按 opening、opening、assignment、response、response 排列。对照 chair.assignments 里的 recipient、source_message 和 source_node 找回原文，再检查第二轮是否回应了指定争点。主持成本只计一次，位于 chair.metrics。
 
 主持选择和两份任务一起校验，任一非法就停止转发。第二轮完成后结束。本例采用两人两轮。比较成本或回答质量时，可继续读[同轮次对照](47-hybrid-debate.md)和[同预算评测](56-equal-budget.md)。

@@ -7,7 +7,7 @@ from symposion.agent.actions import StructuredAnswer
 from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION, Argument, NodeRole
 from symposion.domain.turn import Answer, Turn
 from symposion.mas.communication.messages import (
-    AssignmentMessage, DebateMessage, build_inbox, decode_message, validate_target_refs,
+    AssignmentMessage, ChairResult, DebateMessage, build_inbox, decode_message, validate_target_refs,
 )
 from symposion.mas.deliberation.acts import ActDecision, DialogueAct
 from symposion.mas.deliberation.beliefs import Belief, Revision, _proposal, initialize
@@ -15,7 +15,6 @@ from symposion.mas.deliberation.termination import RELATIONS, RoundDecision, _pa
 from symposion.mas.deliberation.understanding import PeerReading
 from symposion.mas.memory.retrieval_trace import RetrievalTrace
 from symposion.mas.runtime import StageResult
-from symposion.mas.topology.centralized import ChairResult
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-import type { MemoryMode, Session } from '../shared/model'
+import type { MemoryMode } from '../shared/model'
 
 export const memoryModes = ['full', 'window', 'recall'] as const
 export const memoryLabels = {full: 'Full history', window: 'Window', recall: 'Recall'}
@@ -18,14 +18,10 @@ export function memoryOptions(memory: MemoryMode, limits: typeof initialLimits) 
     max_memory_chars: positive(limits.max_memory_chars)}
 }
 
-export function memoryHint(mode: MemoryMode, topology: Session['topology'], dynamic: boolean, window: string) {
-  if (topology === 'independent') return 'This debate has only one round. There is no earlier history to use.'
+export function memoryHint(mode: MemoryMode, dynamic: boolean, window: string) {
   if (mode === 'full') return 'Speakers see all their previous turns and the messages sent to them.'
   const size = Number(window)
   if (!Number.isSafeInteger(size) || size < 1) return 'Enter a positive number of recent rounds.'
-  if (topology !== 'decentralized') {
-    return 'Only one round precedes the reply. Try Decentralized with one recent round to reach older history.'
-  }
   // Browser launches use the default round limits, including the opening.
   if (size + 2 > (dynamic ? 5 : 3)) return 'This window covers all prior rounds. Reduce it to limit history.'
   const start = 'From round ' + (size + 2)

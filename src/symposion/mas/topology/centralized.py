@@ -1,33 +1,17 @@
 """A chair selects one peer claim and one critical question per participant."""
 
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from http.client import HTTPException
 
 from symposion.models.tool_schema import tool
 from symposion.instrumentation import Meter
 from symposion.domain.argument import NodeRole
 from symposion.mas.communication.messages import (
-    CHALLENGES, AssignmentMessage, MessageKind, supporting_claims,
+    CHALLENGES, AssignmentMessage, ChairResult, MessageKind, supporting_claims,
 )
 from symposion.mas.deliberation.private_call import decode_call
 from symposion.mas.runtime import OrchestrationRuntime, RoutingError
-
-
-@dataclass(frozen=True)
-class ChairResult:
-    messages: tuple[AssignmentMessage, ...]
-    reason: str
-    metrics: dict
-    error: str | None = None
-
-    @property
-    def assignments(self):
-        return tuple(message.payload for message in self.messages)
-
-    def transcript(self):
-        return dict(assignments=[asdict(task) for task in self.assignments],
-                    reason=self.reason, metrics=self.metrics, error=self.error)
 
 
 def chair(question, openings, client, *, trace=False, scope_only=False):

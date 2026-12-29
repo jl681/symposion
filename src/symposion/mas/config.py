@@ -12,7 +12,10 @@ from symposion.models.client import ENDPOINTS
 
 PROFILES = {p.agent_id: p for p in (EPICTETUS_PROFILE, EPICURUS_PROFILE, MILL_PROFILE)}
 QUESTION = "Can a perfectly virtuous person be happy despite lifelong suffering?"
-TOPOLOGIES = ("independent", "decentralized", "centralized", "hybrid")
+PRIMARY_TOPOLOGY = "decentralized"
+CHAIRED_TOPOLOGIES = ("centralized", "hybrid")
+TOPOLOGIES = ("independent", PRIMARY_TOPOLOGY, *CHAIRED_TOPOLOGIES)
+_PRIMARY_FEATURES = ("structured_arguments", "peer_understanding", "dialogue_acts", "belief_revision")
 DEFAULT_AGENTS = ("epictetus", "epicurus")
 DEFAULT_PROVIDER = "deepseek"
 
@@ -20,7 +23,7 @@ FLAGS = ("matched_rounds", "dynamic_termination", "belief_revision", "dialogue_a
          "peer_understanding", "structured_arguments", "live")
 OPTIONS = ("provider", "model", "min_rounds", "max_rounds", *FLAGS, *MEMORY_OPTIONS)
 
-# Resolve from the requested capability down to its prerequisites.
+# Validate each requested capability against its immediate prerequisite.
 _PREREQUISITES = (
     ("dynamic_termination", "dialogue_acts"),
     ("belief_revision", "dialogue_acts"),
@@ -80,27 +83,41 @@ class DebateConfig:
         if self.model is not None and not isinstance(self.model, str):
             raise ValueError("Invalid model")
         validate_exchange(self.flags())
-        if self.peer_understanding and self.topology != "decentralized":
+        if self.peer_understanding and self.topology != PRIMARY_TOPOLOGY:
             raise ValueError("Peer reading requires decentralized exchange")
-        if self.topology == "independent" and self.structured_arguments and not self.matched_rounds:
+        if self.opening_only and self.structured_arguments:
             raise ValueError("--structured-arguments requires exchange or --matched-rounds")
-        if self.topology in ("centralized", "hybrid") and not self.structured_arguments:
+        if self.topology in CHAIRED_TOPOLOGIES and not self.structured_arguments:
             raise ValueError("The chair requires structured arguments")
 
+    @property
+    def opening_only(self) -> bool:
+        return self.topology == "independent" and not self.matched_rounds
+
     @classmethod
-    def resolve(cls, question, agents, topology, options, *, infer_prerequisites=False):
-        """Only new requests that support shortcuts may infer the peer-reading chain."""
+    def for_launch(cls, question, agents, options):
+        """Start a Decentralized debate with the same defaults across public entry points."""
+        selected = dict(options)
+        if selected.get("matched_rounds"):
+            if selected.get("structured_arguments") is False:
+                raise ValueError("--matched-rounds requires --structured-arguments")
+        else:
+            # An explicit opt-out also disables defaults that depend on that step.
+            for feature in _PRIMARY_FEATURES:
+                if not selected.setdefault(feature, True):
+                    break
+        return cls.resolve(question, agents, PRIMARY_TOPOLOGY, selected)
+
+    @classmethod
+    def resolve(cls, question, agents, topology, options):
+        """Validate effective settings for the runtime, historical sessions and experiments."""
         if set(options).difference(OPTIONS):
             raise ValueError("Unknown debate options")
         flags = {key: options.get(key, False) for key in FLAGS}
         if any(type(value) is not bool for value in flags.values()):
             raise ValueError("Expected boolean debate flags")
-        if flags["matched_rounds"] or topology in ("centralized", "hybrid"):
+        if flags["matched_rounds"] or topology in CHAIRED_TOPOLOGIES:
             flags["structured_arguments"] = True
-        if infer_prerequisites:
-            for feature, required in _PREREQUISITES:
-                if flags[feature]:
-                    flags[required] = True
         limits = {k: options[k] for k in ("min_rounds", "max_rounds") if options.get(k) is not None}
         dynamic = flags.pop("dynamic_termination")
         if limits and not dynamic:

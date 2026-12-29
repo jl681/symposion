@@ -4,7 +4,7 @@
 
 ## 一次发言中的两个任务
 
-开启 `--peer-understanding` 后，开场不变。质疑和回应各自先做一次独立阅读，随后才进入原有的检索与回答循环。两步使用同一模型。阅读请求只收到原始问题、双方身份和最新目标的公开论证图。它看不到接收者的历史或原著，便于检查单独阅读的效果。代价是它不能凭更早的发言消解指代，应明确报告歧义。
+当前默认启用同行阅读。本节用 `--no-dialogue-acts` 关闭行为选择和立场修订，单独观察阅读的作用。开场不变。质疑和回应各自先做一次独立阅读，随后才进入原有的检索与回答循环。两步使用同一模型。阅读请求只收到原始问题、双方身份和最新目标的公开论证图。它看不到接收者的历史或原著，便于检查单独阅读的效果。代价是它不能凭更早的发言消解指代，应明确报告歧义。
 
 ```mermaid
 flowchart LR
@@ -37,13 +37,12 @@ python examples/peer_understanding.py --live --replay runs/structured-01.jsonl
 ## 再看整场辩论
 
 ```bash
-symposion debate --topology decentralized --structured-arguments \
-  --peer-understanding --live --provider deepseek --model deepseek-flash \
+symposion debate --no-dialogue-acts --live --provider deepseek --model deepseek-flash \
   --metrics --transcript runs/understanding-01.jsonl \
   "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
 ```
 
-对照组去掉 --peer-understanding，并为 transcript 换一个新路径。
+对照组将 `--no-dialogue-acts` 换为 `--no-peer-understanding`，并为 transcript 换一个新路径。
 
 完整三轮通常新增四次阅读请求，每次阅读最多额外重试一次。调用数量异常或生成未正常结束时，检查 stderr 中的 finish_reason 与 tool_calls。可用 --trace 查看请求。网络错误不触发阅读重试。result.metrics.peer_understanding 是总计中阅读调用的分项，不要重复相加。valid 仅说明记录通过结构检查。对照实验同时改变了调用次数和允许回应的目标数，不能单独归因于理解步骤。
 

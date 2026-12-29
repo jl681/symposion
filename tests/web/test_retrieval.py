@@ -7,7 +7,7 @@ from tests.fixtures.live_api import LiveAPITestCase
 
 class RetrievalTraceTests(LiveAPITestCase):
     def test_retrieval_trace_is_private_scoped_and_uses_only_pre_answer_memory(self):
-        key = self.start(name="trace", topology="decentralized", belief_revision=True, memory="recall")
+        key = self.start(name="trace", memory="recall")
         events = self.events(key)
         self.assertEqual(events[-1]["event"], "debate.completed")
         turn = key + "/rounds/3/agents/epictetus"
@@ -59,7 +59,7 @@ class RetrievalTraceTests(LiveAPITestCase):
         enabled = self.serve("alice", allow_diagnostics=True)
         for mode in ("full", "window", "recall"):
             options = dict(max_memory_chars=1) if mode == "recall" else {}
-            key = self.start(name=mode, topology="decentralized", belief_revision=True, memory=mode, **options)
+            key = self.start(name=mode, memory=mode, **options)
             self.assertEqual(self.events(key)[-1]["event"], "debate.completed")
             for n in (1, 2, 3):
                 data = self.request(key + f"/rounds/{n}/agents/epictetus/retrieval-trace",

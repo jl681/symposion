@@ -20,14 +20,12 @@ test('memory limits must be positive integers that survive JSON serialization', 
   }
 })
 
-test('round hints respect the topology, window and optional termination limit', () => {
-  for (const topology of ['hybrid', 'centralized']) {
-    assert.match(memoryHint('recall', topology, true, '1'), /Only one round/)
-  }
-  assert.match(memoryHint('recall', 'independent', false, '1'), /no earlier history/)
-  assert.match(memoryHint('recall', 'decentralized', false, '1'), /round 3/)
-  assert.match(memoryHint('recall', 'decentralized', false, '2'), /covers all/)
-  assert.match(memoryHint('recall', 'decentralized', true, '3'), /round 5/)
-  assert.match(memoryHint('window', 'decentralized', true, '4'), /covers all/)
-  assert.match(memoryHint('window', 'decentralized', false, '1'), /only recent/)
+test('new debate hints respect the recent window and optional termination limit', () => {
+  assert.match(memoryHint('full', false, ''), /all their previous turns/)
+  assert.match(memoryHint('recall', false, ''), /positive number/)
+  assert.match(memoryHint('recall', false, '1'), /round 3/)
+  assert.match(memoryHint('recall', false, '2'), /covers all/)
+  assert.match(memoryHint('recall', true, '3'), /round 5/)
+  assert.match(memoryHint('window', true, '4'), /covers all/)
+  assert.match(memoryHint('window', false, '1'), /only recent/)
 })
