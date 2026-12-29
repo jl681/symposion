@@ -173,15 +173,9 @@ Recall gained one attribution point over Window on P02 and lost one on P04. The 
 
 **Reading the report.** `generation` and `groups` cover all scheduled trials. `comparisons` covers turns where recall injected records. `controls` holds empty recalls separately. Each comparison reports all attempts, successful single-call pairs, graded pairs and fully graded triplets. Dimension counts exclude N/A on either side. Missing usage makes the corresponding total unknown, with a separate subtotal for records that reported both input and output. The [tests](../tests/test_debate_memory_costs.py) cover missing data, repetitions, partial grades and price calculations.
 
-## Memory answer evaluation
+## Single-agent experiments
 
-After the [memory retrieval pilot](18-memory-retrieval-evaluation.md), preview
-the frozen comparison with `symposion evaluate memory-answers`. Use `--live`
-to generate answers and optionally `--judge-model MODEL` to grade them.
-See the [experiment and checkpoint guide](19-memory-answers.md).
-
-## Routing
-
-Preview the fixed routing cases with `symposion evaluate routing`. Add
-`--live --repeat 3 --output runs/routing-baseline` to evaluate the agent against
-the pilot history. See [routing metrics and limitations](23-routing-evaluation.md).
+[Agent Memory Lab](agent-memory-lab.md#command-and-source-map) runs the five chat experiments with
+`agent-memory-lab evaluate`. Its subcommands are `extraction`, `memory-retrieval`,
+`memory-answers`, `routing` and `costs`. Use the Symposion commands above to
+evaluate debate memory, topologies and corpus retrieval.

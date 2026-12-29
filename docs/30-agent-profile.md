@@ -12,7 +12,7 @@
 | --- | --- |
 | [AgentProfile](../src/symposion/domain/profile.py) | 不可变的身份配置，可在多个实验中复用。定义标识、显示名、学派、解释指引和预期作者。 |
 | [PhilosopherAgent](../src/symposion/agent/philosopher.py) | 一次实验中的参与者。绑定 Profile、Corpus 和 ModelClient，创建自己的 Session。 |
-| [Session](../src/symposion/agent/session.py) | 跨轮保留 turns 和可选结构化记忆。即使两个实例使用相同 Profile，也分别创建 Session。 |
+| [Session](../src/symposion/agent/session.py) | 在进程内保留该发言者已提交的 turns。即使两个实例使用相同 Profile，也分别创建 Session。 |
 | [State](../src/symposion/agent/state.py) | 一轮内的搜索结果、已读段落和行动预算。下一轮重新创建。 |
 | [Runtime](../src/symposion/agent/runtime.py) | 共享执行规则。检查每个动作能否执行，验证引用是否来自本轮已读段落。 |
 
@@ -34,13 +34,13 @@ answer = mill.ask("Why defend the expression of a false opinion?", metrics=True)
 1. 创建时检查语料中所有段落的 author。Mill 的显示名是 Mill，预期作者是 John Stuart Mill。混入其他作者会报错。这项检查依赖元数据准确性，无法鉴定原著真伪。
 2. ask 进入 Session.ask，再经 execute_turn 进入原有 run 循环。每个 step 都由 build_request 组合身份指引、任务规则、可见历史和本轮观察。无需额外的角色选择模型调用。
 3. 模型选择动作。Search 和 Read 使用实例绑定的语料。一个段落即使在另一位哲学家的回答里出现过，也需要通过本轮的引用检查。
-4. 成功后 Session 追加 turn。开启 structured_memory 时才进行提取。指标里的 agent_id 标识此次调用属于哪个角色。
+4. 单独调用 ask 成功后，Session 追加 Turn。辩论中由 [MAS Runtime](45-shared-orchestration-runtime.md) 等待整轮成功后统一提交。指标里的 agent_id 标识此次调用属于哪个角色。
 
 ## 3. 为什么要区分 speaker 与 subject？
 
-假设助手转述爱比克泰德的一项主张。摘录出自 interpretation，speaker 是 epictetus_agent。若被转述的是历史人物的立场，subject 是 epictetus，commitment 可标为 reported。若摘录来自用户的问题，speaker 是 user，即使用户正在谈论爱比克泰德。
+假设 Epicurus 在开场发言。Epictetus 私下写下对该发言的理解。这条记录的作者和所有者都是 Epictetus，描述对象是 Epicurus。原始发言可以按拓扑投递，私下的理解只对记录者可见。
 
-仅更换系统提示词会漏掉工具的 subject 枚举。沿着 tools_for、build_extraction_request、validate_memory 阅读，检查同一份身份词表如何约束召回、提取和校验。现有 SQLite 会话沿用 Mill 的约定，新入口先使用独立内存会话。
+沿着 [私有记忆提取](../src/symposion/mas/private_memory.py) 和 [读取权限](../src/symposion/mas/ownership.py) 查看身份如何约束记忆。早期 Mill 聊天使用的摘录字段和校验保留在 [Agent Memory Lab](agent-memory-lab.md)。
 
 ## 4. 如何避免预设辩论结论？
 
@@ -53,6 +53,6 @@ PYTHONPATH=src python -S examples/agent_profiles.py
 PYTHONPATH=src python -S -m unittest tests.test_agent_profiles
 ```
 
-第一条只预览提示和召回词表。第二条用临时语料与模拟响应跑完整调用链。阅读 [test_agent_profiles.py](../tests/test_agent_profiles.py) 中的跨角色引用测试，观察失败时为什么没有追加 turn。测试数据没有哲学史证据价值。
+第一条预览三位哲学家的身份提示和第一步可用工具。第二条用临时语料与模拟响应跑完整调用链。阅读 [test_agent_profiles.py](../tests/test_agent_profiles.py) 中的跨角色引用测试，观察失败时为什么没有追加 turn。测试数据没有哲学史证据价值。
 
 自测题：如果让两位哲学家共用一个 Session，即使各自使用独立 Corpus，对方的哪些信息仍可能进入下一轮请求？

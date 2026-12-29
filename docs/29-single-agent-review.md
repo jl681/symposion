@@ -2,7 +2,9 @@
 
 # 01.6 · Single Agent 总结
 
-[英文交互脑图](single-agent.html) · [R07 逐步讲解](single-agent-guide.html) · [PDF 讲义](single-agent.pdf) · 将 HTML 保存到本地，用浏览器打开即可查看。页面不需要 API 密钥。
+> Historical R07 walkthrough. The memory tools and routing pilot now live in [Agent Memory Lab](agent-memory-lab.md). Module paths below start at `src/agent_memory_lab/`. See the [current Symposion turn](single-agent-architecture.md) for the corpus-only loop.
+
+![Phase 01 chat with separate E5 recall and BM25 book search](diagrams/single-agent-overview.svg)
 
 > 请比较我目前对限制言论的立场和 Mill 的立场，并引用他的原著。
 
@@ -13,6 +15,8 @@ Phase 01 的成果是一个可运行、可检查的 Mill Agent。它能跨轮对
 ## 1. 先走完一轮，再拆开看代码
 
 下面复盘 routing-recovery 中 R07 的第 3 次试验。评测固定了九轮历史，只给模型最近一轮 T9。T9 讨论教育。T1 中用户反对任何言论限制，T8 中用户修正了这一立场，支持限制直接煽动暴力的言论。两条关键记忆都落在窗口外。
+
+![R07 used four model decisions to execute six actions](diagrams/agent-execution.svg)
 
 | 模型决策 | Runtime 步骤 | 发生了什么 | 下一次决策能看到什么 |
 | --- | --- | --- | --- |
@@ -47,13 +51,13 @@ flowchart TD
 
 | 概念 | 它回答的问题 | 最值得读的代码 |
 | --- | --- | --- |
-| Session | 哪些内容跨轮保留？ | [session.py](../src/symposion/agent/session.py) 的 ask 和 _ask |
-| Turn | 本轮用户说了什么，最后回答了什么？ | [dialogue.py](../src/symposion/agent/dialogue.py) 的 Turn 和 execute_turn |
-| State | 这一步已经掌握哪些信息？ | [state.py](../src/symposion/agent/state.py) 的 read_ids 和 unread_ids |
-| Policy | 给模型哪些上下文？如何解释模型提出的动作？ | [turn_request.py](../src/symposion/agent/turn_request.py) 的 build_request、[policy.py](../src/symposion/agent/policy.py) 的 parse_action |
-| Execution Policy | 当前能做什么？哪些工具可以同批执行？ | [execution.py](../src/symposion/agent/execution.py) 的 available_actions、compatible、plan |
-| Runtime | 谁在循环、校验、执行并决定何时停止？ | [runtime.py](../src/symposion/agent/runtime.py) 的 run |
-| Tool Registry | 工具需要什么、可以写什么、具体调用谁？ | [tool_registry.py](../src/symposion/agent/tool_registry.py) 的 ToolSpec 和 DEFAULT_TOOLS |
+| Session | 哪些内容跨轮保留？ | `agent/session.py` 的 ask、prepare_turn 和 commit_turn |
+| Turn | 本轮用户说了什么，最后回答了什么？ | `domain/turn.py` 的 Turn 和 `agent/dialogue.py` 的 execute_turn |
+| State | 这一步已经掌握哪些信息？ | `agent/state.py` 的 read_ids 和 unread_ids |
+| Policy | 给模型哪些上下文？如何解释模型提出的动作？ | `agent/turn_request.py` 的 build_request、`agent/policy.py` 的 parse_action |
+| Execution Policy | 当前能做什么？哪些工具可以同批执行？ | `agent/execution.py` 的 available_actions、compatible、plan |
+| Runtime | 谁在循环、校验、执行并决定何时停止？ | `agent/runtime.py` 的 run |
+| Tool Registry | 工具需要什么、可以写什么、具体调用谁？ | `agent/tool_registry.py` 的 ToolSpec 和 DEFAULT_TOOLS |
 
 最早的 [Agent Loop](01-agent-loop.md) 允许脚本提供下一步。换成 [LLM Policy](02-llm-policy.md) 后，Runtime 仍然接收一个 decide(state) 函数。这种分离让测试可以精确复现“先查、再读、又读同一段”这样的故障。不同模型的请求差异集中在[模型适配器](06-model-adapter.md)。
 
@@ -69,11 +73,11 @@ flowchart TD
 
 **两条检索路径解决不同问题。** [BM25](BM25.md) 用英文关键词搜索哲学著作，Search 产生候选，Read 获取原文。[语义记忆检索](14-semantic-retrieval.md) 把问题和用户摘录编码成向量，SQLite 可缓存摘录向量。按需召回还能使用[结构化意图](22-structured-retrieval-intent.md)过滤主体、类型和字面词，再按时间要求选择。相似度、时间顺序和用户是否认可某句话是三个独立判断。
 
-**写入也有两个阶段。** [SessionStore](../src/symposion/memory/storage.py) 先提交 Turn。若开启结构化记忆，模型再提出 MemoryCandidate，经过[校验](11-structured-memory.md)才生成 Memory。提取失败仍保留本轮对话。逐字匹配只能证明摘录出现在指定字段中，截掉否定词仍可能误读立场。对话回答的助手复述不会作为本轮新立场再次提取。
+**写入也有两个阶段。** `memory/storage.py` 先提交 Turn。若开启结构化记忆，模型再提出 MemoryCandidate，经过[校验](11-structured-memory.md)才生成 Memory。提取失败仍保留本轮对话。逐字匹配只能证明摘录出现在指定字段中，截掉否定词仍可能误读立场。对话回答的助手复述不会作为本轮新立场再次提取。
 
 ## 4. 目标、动作与恢复
 
-当前普通 agentic 对话采用隐式路由。模型选择工具时体现对任务的理解。可通过 Python 显式传入 [TaskIntent](28-task-intent.md)，让模型在每一步看到本轮目标与 GoalCheck。R07 的实测没有启用独立 Router。目标检查目前提供提示和诊断，不会强制改变工具权限。
+当时的 agentic 对话采用隐式路由。模型选择工具时体现对任务的理解。可通过 Python 显式传入 [TaskIntent](28-task-intent.md)，让模型在每一步看到本轮目标与 GoalCheck。R07 的实测没有启用独立 Router。目标检查目前提供提示和诊断，不会强制改变工具权限。
 
 - **任务级**。比较用户和 Mill 的立场，需要两种证据。若用户已经把完整立场写在本轮问题里，混合任务也可能无需召回旧记忆。
 - **动作级**。若必须查旧记忆，RecallMemory 还要指定查询词、主体、时间与类型。latest 表示找当前立场，evolution 表示寻找变化过程。
@@ -105,7 +109,7 @@ flowchart TD
 
 ## 6. 把单 Agent 的经验带入 MAS
 
-下一阶段从[承诺与伤害问题](mas-experiment.md)开始。先让两个角色独立回答，再决定是否交换观点。复用 Runtime、工具校验、引用检查和成本记录。把当前写在 Mill 提示词、语料和记忆主体中的身份配置拆开，每人各有私有 State 和可见材料。
+[原始实验设计](mas-experiment.md)提出了一个问题，两位哲学家互相交流是否会改变答案？[独立开场](32-independent-openings.md)用 Epictetus 和 Epicurus 建立对照。双方复用 Runtime、工具校验、引用检查和成本记录，各自持有独立的 Session 和原著。
 
 做第一个实验时，先尝试回答三个问题。
 
@@ -113,11 +117,11 @@ flowchart TD
 2. 如何知道对话改善来自同伴质询？保持问题、模型、材料、轮数和预算尽量一致，只改变谁能读到谁的消息。
 3. 为什么不能把完整聊天记录直接给所有角色？共享历史可能绕过拓扑限制，让原本独立的 Agent 互相影响。
 
-角色抽象、独立路由、消融和主动澄清的安排见 [TODO](../TODO.md)。这些是后续研究项。进入 MAS 无需先完成全部人工标注或优化。
+角色抽象见 [02.1.1](30-agent-profile.md)。独立路由、消融和主动澄清的安排见 [TODO](../TODO.md)。
 
 ## 7. 离线复习
 
-在项目根目录使用已有虚拟环境执行以下命令。第一条观察历史，第二条对照三种任务结局，第三条复现检索错误恢复。
+以下命令在 **Symposion** 根目录执行。第一条观察进程内的历史，第二条对比有无近期对话，第三条复现工具错误恢复。要检查窗口外的召回和 R07 路由，请用 [Agent Memory Lab 的离线示例](agent-memory-lab.md#try-both-offline)。
 
 ```sh
 PYTHONPATH=src .venv/bin/python -S -m symposion chat --trace

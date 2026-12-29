@@ -1,8 +1,6 @@
 from dataclasses import dataclass, field
 
-from symposion.agent.actions import RecallMemory
 from symposion.agent.intent import TaskIntent
-from symposion.memory.structured import Memory
 from symposion.knowledge.retrieval import SearchResult
 
 
@@ -23,8 +21,6 @@ class State:
     question: str
     observations: tuple[Observation, ...] = ()
     searches: tuple[SearchObservation, ...] = ()
-    recall_intent: RecallMemory | None = None
-    recalled: tuple[Memory, ...] = ()
     tool_results: dict = field(default_factory=dict)
     step: int = 1
     task_intent: TaskIntent | None = None

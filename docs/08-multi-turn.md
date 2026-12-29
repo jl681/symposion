@@ -49,7 +49,7 @@ symposion chat --live
 
 先问「密尔为什么反对压制异议？」，再问「如果它确实是错的呢？」。接着执行 /history 检查两轮回答。用 /reset 清空历史，再问相同的第二个问题，观察模型对「它」的理解是否改变。模型也可能自行猜测指代对象，因此应同时查看 --trace 中的请求。
 
-/exit、Ctrl+D 或 Ctrl+C 退出。未指定 --session 时，会话不会写入磁盘。每轮最多调用六次，默认情况下完整历史会随本轮每次请求发送给所选模型服务，可能产生费用。--trace 会把历史和检索内容打印到终端。[下一节](09-memory.md)介绍滑动窗口。
+/exit、Ctrl+D 或 Ctrl+C 退出。退出后会话历史消失。每轮最多执行六个动作，默认情况下完整历史会随本轮每次请求发送给所选模型服务，可能产生费用。--trace 会把历史和检索内容打印到终端。[下一节](09-memory.md)介绍滑动窗口。
 
 **自测**：第二轮模型第一步直接提交上一轮引用，哪两层能阻止它？工具列表此时只提供 search。即使绕过列表，Runtime 仍会因本轮尚未阅读该段落而拒绝。失败的轮次不会进入下一次请求。
 
@@ -67,6 +67,7 @@ sequenceDiagram
     participant R as runtime.run
     participant P as decide
     C->>S: question, corpus, client
+    S->>S: prepare_turn selects history
     S->>D: question + snapshot of completed turns
     D->>R: question, decide, corpus, max_steps=6
     loop One decision per step
@@ -77,14 +78,14 @@ sequenceDiagram
     end
     R-->>D: Final State, Answer
     D-->>S: Turn
-    S->>S: Append completed Turn
+    S->>S: commit_turn appends the accepted Turn
     S-->>C: Answer
 ~~~
 
 | 阅读位置 | 重点 |
 | --- | --- |
 | [chat.main](../src/symposion/agent/chat.py) | setup 只执行一次。循环内的普通输入交给 ask，斜杠命令在本地处理。 |
-| [Session.ask](../src/symposion/agent/session.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
+| [Session.prepare_turn](../src/symposion/agent/session.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
 | [execute_turn](../src/symposion/agent/dialogue.py) | 内层 decide 通过闭包读取 history 和 client。run 每步只传入当前 State。 |
 | [build_request](../src/symposion/agent/turn_request.py) | 历史决定前面的消息，本轮状态决定最后一条消息、剩余预算和工具枚举。 |
 | [runtime.run](../src/symposion/agent/runtime.py) | 每次调用初始化新 State，执行动作并校验引用。成功后返回 State 和 Answer。 |

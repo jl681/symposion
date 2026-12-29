@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from symposion.agent.actions import (
-    Answer, AnswerFromMemory, Read, Search, StructuredAnswer,
+    ActionBatch, Answer, Read, Search, StructuredAnswer,
 )
 from symposion.agent.intent import TaskIntent, check_goal
 from symposion.agent.policy import ConflictingCalls, InvalidAnswer, parse_action
@@ -130,8 +130,8 @@ def _model_decision(client, request, state, registry, recovery, *, agentic, trac
                 raise
 
 
-def execute_turn(question, corpus, client, history=(), *, memories=(), trace=False, script=None,
-                 agentic=False, recall=None, on_decision=None, on_correction=None,
+def execute_turn(question, corpus, client, history=(), *, trace=False, script=None,
+                 agentic=False, on_decision=None, on_correction=None,
                  registry=None, profile=MILL_PROFILE, on_rejection=None, task_intent: TaskIntent | None = None,
                  on_goal_check=None, inbox=(), agent_context=None,
                  reading=None, decision=None, revision=None):
@@ -145,8 +145,8 @@ def execute_turn(question, corpus, client, history=(), *, memories=(), trace=Fal
     structured = uses_structured_answer(registry)
 
     def decide(state):
-        request = build_request(state, client.model, history, memories=memories,
-                                profile=profile, agentic=agentic, can_recall=recall is not None,
+        request = build_request(state, client.model, history,
+                                profile=profile, agentic=agentic,
                                 registry=registry, inbox=inbox, agent_context=agent_context,
                                 reading=reading, decision=decision, revision=revision)
         if script is None:
@@ -161,7 +161,8 @@ def execute_turn(question, corpus, client, history=(), *, memories=(), trace=Fal
         names = [t["function"]["name"] for t in request["tools"]]
         if on_decision is not None:
             on_decision(action)
-        label = type(action).__name__ if isinstance(action, (Answer, AnswerFromMemory)) else action
+        terminal = not isinstance(action, ActionBatch) and registry.for_action(action).terminal
+        label = type(action).__name__ if terminal else action
         print(f"Step {state.step} {names} -> {label}")
         return action
 
@@ -171,7 +172,7 @@ def execute_turn(question, corpus, client, history=(), *, memories=(), trace=Fal
             raise ValueError("Fixed evidence requires a structured agentic turn")
         registry = ToolRegistry([registry.named("answer")])
     final, answer = run(question, decide, corpus, max_steps=1 if fixed_ids else STEPS,
-                        fixed_passage_ids=fixed_ids, agentic=agentic, recall=recall,
+                        fixed_passage_ids=fixed_ids, agentic=agentic,
                         registry=registry, on_rejection=recovery.rejected if agentic and script is None else None,
                         task_intent=task_intent)
     if task_intent is not None and on_goal_check is not None:

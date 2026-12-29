@@ -42,7 +42,7 @@ flowchart TD
 
 当所有发言者都成功且候选消息通过校验后，_commit_round 向每个私有 Session 追加一次 Turn，把需要投递的消息加入 completed，再推进 next_round。即使无人接收消息，独立发言和自我质疑也会提交私有历史。若追加中断，运行时会恢复各自的历史长度、已发布消息和轮次编号，并阻止继续执行。
 
-这个边界适用于单个同步运行时的内存状态。预检会拒绝绑定独立 SQLite 存储或开启自动记忆提取的参与者。跨会话的持久化提交与重启恢复安排在 02.7。
+每个 Session 只负责内存中的发言历史。对于命名辩论，[_commit_round](../src/symposion/mas/runtime.py) 还要在发布前通过 [RoundCheckpoint](../src/symposion/mas/checkpoint.py) 把本轮发言、投递记录、协调状态和派生记忆写入同一个 SQLite 事务。写入失败时撤销本轮追加。[重启恢复](../src/symposion/mas/restoration.py) 从上次成功提交的位置继续。
 
 ## 哪些决定仍由拓扑负责
 

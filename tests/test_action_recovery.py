@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch
 from symposion.agent.session import Session
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.tool_registry import InvalidRetrieval
-from symposion.evaluation import routing
 from symposion.knowledge.corpus import Corpus
 from tests.fixtures.responses import replies, response
 
@@ -28,73 +27,61 @@ class ActionRecoveryTests(unittest.TestCase):
 
     def trial(self, *responses):
         self.client.complete.side_effect = responses
-        case = dict(id="R06", question="Explain", route="corpus")
-        return routing.evaluate_case(case, routing.load_pilot(), self.client, self.corpus, Mock())
+        self.rejections = []
+        self.decisions = []
+        return execute_turn("Explain", self.corpus, self.client, agentic=True,
+                            on_rejection=self.rejections.append, on_decision=self.decisions.append)
 
     def test_repeat_keeps_state_and_can_answer_without_rereading(self):
         with patch.object(self.corpus, "read", wraps=self.corpus.read) as reader:
-            row = self.trial(self.search, self.read, self.read, self.answer)
+            turn = self.trial(self.search, self.read, self.read, self.answer)
         reader.assert_called_once_with(self.key)
         before, after = [c.args[0] for c in self.client.complete.call_args_list[-2:]]
         self.assertEqual(before["messages"][1:], after["messages"][1:])
         self.assertIn("Already read", after["messages"][0]["content"])
         self.assertEqual(before["tools"], after["tools"])
-        event, = row["rejections"]
+        event, = self.rejections
         self.assertEqual((event["step"], event["code"]), (3, "repeated_read"))
         self.assertEqual(event["read_ids"], [self.key])
-        self.assertEqual(row["action_path"], ["search", "read", "answer"])
-        self.assertEqual(row["actions"], ["search", "read", "read", "answer"])
+        self.assertEqual(turn.answer.citations, (self.key,))
+        self.assertEqual([type(action).__name__ for action in self.decisions],
+                         ["Search", "Read", "Read", "Answer"])
         self.assertIn(self.other, event["unread_ids"])
-        self.assertEqual(row["metrics"]["llm_calls"], 4)
-        summary = routing.summarize([row])
-        self.assertEqual(summary["completed_after_replan"], 1)
-        self.assertEqual(summary["rejection_counts"], {"repeated_read": 1})
+        self.assertEqual(self.client.complete.call_count, 4)
 
     def test_unknown_id_can_be_replaced_with_valid_read(self):
-        row = self.trial(self.search, read("untrusted-invented-id"), self.read, self.answer)
-        event, = row["rejections"]
+        turn = self.trial(self.search, read("untrusted-invented-id"), self.read, self.answer)
+        event, = self.rejections
         self.assertEqual(event["code"], "undiscovered_read")
         self.assertEqual(event["passage_id"], "untrusted-invented-id")
         retry, following = [c.args[0] for c in self.client.complete.call_args_list[-2:]]
         self.assertNotIn("untrusted-invented-id", str(retry))
         self.assertNotIn("Previous retrieval rejected", str(following))
-        self.assertTrue(row["completed"])
+        self.assertEqual(turn.answer.citations, (self.key,))
 
     def test_one_retry_per_turn_even_after_successful_action(self):
-        row = self.trial(self.search, self.search, self.read, self.read)
-        self.assertEqual([e["retry"] for e in row["rejections"]], [True, False])
-        self.assertEqual(row["rejections"][0]["code"], "repeated_search")
-        self.assertIn("repeated_read", row["error"])
-        self.assertEqual(row["metrics"]["llm_calls"], 4)
-        self.assertEqual(routing.summarize([row])["completed_after_replan"], 0)
+        with self.assertRaisesRegex(InvalidRetrieval, "repeated_read"):
+            self.trial(self.search, self.search, self.read, self.read)
+        self.assertEqual([event["retry"] for event in self.rejections], [True, False])
+        self.assertEqual(self.rejections[0]["code"], "repeated_search")
+        self.assertEqual(self.client.complete.call_count, 4)
 
-    def test_no_partial_batch_or_extra_recall(self):
-        batch = response("recall_memory", query="speech")
+    def test_invalid_read_rejects_entire_batch_before_search(self):
+        batch = response("search", query="liberty")
         batch["choices"][0]["message"]["tool_calls"].extend(
             read("unknown")["choices"][0]["message"]["tool_calls"])
-        self.client.complete.side_effect = [self.search, batch, self.read, self.answer]
-        recall = Mock()
-        execute_turn("test", self.corpus, self.client, agentic=True, recall=recall)
-        recall.assert_not_called()
-
-    def test_rejected_batch_does_not_satisfy_hybrid_route(self):
-        batch = response("recall_memory", query="speech", evidence_scope="hybrid")
-        batch["choices"][0]["message"]["tool_calls"].extend(
-            read("unknown")["choices"][0]["message"]["tool_calls"])
-        self.client.complete.side_effect = [self.search, batch, self.read, self.answer]
-        case = dict(id="R07", route="hybrid", question="Compare")
-        row = routing.evaluate_case(case, routing.load_pilot(), self.client, self.corpus, Mock())
-        self.assertEqual(row["rejections"][0]["actions"], ["read", "recall_memory"])
-        self.assertNotIn("recall_memory", row["action_path"])
-        self.assertTrue(row["completed"])
-        self.assertFalse(row["route_ok"])
+        with patch.object(self.corpus, "search", wraps=self.corpus.search) as search:
+            turn = self.trial(self.search, batch, self.read, self.answer)
+        search.assert_called_once_with("opinion")
+        self.assertEqual(self.rejections[0]["code"], "undiscovered_read")
+        self.assertEqual(turn.answer.citations, (self.key,))
 
     def test_invalid_search_replans_before_querying_corpus(self):
         with patch.object(self.corpus, "search", wraps=self.corpus.search) as search:
-            row = self.trial(response("search", query="自由"), self.search, self.read, self.answer)
+            turn = self.trial(response("search", query="自由"), self.search, self.read, self.answer)
         search.assert_called_once_with("opinion")
-        self.assertEqual(row["rejections"][0]["code"], "invalid_query")
-        self.assertTrue(row["completed"])
+        self.assertEqual(self.rejections[0]["code"], "invalid_query")
+        self.assertEqual(turn.answer.citations, (self.key,))
 
     def test_failure_does_not_append_turn(self):
         session = Session(agentic=True)
@@ -116,10 +103,10 @@ class ActionRecoveryTests(unittest.TestCase):
         self.assertEqual(self.client.complete.call_count, 5)
 
     def test_final_step_cannot_expand_tool_space(self):
-        row = self.trial(self.search, self.read, read(self.other),
-                         response("search", query="liberty"), response("search", query="truth"),
-                         self.read, self.answer)
+        turn = self.trial(self.search, self.read, read(self.other),
+                          response("search", query="liberty"), response("search", query="truth"),
+                          self.read, self.answer)
         final = self.client.complete.call_args.args[0]
         self.assertEqual([t["function"]["name"] for t in final["tools"]], ["answer"])
-        self.assertEqual(row["rejections"][0]["step"], 6)
-        self.assertTrue(row["completed"])
+        self.assertEqual(self.rejections[0]["step"], 6)
+        self.assertEqual(turn.answer.citations, (self.key,))

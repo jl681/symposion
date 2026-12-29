@@ -16,7 +16,7 @@ Start at **User**. The CLI and web app share a debate runner. It selects the top
 
 The **orchestration runtime** is Python control logic. It prepares contexts, runs speakers, checks delivery and commits rounds. The **Chair** is a separate model call in centralized and hybrid debates. It selects a claim and a challenge for each respondent. The runtime checks those choices and routes the assignments.
 
-Each philosopher uses the [single-agent execution loop](single-agent-architecture.md#3-one-turn-four-model-decisions) with corpus tools. Epictetus searches *The Enchiridion* and Epicurus searches *Principal Doctrines*. They can use the same underlying model. Their instructions, private histories, incoming messages and available passages differ.
+Each philosopher uses the [single-agent execution loop](single-agent-architecture.md#1-from-question-to-answer) with corpus tools. Epictetus searches *The Enchiridion* and Epicurus searches *Principal Doctrines*. They can use the same underlying model. Their instructions, private histories, incoming messages and available passages differ.
 
 ## 2. Who sees what?
 
@@ -80,7 +80,7 @@ Suppose Epictetus completes a response and Epicurus fails. The user may already 
 
 ![Both speakers propose turns from one snapshot. A failure preserves the previous checkpoint. A successful round saves turns, messages, coordination state and new memories together.](diagrams/round-checkpoint.svg)
 
-A named debate uses **one SQLite transaction per round** in `data/sessions/debates.sqlite3`. This is separate from the single-agent chat store. During execution, each speaker uses an in-memory session. Debate turns do not automatically enter the chat excerpt extractor or its E5 cache.
+A named debate uses **one SQLite transaction per round** in `data/sessions/debates.sqlite3` by default. Each speaker uses an in-memory session. MAS derives records from the round's private decisions and public messages. The chat excerpt extractor and E5 cache belong to [Agent Memory Lab](agent-memory-lab.md).
 
 The [answer context](memory-evolution.md#what-fits-in-the-answer-context) defaults to full history. A speaker can instead receive a window of recent rounds, optionally supplemented by older records with source references. This changes the speaker's answer request only. The runtime retains the complete authorized delivery for routing, publication and recovery.
 

@@ -1,19 +1,21 @@
 # 01.4.3 · Persistent Memory
 
-[学习目录](README.md) · [Session](../src/symposion/agent/session.py) · [SQLite 存储](../src/symposion/memory/storage.py) · [测试](../tests/test_storage.py)
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
+[学习目录](README.md) · `agent/session.py` · `memory/storage.py` · `tests/test_storage.py`
 
 ## 实验：关掉进程再问一次
 
 在已配置模型的环境里执行以下命令。提问会调用模型，查看历史无需模型调用。
 
 ~~~sh
-symposion chat --live --session freedom
+agent-memory-lab chat --live --session freedom
 ~~~
 
 依次问「密尔为什么反对压制异议？」和「如果观点确定为假呢？」，等两轮都成功后输入 /exit。重新启动程序。
 
 ~~~sh
-symposion chat --live --session freedom --memory window --window-size 1 --trace
+agent-memory-lab chat --live --session freedom --memory window --window-size 1 --trace
 ~~~
 
 输入 /history 应能看到两轮。再问「他给出的第二个理由是什么？」。若从空会话开始，Trace 应显示 completed: 2、selected: 2-2、omitted: 1。检查 messages，第一轮不会作为独立消息出现在请求中。换名启动一个新会话，再用 /history 验证隔离。想离线复习可运行 `python -m unittest -v tests.test_storage`，测试使用临时数据库和模拟模型。
@@ -55,4 +57,4 @@ FROM turns WHERE session = ? ORDER BY id;
 
 ## 数据边界
 
-命名会话以明文保存在 data/sessions/chat.sqlite3，目录已被 Git 忽略。会话名只用于分组，不提供访问控制。更换模型、服务商或语料库后，同名历史仍会按当前策略发送给当前服务商。需要隔离时请使用不同名称。/reset 在有持久化记录时要求输入 yes，仅删除当前会话的行。/exit 保留命名会话。
+命名会话以明文保存在 data/sessions/agent-memory-lab.sqlite3，目录已被 Git 忽略。会话名只用于分组，不提供访问控制。更换模型、服务商或语料库后，同名历史仍会按当前策略发送给当前服务商。需要隔离时请使用不同名称。/reset 在有持久化记录时要求输入 yes，仅删除当前会话的行。/exit 保留命名会话。

@@ -4,22 +4,14 @@ from symposion.agent.actions import ActionBatch
 from symposion.agent.tool_registry import DEFAULT_TOOLS
 
 
-def available_actions(state, remaining, can_recall, registry=DEFAULT_TOOLS):
+def available_actions(state, remaining, registry=DEFAULT_TOOLS):
     resources = {f"result:{key}" for key in state.tool_results}
     if state.unread_ids:
         resources.add("unread")
     if state.read_ids:
         resources.add("evidence")
-    if can_recall and state.recall_intent is None:
-        resources.add("memory")
-    dialogue_only = False
-    if not state.searches and not state.read_ids:
-        dialogue_only = bool(state.recall_intent and state.recall_intent.evidence_scope == "dialogue")
-        if state.recall_intent is None or dialogue_only:
-            resources.add("dialogue")
     return {spec.action for spec in registry
             if spec.requires <= resources
-            and (not dialogue_only or "dialogue" in spec.requires)
             and remaining >= (1 if spec.terminal else 1 + spec.reserve(state))}
 
 

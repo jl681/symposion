@@ -1,12 +1,14 @@
 # 01.4.5.2.1 · Structured Retrieval Intent
 
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
 “我最初和现在对于政府干预个人自由的观点分别是什么？”
 
 这次测试的两个命中都来自 Turn 10。一条是用户的新主张，另一条是 Mill 的解释。即便它们都与“政府干预”高度相关，也凑不成用户自己的前后对照。
 
 ## 谁来理解意图
 
-[build_request](../src/symposion/agent/turn_request.py) 将问题原文、可见历史和可用工具交给 LLM。模型选择 recall_memory 时，在同一次调用中填写检索参数。下面是一种期望输出，实际字段由模型决定。
+build_request (`agent/turn_request.py`) 将问题原文、可见历史和可用工具交给 LLM。模型选择 recall_memory 时，在同一次调用中填写检索参数。下面是一种期望输出，实际字段由模型决定。
 
 ```json
 {
@@ -28,15 +30,15 @@
 | kind | any 不限类型，也可以指定 claim、definition、argument、objection 或 open_question。标签可能有误，宽泛问题宜用 any。 |
 | required_term | 非空时，原文必须包含该连续字符串，忽略大小写。空字符串关闭限制。 |
 
-[解析器](../src/symposion/agent/policy.py) 校验参数并构造 [RecallMemory](../src/symposion/agent/actions.py)。工具 schema 要求六个字段。旧的仅含 query 的调用仍可解析，默认 dialogue，不限主体和类型，使用 relevant，无字面约束。
+`agent/policy.py` 校验参数并构造 RecallMemory (`agent/actions.py`)。工具 schema 要求六个字段。旧的仅含 query 的调用仍可解析，默认 dialogue，不限主体和类型，使用 relevant，无字面约束。
 
 ## 如何执行
 
-1. [Session](../src/symposion/agent/session.py) 只提供当前会话中滑动窗口外的记忆。近期对话已经在上下文里。
-2. [检索器](../src/symposion/memory/retrieval.py) 先按主体、类型和字面约束过滤。没有候选时直接返回空列表，跳过向量计算。
+1. `agent/session.py` 只提供当前会话中滑动窗口外的记忆。近期对话已经在上下文里。
+2. `memory/retrieval.py` 先按主体、类型和字面约束过滤。没有候选时直接返回空列表，跳过向量计算。
 3. E5 编码文本，用余弦相似度排序。主体、立场、类型、来源字段和原文相同的摘录合并。earliest 和 latest 分别保留重复表述最早和最近的一次。
 4. earliest 和 latest 在前 max(2, K) 条去重候选中按时间排序，再取 K 条。evolution 保留最相关的一条作为锚点，其余候选按与查询、与锚点的两项余弦相似度均值排序，每轮最多一条，最后按时间升序交给模型。K 为 1 时只能保留锚点。
-5. [Runtime](../src/symposion/agent/runtime.py) 把请求和结果分别写入 State.recall_intent 和 State.recalled。下一步模型同时看到请求和证据。即使结果为空，本轮召回机会也已用掉。
+5. `agent/runtime.py` 把请求和结果分别写入 State.recall_intent 和 State.recalled。下一步模型同时看到请求和证据。即使结果为空，本轮召回机会也已用掉。
 
 这些规则只作用于按需召回。省略 --agentic 时，自动召回和原有检索评测仍使用普通余弦排序。结构化参数无需额外的 LLM 分类请求。
 
@@ -49,7 +51,7 @@
 ## 复现实验
 
 ```sh
-symposion chat --live --session routing-test-01 --memory window --window-size 1 \
+agent-memory-lab chat --live --session routing-test-01 --memory window --window-size 1 \
   --structured-memory --recall 2 --agentic --metrics
 ```
 
@@ -63,4 +65,4 @@ symposion chat --live --session routing-test-01 --memory window --window-size 1 
 - 参数正确却缺少证据，检查原始摘录、标签、窗口范围和字面约束，再检查排序。语义候选中的最早记录可能晚于历史上的首次表态。锚点偏题也会影响后续选择。
 - 已命中两轮，仍需核对原文、承诺程度和时间。不同轮次可能只是重复表态，假设性讨论也不等于认可。当前没有自动判定观点取代关系。
 
-[离线测试](../tests/test_dialogue_retrieval.py) 使用固定向量验证选择规则，无法衡量真实模型生成参数的准确率。
+`tests/test_dialogue_retrieval.py` 使用固定向量验证选择规则，无法衡量真实模型生成参数的准确率。

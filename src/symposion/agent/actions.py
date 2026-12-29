@@ -2,7 +2,6 @@ from dataclasses import dataclass
 
 from symposion.domain.argument import Argument, is_argument_id
 from symposion.domain.turn import Answer
-from symposion.memory.intent import EVIDENCE_SCOPES, RECALL_KINDS, TEMPORAL_INTENTS, RecallMemory
 
 
 @dataclass(frozen=True)
@@ -41,11 +40,6 @@ class StructuredAnswer(Answer):
             raise ValueError("Duplicate target references")
         object.__setattr__(self, "target_refs", refs)
         object.__setattr__(self, "endorsed_refs", self.argument.validate_endorsements(self.endorsed_refs))
-
-
-@dataclass(frozen=True)
-class AnswerFromMemory:
-    text: str
 
 
 @dataclass(frozen=True)

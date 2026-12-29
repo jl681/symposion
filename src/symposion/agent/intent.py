@@ -27,7 +27,6 @@ class DialogueSource(str, Enum):
     NONE = "none"
     CURRENT = "current"
     RECENT = "recent"
-    OLDER = "older"
 
 
 @dataclass(frozen=True)
@@ -49,9 +48,8 @@ class TaskIntent:
             raise ValueError("Only corpus-only tasks use dialogue_source=none")
         if self.task_type == TaskType.REMEMBER and self.dialogue_source != DialogueSource.CURRENT:
             raise ValueError("Remember requires the current user statement")
-        if self.task_type == TaskType.RECALL and self.dialogue_source not in (
-                DialogueSource.RECENT, DialogueSource.OLDER):
-            raise ValueError("Recall requires recent or older dialogue")
+        if self.task_type == TaskType.RECALL and self.dialogue_source != DialogueSource.RECENT:
+            raise ValueError("Recall requires recent dialogue")
 
     @staticmethod
     def schema():
@@ -90,11 +88,6 @@ def check_goal(state: "State", answer: "Answer | None" = None, *, has_history=Fa
         gaps.append("missing_statement")
     if intent.dialogue_source == DialogueSource.RECENT and not has_history:
         gaps.append("missing_history")
-    if intent.dialogue_source == DialogueSource.OLDER:
-        if state.recall_intent is None:
-            pending.append("recall_memory")
-        elif not state.recalled:
-            gaps.append("no_recalled_evidence")
     if intent.evidence_scope in (EvidenceScope.CORPUS, EvidenceScope.HYBRID):
         if not state.read_ids:
             pending.append("read_corpus")

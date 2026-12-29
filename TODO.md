@@ -1,5 +1,16 @@
 # Deferred work
 
+## 02.8 · Single Agent Memory Migration
+
+The [02.8 migration](plan.md#2026-12-29--028-single-agent-memory-migration) is complete. See [where to run the experiments](docs/agent-memory-lab.md) for commands, lesson numbers and database boundaries. Existing chat and debate databases stay in place.
+
+- [x] **02.8.1 · Baseline tag** — Verified the annotated local tag `pre-single-agent-memory-split` at `91e8ff1`, including both memory implementations and pilot datasets.
+- [x] **02.8.2 · Standalone project** — [Verified](plan.md#2026-12-29--0282-standalone-project) the local sibling `agent-memory-lab` from source and as an installed wheel. All 165 offline tests passed in both modes. Run `PYTHONPATH=src python3 -m agent_memory_lab memory-demo` from that checkout to replay M03.
+- [x] **02.8.3 · Agent runtime** — [Verified](plan.md#2026-12-29--0283-agent-runtime) independent speaker history, corpus tools and round commits without chat memory. All 36 scripted debate requests matched the tag.
+- [x] **02.8.4 · CLI and dependency cleanup** — [Verified](plan.md#2026-12-29--0284-cli-and-dependency-cleanup) the standalone wheel, all command registrations and debate recall with resume. Use `symposion chat --window-size K` for recent turns and `agent-memory-lab chat` for named sessions and semantic recall.
+- [x] **02.8.5 · Regression checks** — [Verified](plan.md#2026-12-29--0285-regression-checks) 13 scripted configurations and 17 cross-version continuations, isolation, retrieval, rollback, belief versions and the four Inspector views. [Session tests](tests/test_debate_sessions.py) now compare uninterrupted and resumed recall under two budgets.
+- [x] **02.8.6 · Documentation and handoff** — [Verified](plan.md#2026-12-29--0286-documentation-and-handoff) the [repository map](docs/architecture.md#repository-map), [CLI](docs/cli-reference.md#choose-a-command), [lessons](docs/README.md) and offline examples. The lab tracks the open chat experiments.
+
 ## 02.6.5 · Architecture Cleanup
 
 P0, 02.7 MAS Memory and 02.UI.1–9 are implemented. The [memory pilot](docs/evaluation.md#debate-memory-cost-and-effectiveness) has two fully graded speaker turns for one question. Keep the full-history default. See [plan](plan.md) for scope and checks.
@@ -8,14 +19,12 @@ P0, 02.7 MAS Memory and 02.UI.1–9 are implemented. The [memory pilot](docs/eva
 - [x] **P0 · 02.6.5.2** Shared the argument graph through domain and moved debate response rules to MAS. Verified single-agent import isolation and legacy inbox correction.
 - [x] **P0 · 02.6.5.3** Separated request building and recovery from turn execution. Verified offline request parity and retry limits.
 - [x] **P0 · 02.6.5.4** Verified [synchronous round commits](docs/45-shared-orchestration-runtime.md) and rollback for private histories and message delivery.
-- [x] **P0 · 02.6.5.5** Moved reusable capabilities into [memory](src/symposion/memory/). Verified legacy imports, SQLite session loading and cached vector reuse.
+- [x] **P0 · 02.6.5.5** Grouped the original chat memory modules and verified legacy imports, SQLite sessions and vector caching before [02.8 moved them to the lab](docs/agent-memory-lab.md#command-and-source-map).
 - [ ] **P1 · 02.6.5.6** Split tool implementations by capability.
 - [ ] **P1 · 02.6.5.7** Group evaluation modules and consolidate experiment contracts.
 - [ ] **P1 · 02.6.5.8** Separate CLI adapters and demos. See [teaching examples](#separate-teaching-examples-from-the-agent-package).
 - [ ] **P1 · 02.6.5.9** Isolate the replay UI and test offline export.
-- [ ] **P2 · 02.6.5.10** Refresh the repository map and documentation index.
-
-- [ ] **Test resource cleanup** Verify explicit cleanup of the simulated HTTP 400 response in the memory answer tests. The offline suite reported a ResourceWarning.
+- [ ] **P2 · 02.6.5.10** Recheck repository paths and lesson links after the P1 moves. The 02.8.6 handoff covers the current layout.
 
 ## Phase 01 closeout and MAS handoff
 
@@ -154,7 +163,7 @@ Fresh runs stay isolated by default. Explicit resume restores committed state. S
 
 ### Deferred · Single Agent Memory Ownership
 
-- [ ] Extend ownership to named chat sessions. Isolate users and agent profiles sharing a session name, including excerpts and cached vectors. Define migration for legacy SQLite sessions and verify chat, resume, reset and memory evaluation compatibility.
+The [lab backlog](docs/agent-memory-lab.md#lessons-and-open-work) owns the open proposal to isolate named chats, excerpts and vectors by user and profile. Existing SQLite chats have no automatic migration. MAS access checks remain in Symposion.
 
 ## 01.3.6 · Human review of retrieval evaluation
 
@@ -169,57 +178,19 @@ See the [evaluation guide](docs/07-retrieval-evaluation.md) for grading criteria
 
 - [ ] Move the scripted agent, LLM policy, retrieval and multi-turn examples into `examples/`. Remove the dependency of `agent/policy.py` on the hardcoded fixtures in `agent/demo.py`. Update CLI entry points, tests and lesson links, and verify that the examples and live commands still work.
 
-## 01.4.3–4 · Independent study of agent memory
+## Phase 01 chat experiments transferred to Agent Memory Lab
 
-- [ ] Revisit how [persistent dialogue history](docs/10-persistence.md) can support [structured philosophical memory](docs/11-structured-memory.md).
-  - What does the single SQLite `turns` table preserve, and what should be derived from it?
-  - How should the memory schema represent source, speaker, viewpoint, endorsement and later revisions?
-  - How should the extraction policy decide what to keep, skip or validate? Compare those decisions with what to retrieve for a specific question.
+The [lesson map](docs/agent-memory-lab.md#lessons-and-open-work) points to the separate checkout. Track these unresolved questions in `agent-memory-lab/TODO.md`.
 
-## 01.4.4.5 · Semantic accuracy of structured memories
+| Original work | Lab backlog section |
+| --- | --- |
+| 01.4.3–4 · Persistence, extraction and ownership | Named session ownership · Conversation history and structured memory |
+| 01.4.4.4–5 · Attribution, revision, relevance and hybrid ranking | Semantic accuracy of structured memories · Memory ranking and context selection |
+| 01.4.4.5 · Raw-turn comparisons, ablations and judge reliability | Memory ablations and grading reliability |
+| 01.4.5 · R05–R07 routing and correction trials | Routing and local setup · Reproduction notes from the 02.8.6 handoff |
+| HTTP 400 test cleanup and macOS PyTorch import crash | Reproduction notes from the 02.8.6 handoff. Keep routine checks on fixture vectors. |
 
-- [ ] Revisit cases where [validate_memory](src/symposion/memory/structured.py) accepts a verbatim excerpt that misrepresents the speaker's stance. For example, extracting “freedom means no interference” from “I do not believe freedom means no interference” can incorrectly label the claim as endorsed.
-  - Test negation, hypotheticals and reported speech against the full source turn. Track false endorsements separately from structural validation errors.
+## Shared tool reliability
 
-## 01.4.4.4–5 · Memory ranking and context selection
-
-The [cosine baseline](src/symposion/memory/retrieval.py) returns up to K results without a relevance cutoff. Agentic recall also supports explicit subject, kind, literal-term and temporal constraints. These heuristics do not establish relevance or resolve conflicting commitments.
-
-- [ ] Reduce unrelated recent context in answers. R05 sometimes mentions education even when the inheritance-tax recall is empty. Check relevance separately from recall hits.
-- [ ] Suppress unnecessary recall. In the [E5 pilot](docs/18-memory-retrieval-evaluation.md), M09 had no evidence about inheritance tax, yet T4 and T6 scored 0.87525 and 0.85138. M10 was answerable from the recent window alone, yet T2 and T1 scored 0.85014 and 0.83519. Compare a calibrated relevance cutoff with skipping retrieval when recent history suffices. Check that M09 elicits uncertainty and M10 uses T9. Track missed evidence on M01–M08.
-- [ ] Compare E5 alone with BM25 and hybrid retrieval. Test normalized weighted scores against reciprocal rank fusion (RRF).
-- [ ] Evaluate the [structured recall](docs/22-structured-retrieval-intent.md) subject and kind filters with live queries. Investigate commitment-aware ranking. Check that reported or hypothetical views do not displace the user's own position.
-- [ ] Account for revisions when ranking current views. On M02, the superseded T1 position (0.91677) outranked the current T8 position (0.90299). Top-1 missed the update. Test whether intent-aware ranking puts T8 first for M02 while retaining both T1 and T8 for M03, which asks how the view changed. Verify the final answers separately.
-- [ ] Add one signal at a time on the same queries. Track Precision@K, Recall@K, irrelevant context tokens and missed evidence before choosing a default.
-
-See [Memory Retrieval](docs/memory-retrieval.md) for ranking methods and experiments.
-
-## Investigate PyTorch import crashes in Codex on macOS
-
-Deferred. Use mock encoders for automated tests. Avoid retrying real PyTorch or E5 imports in Codex while they trigger repeated macOS crash dialogs.
-
-On 2026-12-21, Codex-launched Python 3.14.3 (ARM64, macOS 27.2.1) aborted during native library initialization. The crash report at 16:14:42 +0800 shows SIGABRT and lists libtorch_cpu.dylib. Even a standalone `import torch` failed in Codex with `bad err=11 in Xbyak::Error` and exit code 134. E5 retrieval succeeded in the user's terminal. The cause remains unknown.
-
-- [ ] Compare interpreter paths, architecture and installed torch, sentence-transformers and transformers versions in both environments using `sys.executable` and `importlib.metadata` without importing the packages.
-- [ ] Review existing Python reports in `~/Library/Logs/DiagnosticReports` alongside stderr. Check for sandbox denials at the same time and search PyTorch issues for the exact error on macOS ARM64.
-- [ ] If reproduction is necessary, coordinate a single controlled comparison with the user using the same interpreter and dependencies. Capture stderr and exit status. If only Codex fails, investigate runtime restrictions. If both fail, test one dependency change at a time in a separate virtual environment.
-- [ ] Document the confirmed trigger and verify the workaround with a minimal import followed by one E5 query in the affected environment. Preserve the working terminal setup.
-
-## Dialogue tool reliability during memory evaluation
-
-- [ ] Investigate the 21 execution failures in the first 30-case dialogue run (16 invalid repeat reads, 2 repeated searches, 3 exhausted budgets). Check the legacy evaluation path separately from agentic recovery. Investigate exhausted budgets while preserving citation validation. Compare completion rates separately from memory-only grades.
-
-## Memory ablations and grading reliability
-
-- [ ] Repeat the comparison on longer, independently reviewed dialogues. Hold retrieved quotes fixed and remove commitment, turn IDs or all metadata one at a time. Compare raw-turn retrieval separately.
-- [ ] Audit speaker attribution and rubric coverage in Judge decisions, including M06 in dialogue and M04 and M08 in memory-only. Check whether the agent uses retrieved user positions in M07 before tuning the prompt.
-
-## Routing evaluation follow-up
-
-- [x] Compared [bounded action recovery](docs/27-action-recovery.md) on R06 and R07 with V2. Completion rose from 3/6 to 6/6. Both repeated reads in R06 recovered. Calls increased from 26 to 32, including two replans. R07 did not need recovery.
-- [ ] Score current-view retrieval separately for top-1 rank, coverage within K and correct use in the answer. R07 trial 1 retrieved [1, 8] and correctly identified T8 as current despite failing the top-1 check.
-
-- [ ] Compare repeated live [routing trials](docs/23-routing-evaluation.md) before and after changing routing policy. Inspect R05 answers for unrelated recent history even when the route passes.
-- [ ] Compare [answer correction](docs/24-answer-validation.md) against the live R06 baseline (1/3 completed). Track recovery and extra calls.
-- [ ] Recheck R07 and R05 live after [mixed retrieval handling](docs/25-hybrid-retrieval.md). Compare raw scope, executed path and citation quality.
-- [ ] Evaluate task-level evidence routing separately from retrieval arguments. Separate routing decisions from output failures in evaluation metrics.
+- [ ] Exercise repeated reads, repeated searches and exhausted budgets in [the shared runtime](docs/27-action-recovery.md). Preserve citation validation and measure completions and extra calls separately. The lab owns the original 30-case dialogue benchmark and its 21 failures.
+- [x] Compared [bounded recovery](docs/27-action-recovery.md) on R06 and R07 with V2. Completion rose from 3/6 to 6/6. Both repeated reads in R06 recovered. Calls increased from 26 to 32, including two replans. R07 did not need recovery.

@@ -84,14 +84,23 @@ class ChatTests(unittest.TestCase):
         inputs = ["one", "two", "three", "/history", "/reset", "four", "five", "/exit"]
         with patch("symposion.agent.chat.setup", return_value=(self.client, self.corpus)), \
                 patch("builtins.input", side_effect=inputs), redirect_stdout(StringIO()) as log, redirect_stderr(StringIO()):
-            main(["chat", "--live", "--memory", "window", "--window-size", "1", "--trace"])
+            main(["chat", "--live", "--window-size", "1", "--trace"])
         self.assertIn("Completed turns: 3", log.getvalue())
         self.assertIn("selected: 2-2 | omitted: 1", log.getvalue())
         self.assertEqual(log.getvalue().count("Memory: window(1) | completed: 0"), 2)
         self.assertIn('Token usage: {"prompt_tokens": 42}', log.getvalue())
 
     def test_invalid_window_options(self):
-        for options in [["--window-size", "1"], ["--memory", "window", "--window-size", "0"],
-                        ["--memory", "window", "--window-size", "-1"]]:
-            with self.subTest(options=options), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                main(["chat", *options])
+        for size in ("0", "-1"):
+            with self.subTest(size=size), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                main(["chat", "--window-size", size])
+
+    def test_chat_has_no_saved_session_or_memory_commands(self):
+        with patch("symposion.agent.chat.setup", return_value=(self.client, self.corpus)), \
+                patch("sqlite3.connect", side_effect=AssertionError("Unexpected SQLite access")), \
+                patch("builtins.input", side_effect=["/memory", "/history", "/exit"]), \
+                redirect_stdout(StringIO()) as log:
+            main(["chat", "--live"])
+        self.assertIn("Unknown command", log.getvalue())
+        self.assertIn("Completed turns: 0", log.getvalue())
+        self.client.complete.assert_not_called()

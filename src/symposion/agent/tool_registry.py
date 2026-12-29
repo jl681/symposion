@@ -4,11 +4,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from dataclasses import dataclass, replace
 
-from symposion.agent.actions import (
-    EVIDENCE_SCOPES, RECALL_KINDS, TEMPORAL_INTENTS,
-    Answer, AnswerFromMemory, Read, RecallMemory, Search, StructuredAnswer,
-)
-from symposion.domain.profile import MILL_PROFILE
+from symposion.agent.actions import Answer, Read, Search, StructuredAnswer
 from symposion.agent.state import Observation, SearchObservation, State
 from symposion.knowledge.corpus import Corpus
 from symposion.knowledge.retrieval import WORD
@@ -18,8 +14,6 @@ from symposion.domain.argument import Argument, ArgumentBasis, ArgumentNode, Nod
 @dataclass(frozen=True)
 class ToolContext:
     corpus: Corpus | Mapping[str, str]
-    recall: Callable | None
-    corpus_requested: bool
 
 
 @dataclass(frozen=True)
@@ -177,21 +171,6 @@ def single_step_answer(registry, state, target_schema, *, statement=""):
     return ToolRegistry([spec])
 
 
-def _check_subject(action, profile):
-    if action.subject not in ("any", *profile.subjects):
-        raise ValueError("Invalid recall subject")
-
-
-def _decode_recall(args, retrieval, *, profile=MILL_PROFILE):
-    action = RecallMemory(**args)
-    _check_subject(action, profile)
-    return action
-
-
-def _validate_recall(state, action, context, *, profile=MILL_PROFILE):
-    _check_subject(action, profile)
-
-
 def _query_key(query):
     return frozenset(WORD.findall(query.lower()))
 
@@ -240,12 +219,6 @@ def _read(state, action, context):
     return dict(observations=(*state.observations, Observation(key, text)))
 
 
-def _recall(state, action, context):
-    if context.corpus_requested:
-        action = replace(action, evidence_scope="hybrid")
-    return dict(recall_intent=action, recalled=context.recall(action))
-
-
 def validate_citations(state, keys):
     if not keys or len(set(keys)) != len(keys):
         raise InvalidAnswer("Expected distinct, nonempty citations")
@@ -269,18 +242,6 @@ def _validate_structured_answer(state, action, context):
 def _structured_answer(state, action, context):
     _validate_structured_answer(state, action, context)
     return action
-
-
-def _conversation(state, action, context):
-    if not action.text.strip():
-        raise ValueError("Empty conversation answer")
-    return Answer("", "", action.text, ())
-
-
-def _recall_reserve(state):
-    if state.read_ids or not state.searches:
-        return 1
-    return 2 if state.unread_ids else 3
 
 
 def _search_properties(state):
@@ -348,33 +309,6 @@ def _structured_answer_properties(state):
     }
 
 
-def _recall_memory_properties(state, *, profile=MILL_PROFILE):
-    return {
-        "query": {"type": "string", "description": "Semantic topic shared by the requested memories."},
-        "evidence_scope": {"type": "string", "enum": list(EVIDENCE_SCOPES),
-                           "description": "Use dialogue for what was said, including personal views "
-                                          "on any topic. Use hybrid only if the question also needs "
-                                          f"{profile.name}'s writings, e.g. comparing views with {profile.name}."},
-        "subject": {"type": "string", "enum": ["any", *profile.subjects],
-                    "description": "Whose view, not who spoke. Use user for my views, "
-                                   f"{profile.assistant_id} for the assistant, any if unclear."},
-        "temporal_intent": {"type": "string", "enum": list(TEMPORAL_INTENTS),
-                            "description": "earliest for original, latest for current, evolution "
-                                           "for changes or before/after, relevant otherwise."},
-        "kind": {"type": "string", "enum": list(RECALL_KINDS),
-                 "description": "Restrict only for an explicit memory type. Prefer any for broad views."},
-        "required_term": {"type": "string", "description": "Literal topic required in each quote "
-                          "for a specific term, e.g. 遗产税. Otherwise use an empty string, "
-                          "especially for paraphrases and changes of view."},
-    }
-
-
-def _answer_from_memory_properties(state):
-    return {
-        "text": {"type": "string"},
-    }
-
-
 DEFAULT_TOOLS = ToolRegistry([
     ToolSpec("search", Search, "Find candidate passages using English keywords.",
              _search_properties, _search, writes=frozenset({"searches"}),
@@ -388,14 +322,6 @@ DEFAULT_TOOLS = ToolRegistry([
              "Use an empty string for clarification or application when unnecessary.",
              _answer_properties, _answer, requires=frozenset({"evidence"}),
              terminal=True, corpus_tool=True, decode=_decode_answer),
-    ToolSpec("recall_memory", RecallMemory, "Search older turns once. Use one call for both endpoints.",
-             _recall_memory_properties, _recall, requires=frozenset({"memory"}),
-             writes=frozenset({"recall_intent", "recalled"}), read_only=True, batch_safe=True,
-             reserve=_recall_reserve, decode=_decode_recall, validate=_validate_recall),
-    ToolSpec("answer_from_memory", AnswerFromMemory,
-             "Answer about dialogue only, or state missing evidence.",
-             _answer_from_memory_properties, _conversation, requires=frozenset({"dialogue"}),
-             terminal=True),
 ])
 
 STRUCTURED_ANSWER = ToolSpec(
@@ -410,14 +336,6 @@ STRUCTURED_ANSWER = ToolSpec(
 
 
 def tools_for(profile, registry=DEFAULT_TOOLS, *, structured=False):
-    """Copy tool definitions and bind recall vocabulary to the selected identity."""
-    specs = []
-    for spec in registry:
-        if structured and spec.action is Answer:
-            spec = STRUCTURED_ANSWER
-        if spec.action is RecallMemory:
-            spec = replace(spec, properties=partial(_recall_memory_properties, profile=profile),
-                           decode=partial(_decode_recall, profile=profile),
-                           validate=partial(_validate_recall, profile=profile))
-        specs.append(spec)
-    return ToolRegistry(specs)
+    """Give each speaker its own registry and the requested answer format."""
+    return ToolRegistry(STRUCTURED_ANSWER if structured and spec.action is Answer else spec
+                        for spec in registry)

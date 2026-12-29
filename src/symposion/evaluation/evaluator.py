@@ -1,4 +1,4 @@
-"""Evaluate retrieval, memory, routing and debate topologies."""
+"""Evaluate corpus retrieval, debate memory, termination and topologies."""
 
 import json
 from pathlib import Path
@@ -30,7 +30,7 @@ def evaluate(retriever, queries, labels, cutoffs):
 
 def configure(parser):
     from . import debate_memory_ablation, debate_memory_costs, debate_memory_judge, debate_memory_retrieval
-    from . import costs, extraction, memory_retrieval, memory_answers, memory_isolation, routing, termination
+    from . import memory_isolation, termination
     from . import topology, topology_budget, topology_costs, topology_dataset, topology_fixed, topology_rubric, topology_judge, topology_quality
 
     targets = parser.add_subparsers(dest="target", required=True)
@@ -43,11 +43,6 @@ def configure(parser):
     topology_costs.configure(targets.add_parser("topology-costs", help=topology_costs.__doc__))
     topology_budget.configure(targets.add_parser("topology-budget", help=topology_budget.__doc__))
     termination.configure(targets.add_parser("termination", help=termination.__doc__))
-    routing.configure(targets.add_parser("routing", help=routing.__doc__))
-    costs.configure(targets.add_parser("costs", help=costs.__doc__))
-    extraction.configure(targets.add_parser("extraction", help=extraction.__doc__))
-    memory_retrieval.configure(targets.add_parser("memory-retrieval", help=memory_retrieval.__doc__))
-    memory_answers.configure(targets.add_parser("memory-answers", help=memory_answers.__doc__))
     memory_isolation.configure(targets.add_parser("memory-isolation", help=memory_isolation.__doc__))
     debate_memory_retrieval.configure(
         targets.add_parser("debate-memory-retrieval", help=debate_memory_retrieval.__doc__))

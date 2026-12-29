@@ -1,10 +1,10 @@
 # 01.4.5.3.1 · Task Intent Schema & Goal Representation
 
-一个 Turn 有一个用户目标，可能需要多份证据。以 R07 为例，用户希望比较自己目前对限制言论的立场与 Mill 的立场，并引用原著。即使成功返回一段用户观点摘要，比较任务仍可能缺少原著依据。
+如果用户问“把我刚才的观点和 Mill 的看法对照一下，并引用他的原著”，一次 Search 只能找到书中的段落。即使最后的引用合法，回答也可能漏掉用户的观点。TaskIntent 用来描述整轮所需的证据，GoalCheck 则记录每一步还缺什么。
 
 ## 目标由哪些信息组成
 
-[State](../src/symposion/agent/state.py) 中的 question 保留用户原话，task_intent 描述本轮任务的结构。两者一起表示目标，不需要再让模型另写一份目标摘要。当前步骤手动提供意图，尚未接入分类模型。
+[State](../src/symposion/agent/state.py) 中的 question 保留用户原话。调用方可以另行提供 [TaskIntent](../src/symposion/agent/intent.py)。当前没有独立的模型分类器。
 
 ```python
 from symposion.agent.intent import TaskIntent
@@ -12,47 +12,44 @@ from symposion.agent.intent import TaskIntent
 intent = TaskIntent.from_dict({
     "task_type": "compare",
     "evidence_scope": "hybrid",
-    "dialogue_source": "older",
+    "dialogue_source": "recent",
     "needs_clarification": False,
 })
 ```
 
 | 字段 | 描述 |
 | --- | --- |
-| task_type | remember 记录新观点，recall 回顾既有对话，explain 解释，compare 比较，discuss 讨论 |
+| task_type | remember 记录新观点，recall 回顾近期对话，explain 解释，compare 比较，discuss 讨论 |
 | evidence_scope | dialogue 对话，corpus 原著，hybrid 两者都需要 |
-| dialogue_source | none 无需对话，current 当前输入，recent 当前可见的历史，older 还需要窗口外的旧记忆 |
-| needs_clarification | 是否仍需向用户澄清。当前只标记，不会自动追问 |
+| dialogue_source | none 无需对话，current 当前输入，recent 当前可见的历史 |
+| needs_clarification | 是否仍需澄清。这里只标记，不会自动追问 |
 
-dialogue_source 表示为完成任务最远需要访问哪一部分对话。比如用户在当前问题中完整陈述自己的观点并要求与 Mill 比较，可选 hybrid + current。R07 的窗口中只有 T9 的教育观点，个人立场在 T8，故需 hybrid + older。窗口扩大后同一句话可能只需 recent。
+`TaskIntent.from_dict` 校验字段组合。仅需原著的任务使用 none，remember 要求 current，recall 要求 recent。任务标签本身不会写入数据库或启用新工具。这里的 hybrid 表示需要两种证据，与 [Hybrid 辩论拓扑](47-hybrid-debate.md) 含义不同。
 
-[TaskIntent.schema()](../src/symposion/agent/intent.py) 提供 JSON Schema。from_dict 额外校验字段组合，例如 corpus 只能配 none，recall 需要 recent 或 older。TaskIntent 是不可变对象，工具不能声明写入该字段。
+## 目标与记忆检索
 
-## 与 RecallMemory 的区别
+原来的 [R07](29-single-agent-review.md) 需要寻找窗口以外的旧立场。`older` 和 `RecallMemory` 随这项实验移到 [Agent Memory Lab](agent-memory-lab.md)。Symposion 的辩论由 [MAS Runtime](../src/symposion/mas/runtime.py) 在发言前按权限和预算选择记忆。发言者仍需从自己的原著取得引用。
 
-TaskIntent 在本轮各步保持一致。RecallMemory 则在实际选择检索时才产生，携带 query、subject、temporal_intent 等参数。例如 R07 的 compare 没有规定具体查询词，也不保证模型正确使用 latest。现有 RecallMemory.evidence_scope 仍供隐式路由使用，当前没有用任务意图覆盖它。
+## 离线观察证据缺口
 
-## 离线观察三个结局
-
-在项目根目录执行以下命令，使用固定动作、示例摘录和内置语料，无需 API 或 E5。
+在 Symposion 根目录执行[示例](../examples/task_intent.py)。两次都用相同的 Search、Read 和 Answer，只改变是否有近期历史。
 
 ```sh
 PYTHONPATH=src .venv/bin/python -S examples/task_intent.py
 ```
 
-| 结局 | pending 待满足条件 | evidence_gaps 证据缺口 |
+| 观察时点 | pending 待满足条件 | evidence_gaps 证据缺口 |
 | --- | --- | --- |
-| 提前返回对话回答 | recall_memory、read_corpus、valid_citations | 空 |
-| 召回为空，已阅读和引用 | 空 | no_recalled_evidence |
-| 召回有结果，已阅读和引用 | 空 | 空 |
+| 搜索后、阅读前 | read_corpus、answer | 无历史时为 missing_history |
+| 读取原文后 | answer | 无历史时仍为 missing_history |
+| 提交合法引用后 | 空 | 有历史时为空，否则仍为 missing_history |
 
-整个过程在 [Runtime](../src/symposion/agent/runtime.py) 保留同一份意图。[build_request](../src/symposion/agent/turn_request.py) 在每次请求中附上当前检查结果。Session(agentic=True) 的 ask 方法接受 task_intent=intent 和 metrics=True，可查看最终 goal_check。下一轮需要重新指定意图。没有传入意图时沿用原请求，不会向数据库写入新的目标字段。
+[请求构造](../src/symposion/agent/turn_request.py) 在指定目标后附上检查结果。`Session(agentic=True)` 的 ask 方法接受 `task_intent=intent` 和 `metrics=True`，可查看最终 goal_check。下一轮需重新指定。
 
 ## 检查边界
 
-- pending 表示仍未观察到某项必要条件。Search 只产生候选，必须 Read 才能满足原著阅读要求。最终引用要非空、无重复且都来自本轮已读段落。
-- evidence_gaps 表示缺少可用输入。旧记忆未查时需要召回，查过为空时应承认证据不足。当前聊天层也可能将检索故障降级为空结果，需结合警告查看。空结果不能证明用户没说过某个观点。
-- 两项为空只能说明结构检查通过。它不验证摘录是否相关、立场是否最新、回答是否真的比较了双方、引用是否支持观点，或新观点是否已成功持久化。示例故意使用占位答案展示这个限制。
-- 本阶段不会根据检查结果禁止结束、改变工具权限或额外请求 LLM。后续独立评测任务分类和运行时约束。
+- pending 记录尚未满足的条件。只有 Search 结果时仍需 Read。最终引用应当非空、无重复且全部来自本轮已读段落。
+- evidence_gaps 记录缺少的输入。即使缺少近期历史，当前检查也不会阻止提交答案。
+- 两项为空只能说明观察到所需步骤和材料。示例使用占位答案，恰好说明这项检查无法判断用户观点是否相关、回答是否真的完成了比较。
 
-[单元测试](../tests/test_task_intent.py) 覆盖字段校验、目标保护、证据缺口、提前回答、调用计数和跨轮隔离。
+[单元测试](../tests/test_task_intent.py) 覆盖字段校验、目标保护、证据缺口、调用计数和跨轮隔离。

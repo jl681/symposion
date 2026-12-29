@@ -1,19 +1,21 @@
 # 01.4.4.3 · 记忆持久化与会话集成
 
-[学习目录](README.md) · [Session.ask](../src/symposion/agent/session.py) · [SessionStore](../src/symposion/memory/storage.py) · [集成测试](../tests/test_memory_integration.py)
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
+[学习目录](README.md) · Session.ask (`agent/session.py`) · `memory/storage.py` · 集成测试 (`tests/test_memory_integration.py`)
 
 ## 观察一次提交
 
-在项目根目录使用虚拟环境中的可执行文件，避免系统 Python 找不到 symposion。以下实时模式需要已配置的模型。使用新会话名可以避免混入旧对话。
+在项目根目录使用虚拟环境中的可执行文件，避免系统 Python 找不到 agent_memory_lab。以下实时模式需要已配置的模型。使用新会话名可以避免混入旧对话。
 
 ```sh
-.venv/bin/symposion chat --live --session freedom-study --structured-memory --trace
+.venv/bin/agent-memory-lab chat --live --session freedom-study --structured-memory --trace
 ```
 
 输入「我认为自由意味着不受任意干涉。假如有人主张禁止一切批评，这与我的定义冲突吗？」。等回答完成后，依次输入 /history、/memory、/exit。再执行以下命令，输入 /memory 查看恢复的记录。
 
 ```sh
-.venv/bin/symposion chat --live --session freedom-study
+.venv/bin/agent-memory-lab chat --live --session freedom-study
 ```
 
 第二次没有开启提取，仍可查看已有记录。继续提问只会新增 Turn。选项按本次启动生效，旧对话不会自动回填。省略 --session 时，记忆只存在于当前进程。

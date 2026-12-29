@@ -1,6 +1,8 @@
 # 01.4.4.4.1 · Semantic Memory Retrieval
 
-[学习目录](README.md) · [检索器](../src/symposion/memory/retrieval.py) · [编码器](../src/symposion/models/embeddings.py) · [实验](../examples/retrieve_memory.py) · [测试](../tests/test_semantic_retrieval.py)
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
+[学习目录](README.md) · `memory/retrieval.py` · `models/embeddings.py` · `examples/retrieve_memory.py` · `tests/test_semantic_retrieval.py`
 
 ## 默认模型与复现实验
 
@@ -59,7 +61,7 @@ flowchart LR
 
 ## 进阶实验 · SQLite 向量缓存
 
-[缓存实现](../src/symposion/memory/embedding_cache.py) · [存储结构](../src/symposion/memory/storage.py) · [测试](../tests/test_embedding_cache.py)
+`memory/embedding_cache.py` · `memory/storage.py` · `tests/test_embedding_cache.py`
 
 模型权重和记忆向量分开保存。前者用于把任意文本编码，后者只复用已经计算过的引文表示。默认检索示例仍只读。加 --cache 才按需填充 memory_embeddings。省略 --session 时使用四条示例和独立的 runs/retrieval-demo.sqlite3，无需提前创建聊天记录。首次运行通常新增四条向量，后续换问题时应命中四条。
 
@@ -68,7 +70,7 @@ flowchart LR
 .venv/bin/python examples/retrieve_memory.py --cache "我如何看待幸福？"
 ```
 
-指定 --session 时只读写已有会话库。若还没有 freedom 会话，先运行 `.venv/bin/symposion chat --live --session freedom --structured-memory` 并完成一次包含明确观点的问答，用 /memory 确认已提取记录后再 /exit。此步骤会调用模型 API。
+指定 --session 时只读写已有会话库。若还没有 freedom 会话，先运行 `.venv/bin/agent-memory-lab chat --live --session freedom --structured-memory` 并完成一次包含明确观点的问答，用 /memory 确认已提取记录后再 /exit。此步骤会调用模型 API。
 
 ```sh
 .venv/bin/python examples/retrieve_memory.py --session freedom --cache "我如何理解自由？"

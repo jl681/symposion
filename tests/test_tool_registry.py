@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from symposion.agent.actions import ActionBatch, AnswerFromMemory, Read, Search
+from symposion.agent.actions import ActionBatch, Answer, Read, Search
 from symposion.agent.session import Session
 from symposion.agent.execution import available_actions, compatible
 from symposion.agent.policy import ConflictingCalls, parse_action
@@ -63,9 +63,9 @@ class RegistryTests(unittest.TestCase):
         dependent = replace(LOOKUP, name="explain_term", action=ExplainTerm,
                             requires=frozenset({"result:definition"}))
         self.registry.register(dependent)
-        self.assertNotIn(ExplainTerm, available_actions(State("x"), 5, False, self.registry))
+        self.assertNotIn(ExplainTerm, available_actions(State("x"), 5, self.registry))
         state = State("x", tool_results={"definition": "LIBERTY"})
-        self.assertIn(ExplainTerm, available_actions(state, 5, False, self.registry))
+        self.assertIn(ExplainTerm, available_actions(state, 5, self.registry))
         self.assertFalse(compatible([LOOKUP, dependent]))
         with patch.object(self.corpus, "search") as search:
             with self.assertRaisesRegex(ValueError, "Unavailable"):
@@ -76,12 +76,12 @@ class RegistryTests(unittest.TestCase):
     def test_terminal_unsafe_and_overlapping_updates_cannot_batch(self):
         with self.assertRaisesRegex(ValueError, "read-only"):
             ToolRegistry([replace(LOOKUP, read_only=False)])
-        terminal = DEFAULT_TOOLS.named("answer_from_memory")
+        terminal = DEFAULT_TOOLS.named("answer")
         self.assertFalse(compatible([LOOKUP, terminal]))
         self.assertFalse(compatible([replace(LOOKUP, batch_safe=False), DEFAULT_TOOLS.named("search")]))
         self.assertFalse(compatible([LOOKUP, replace(LOOKUP, name="other", action=ExplainTerm)]))
         with self.assertRaisesRegex(ValueError, "Incompatible"):
-            run("x", lambda _: ActionBatch((LookupTerm("x"), AnswerFromMemory("x"))),
+            run("x", lambda _: ActionBatch((LookupTerm("x"), Answer("", "x", "", ("p1",)))),
                 self.corpus, 5, agentic=True, registry=self.registry)
 
     def test_non_batchable_tool_rejected_before_handler(self):

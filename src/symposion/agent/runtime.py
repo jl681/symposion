@@ -3,9 +3,8 @@
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 
-from symposion.agent.actions import Answer, AnswerFromMemory, RecallMemory
+from symposion.domain.turn import Answer
 from symposion.agent.execution import available_actions, plan
-from symposion.memory.structured import Memory
 from symposion.agent.state import Observation, State
 from symposion.agent.intent import TaskIntent
 from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidRetrieval, ToolContext
@@ -14,8 +13,7 @@ from symposion.knowledge.corpus import Corpus
 
 def run(question: str, decide: Callable[[State], object],
         corpus: Mapping[str, str] | Corpus, max_steps: int = 3, *,
-        agentic=False, recall: Callable[[RecallMemory], tuple[Memory, ...]] | None = None,
-        registry=DEFAULT_TOOLS, on_rejection=None, task_intent: TaskIntent | None = None,
+        agentic=False, registry=DEFAULT_TOOLS, on_rejection=None, task_intent: TaskIntent | None = None,
         fixed_passage_ids=()) -> tuple[State, Answer]:
     """Validate the whole decision, execute sequentially, then merge state updates."""
     observations = tuple(Observation(key, corpus.read(key).text if isinstance(corpus, Corpus) else corpus[key])
@@ -26,16 +24,14 @@ def run(question: str, decide: Callable[[State], object],
         remaining = max_steps - state.step + 1
         allowed = None
         if agentic:
-            allowed = available_actions(state, remaining, recall is not None, registry)
+            allowed = available_actions(state, remaining, registry)
             if not allowed:
                 raise RuntimeError("Insufficient steps to obtain corpus evidence")
         decision = decide(state)
         try:
             calls = plan(decision, registry, state, remaining, allowed)
-            context = ToolContext(corpus, recall, any(spec.corpus_tool for spec, _ in calls))
+            context = ToolContext(corpus)
             for spec, action in calls:
-                if not agentic and spec.action in (RecallMemory, AnswerFromMemory):
-                    raise ValueError(f"Unavailable action: {spec.name}")
                 spec.validate(state, action, context)
         except InvalidRetrieval as exc:
             if not agentic or on_rejection is None:

@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.mas.storage import DebateStore, StoredParticipant
-from symposion.memory.storage import SessionStore
 
 
 class DebateStoreTests(unittest.TestCase):
@@ -82,8 +81,12 @@ class DebateStoreTests(unittest.TestCase):
             db.execute(vector, (first, b"hash", bytes(4)))
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
-    def test_chat_and_debate_names_are_independent(self):
-        chat = SessionStore(self.path, "pain")
-        self.create(self.store)
-        chat.clear()
-        self.assertEqual(self.store.list_debates(), ("pain",))
+    def test_debate_does_not_modify_legacy_chat_rows_with_the_same_name(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("CREATE TABLE turns (session TEXT, question TEXT)")
+            db.execute("INSERT INTO turns VALUES ('pain', 'Older question')")
+        store = DebateStore(self.path, "alice")
+        self.create(store)
+        self.assertEqual(store.list_debates(), ("pain",))
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT * FROM turns").fetchall(), [("pain", "Older question")])

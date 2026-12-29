@@ -1,5 +1,7 @@
 # 01.4.4.5.1 · Memory Evaluation Dataset & Benchmark Design
 
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
 如果用户先说“任何情况下都不应限制言论”，后来接受限制直接煽动暴力的言论，Agent 只找到后一句，算成功吗？
 
 - M02 问**现在**的立场。第 8 轮已经足够。
@@ -16,11 +18,11 @@
 ## 先运行离线检查
 
 ```sh
-.venv/bin/python -m symposion.evaluation.memory_dataset
+.venv/bin/python -m agent_memory_lab.evaluation.memory_dataset
 .venv/bin/python -m unittest tests.test_memory_dataset
 ```
 
-[数据](../src/symposion/data/memory_pilot.json)包含一段原创中文合成对话，9 轮、9 条参考记忆、10 道独立探题。[加载器](../src/symposion/evaluation/memory_dataset.py)复用 validate_memory 检查逐字来源及标签合法性。它不验证语义，也不调用模型。参考标注尚未独立复核。
+`data/memory_pilot.json`包含一段原创中文合成对话，9 轮、9 条参考记忆、10 道独立探题。`evaluation/memory_dataset.py`复用 validate_memory 检查逐字来源及标签合法性。它不验证语义，也不调用模型。参考标注尚未独立复核。
 
 - turns 仅保存用户问题与助手 application，其他 Answer 字段留空。这是简化历史，不能充当原著证据。
 - memories 是离线参考答案，每轮至多标一条目标摘录。turn_id 从 1 开始，属于本地历史序号。M08 的话由助手说出，M05 的话由用户说出但观点属于朋友。

@@ -163,7 +163,7 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
             task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
             on_correction=corrected, on_rejection=rejected, reading=reading, decision=decision, revision=revision)
         if commit:
-            agent.session.commit_turn(turn, meter, trace=trace)
+            agent.session.commit_turn(turn)
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
         turn = None
         error = f"{type(exc).__name__}: {exc}"
@@ -447,9 +447,6 @@ class OrchestrationRuntime:
 
         # All speakers see the same snapshot, even when executed sequentially.
         # A failed batch remains auditable but cannot feed another round.
-        if any(agent.session.store is not None or agent.session.structured_memory
-               for agent, _ in self.agents):
-            raise RuntimeError("Round commits require in-memory sessions without extraction")
         self.failed = True
         staged = []
         # Stage traces beside the private turns, outside metrics, events and transcripts.
@@ -530,7 +527,7 @@ class OrchestrationRuntime:
             memories = self._private_memories + private
             shared_history = self._shared_memories + shared
             for (agent, _), turn in zip(self.agents, turns):
-                agent.session.commit_turn(turn, agent.model, trace=self.trace)
+                agent.session.commit_turn(turn)
             if self.checkpoint is not None:
                 self.checkpoint.commit(batch, published, beliefs, chair_plan, final,
                                        self.corpus_fingerprints, self.exchange_options, private + shared, traces)

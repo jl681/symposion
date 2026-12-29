@@ -2,11 +2,11 @@
 
 [Symposion](../README.md) · [Documentation](README.md)
 
-Start with the [CLI setup](cli-reference.md#quick-start).
+Start with the [CLI setup](cli-reference.md#quick-start). For a focused offline check, run `python -m unittest tests.test_chat tests.test_agent_profiles`.
 
 ## Lesson 1 · Single-agent execution
 
-Run `symposion demo` and `python3 -m unittest -v` with Python 3.10+.
+Run `symposion demo` with Python 3.10+.
 The offline policy handles one fixed question. It demonstrates control flow
 without a model or API key. Follow `run` from an empty state through a
 `Read` action to an observation and then an `Answer`. Try setting
@@ -44,3 +44,10 @@ new corpus, or omit the flag to use local UTF-8 files in `data/raw/mill`.
 Search with `symposion search --directory data/processed/mill "opinion"`.
 Use `--directory data/processed/mill` with the live agent to select this corpus.
 See [source formats and validation](05-ingestion.md).
+
+## Lessons 1.4.1–2 · Session history
+
+Run `symposion chat --window-size 1 --trace` and compare the two first-step requests.
+The follow-up includes the last answer but starts with no passages read.
+Try the [six-turn window exercise](09-memory.md) to see earlier turns drop out of the request.
+For saved chat history, extraction and E5, continue in [Agent Memory Lab](agent-memory-lab.md).

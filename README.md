@@ -53,6 +53,7 @@ Click the **Inference** to see how a premise supports the thesis. Follow
 | --- | --- |
 | Which passage supports this claim? | **Inspect** on a saved contribution to read its cited passages. |
 | Who saw which argument? | **Inspector → Overview** to trace deliveries by round. |
+| What did the speakers agree on? | [**Inspector → Memory → Shared**](docs/user-guide.md#shared-memory) to inspect agreements and their sources. |
 | Did a speaker change their mind? | **Arguments** to [inspect recorded revisions](docs/user-guide.md#argument-graph-and-belief-evolution) in an opted-in decentralized session. |
 | Where did the time and tokens go? | **Metrics** to compare rounds and find retries or failures. |
 
@@ -79,4 +80,5 @@ from its last completed round.
 - **Use Symposion** — [Workspace guide](docs/user-guide.md) · [CLI](docs/cli-reference.md) · [Model setup](docs/configuration.md)
 - **Build on it** — [Architecture](docs/architecture.md) · [API and event streaming](docs/api.md) · [Execution walkthrough](docs/46-debate-execution-walkthrough.md)
 - **Study the experiments** — [Research design](docs/mas-experiment.md) · [Evaluation and replay](docs/evaluation.md) · [Learning notes in Chinese](docs/README.md)
+- **Study single-agent memory** — [Agent Memory Lab](docs/agent-memory-lab.md) continues the named Mill chats and semantic recall experiments. Debate memory and replay stay in Symposion.
 - **Follow development** — [Roadmap](plan.md) · [Deferred work](TODO.md)

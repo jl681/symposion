@@ -2,7 +2,9 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.UI.9 Memory Visualization 已完成。02.UI.9.1 [记忆配置](docs/user-guide.md#memory-configuration)、02.UI.9.2 [记忆检查器](docs/user-guide.md#memory-inspector)、02.UI.9.3 [共享记忆](docs/user-guide.md#shared-memory)、02.UI.9.4 [检索追踪](docs/user-guide.md#retrieval-trace)和 02.UI.9.5 [记忆演化](docs/user-guide.md#memory-evolution)已覆盖配置、存储、使用与版本变化。02.6.4 回放、02.UI.1–8 实时工作台与 02.7 MAS Memory 已完成。[记忆评测](docs/evaluation.md#debate-memory-cost-and-effectiveness)补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.8 Single Agent Memory Migration 已完成。[交接指南](docs/agent-memory-lab.md)列出两边的命令、课程和数据边界。Symposion 保留单轮执行、进程内聊天、辩论记忆和工作台。命名聊天、结构化摘录、E5 和五项单人评测移至独立项目 `agent-memory-lab`。后续实验见 [TODO](TODO.md)。
+
+02.UI.9 Memory Visualization 已完成。02.UI.9.1 [记忆配置](docs/user-guide.md#memory-configuration)、02.UI.9.2 [记忆检查器](docs/user-guide.md#memory-inspector)、02.UI.9.3 [共享记忆](docs/user-guide.md#shared-memory)、02.UI.9.4 [检索追踪](docs/user-guide.md#retrieval-trace)和 02.UI.9.5 [记忆演化](docs/user-guide.md#memory-evolution)已覆盖配置、存储、使用与版本变化。02.6.4 回放、02.UI.1–8 实时工作台与 02.7 MAS Memory 已完成。[记忆评测](docs/evaluation.md#debate-memory-cost-and-effectiveness)补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -11,6 +13,8 @@
 - [x] [00 · MAS 架构与实验问题](docs/00-mas.md) — 协作方式容易和模型、工具差异混在一起。学习单 Agent、独立、集中式、去中心化和混合结构，建立可控比较的思路。
 
 ### 01 · Single Agent
+
+Phase 01 records the original experiments. Since [02.8](docs/agent-memory-lab.md), run the persistence, extraction, semantic recall and chat routing exercises in Agent Memory Lab. Symposion retains the [turn loop and history window](docs/single-agent-architecture.md) and shared tool policies.
 
 - [x] [01.1 · Action Loop](docs/01-agent-loop.md) — 一次生成无法根据工具结果调整。用脚本串起 State、Policy、Action 和 Observation，由 Runtime 控制执行与终止。
 - [x] [01.2 · LLM Policy](docs/02-llm-policy.md) — 脚本只能走预设路径。让模型根据 State 选择动作，解析并校验调用后交给 Runtime。
@@ -156,7 +160,7 @@
     - [ ] **02.6.5.7 · Evaluation** — Group evaluation domains and extract shared experiment contracts. Check existing reports and replay.
     - [ ] **02.6.5.8 · CLI and demos** — Separate command adapters, packaged demos and standalone examples. Verify installed commands and offline examples.
     - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
-  - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
+  - [ ] **P2 · 02.6.5.10 · Documentation** — Recheck the [repository map](docs/architecture.md#repository-map), lessons and local links after the P1 moves. The current map was refreshed in 02.8.6.
 - [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
   - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
@@ -199,6 +203,14 @@
     - [x] **02.7.5.4 · Memory-aware Blind Judge** — [Hide strategy labels](docs/evaluation.md#memory-aware-blind-judge) and assess continuity, attribution, revision, engagement, memory relevance and grounding on anchored 0–2 scales. Assign N/A locally and track rejected grades separately.
     - [x] **02.7.5.5 · Cost & Effectiveness Analysis** — [Compare paired grades and costs](docs/evaluation.md#debate-memory-cost-and-effectiveness) by speaker turn and repetition. Include failed generations, corrections, latency and cache usage. Separate judge costs and empty-recall controls.
 
+- [x] **02.8 · Single Agent Memory Migration** — Focus Symposion on debate memory while preserving the single-agent experiments for independent use.
+  - [x] **02.8.1 · Baseline tag** — Verified the annotated local Git tag `pre-single-agent-memory-split` at `91e8ff1`. Local session databases stay outside Git.
+  - [x] **02.8.2 · Standalone project** — [Verified](#2026-12-29--0282-standalone-project) the sibling project `agent-memory-lab` with structured excerpts, validation, extraction, recall intent, optional E5 retrieval, vector cache, SQLite storage, pilots, five evaluation commands, tests and lessons.
+  - [x] **02.8.3 · Agent runtime** — [Verified](#2026-12-29--0283-agent-runtime) per-speaker sessions, history selection, turn preparation and commit, and corpus tools without single-agent memory imports. MAS still supplies debate memory through its own context.
+  - [x] **02.8.4 · CLI and dependency cleanup** — [Verified](#2026-12-29--0284-cli-and-dependency-cleanup) CLI startup without chat memory imports. Removed the migrated flags, five evaluation targets, chat packages, compatibility exports, pilots and semantic extra. Kept in-process chat, debate memory, MAS evaluations and SQLite files.
+  - [x] **02.8.5 · Regression checks** — [Verified](#2026-12-29--0285-regression-checks) all four topologies against the tag, including isolation, retrieval, version changes, rollback, cross-version resume and four Memory Inspector views.
+  - [x] **02.8.6 · Documentation and handoff** — [Mapped](docs/agent-memory-lab.md) Phase 01 lessons, commands, data and open experiments to their owners. [Verified](#2026-12-29--0286-documentation-and-handoff) local links, CLI examples and offline replays.
+
 ## 支线
 
 ### 原著检索与开场质量
@@ -213,12 +225,8 @@
 - [x] **Judge evidence follow-up to 02.7.5.4** — Four paired-format requests recovered P04 full. Preserve all earlier attempts and seven grades. P03 remains ungraded.
 - [ ] **Judge diagnostics after 02.7.5.4** — Distinguish missing slots and invalid current or older references in offline tests. Store a reason code without raw model output. Keep P03 failures visible.
 - [ ] **Replication after 02.7.5.5** — Add distinct questions, repeated speaker turns and a uniform judge format. Compare first-call usage with correction costs. Review P04 attribution and evidence support separately before changing the memory default.
-- [ ] **Schema 和提取策略复习** — SQLite Turn 记录、结构化记忆和当前召回服务于不同需求。梳理来源、立场、承诺与修订字段，并区分什么值得保存和什么值得召回。
-- [ ] **Validator 的语义盲区** — 逐字摘录仍可能截掉否定、条件或转述归属。检查完整原轮次，单独统计错误归因为用户认可的案例。
-- [ ] **噪声与相关性** — E5 Top-K 可能返回无关记忆，最近历史也可能引偏回答。用 M09、M10 和 R05 比较相关性阈值、跳过召回与窗口筛选。
-- [ ] **检索与排序演进** — 单一余弦相似度难处理专名、立场和时间。比较 BM25、E5、加权融合与 RRF，逐项验证 subject、kind、commitment 和时间过滤的收益。
-- [ ] **立场演变** — 过时观点可能排名更高。用 M02 和 R07 分别验证当前观点、历史演变、多条证据覆盖和答案实际使用情况。
-- [ ] **评估可靠性** — 区分完整工具链运行失败与最终回答错误。复查重复 Search、重复 Read 和预算用尽的案例，复核 Judge 的归属与评分，扩大样本并逐项消融来源、轮次和类型信息。
+
+The [Phase 01 chat backlog](TODO.md#phase-01-chat-experiments-transferred-to-agent-memory-lab) moved to `agent-memory-lab/TODO.md` in 02.8.2–6. It covers ownership, extraction, semantic validation, ranking, stale positions, context noise, ablations, grading reliability and live routing controls. The [shared tool follow-up](TODO.md#shared-tool-reliability) stays here.
 
 ### 路由与主动澄清
 
@@ -226,12 +234,10 @@
 - [ ] **01.4.5.3.3 · Task Constraints** — 有目标描述仍可能漏掉必要证据。验证任务级约束，定义证据缺失时的报告方式。
 - [ ] **01.4.5.4 · Routing Ablation** — 独立路由会增加模型调用。固定历史、工具和预算，比较隐式与显式路由的准确率、完成率、成本和回答质量。
 - [ ] **01.4.5.5 · Active Clarification** — 歧义会改变目标，频繁追问又会打断对话。比较澄清判定和直接作答，验证用户回复后能否恢复原任务。
-- [ ] **真实路由回归** — R05、R06 和 R07 暴露过无关上下文、非法动作和混合意图问题。复跑并分开检查模型意图、执行路径、修复开销和引用。
 
 ### 工程与扩展
 
 - [ ] **示例和入口整理** — 教学脚本和核心逻辑曾互相依赖。复核示例迁移、Session 与 CLI 职责及文档链接，确保离线演示和真实入口都可用。
-- [ ] **macOS PyTorch 崩溃** — Codex 中加载原生库曾触发 SIGABRT，而用户终端可运行。先比较解释器、包版本和已有崩溃日志，需要时再做受控复现并验证修复。
 - [ ] **框架对照** — 原生实现跑通后，用同一协议对照 LangGraph 的图执行和 OpenAI Agents SDK 的委派与追踪，核验消息可见性及成本。参见 [实现参考](docs/mas-experiment.md#reading-path)。
 - [ ] **扩展角色与题目** — 两位角色只能验证最小通信结构。后续引入更多哲学家，重访 Kant、Mill 与 Aristotle 的承诺和伤害议题，并用至少四位角色测试稀疏通信。
 
@@ -512,8 +518,8 @@
 ### 2026-12-23 · 02.6.5.5 Memory organization
 
 - **Evidence** — The SQLite reader reconstructs Turn and Answer. Importing those types from the agent package loads the execution loop, which itself imports memory types.
-- **Previous plan and decision** — Revise the 02.6.5.2 decision to keep Turn with agent actions. Share Turn, Answer and AgentProfile through [domain](src/symposion/domain/). Move history, extraction, validation, recall intent, retrieval, storage and embedding cache to [memory](src/symposion/memory/) and the tool schema builder to models. Keep old imports available. Session still coordinates writes under 02.6.5.4. MAS ownership and persistence remain in 02.7.1–2.
-- **Verification** — 321 offline tests passed, including [import isolation and compatibility](tests/test_memory_package.py). A SQLite sample created before the move restored one turn and two excerpts. Both cached vectors were reused with only the query sent to the mock encoder.
+- **Previous plan and decision** — Revise the 02.6.5.2 decision to keep Turn with agent actions. Share Turn, Answer and AgentProfile through [domain](src/symposion/domain/). Move history, extraction, validation, recall intent, retrieval, storage and embedding cache to [memory](#2026-12-29--0284-cli-and-dependency-cleanup) and the tool schema builder to models. Keep old imports available. Session still coordinates writes under 02.6.5.4. MAS ownership and persistence remain in 02.7.1–2.
+- **Verification** — 321 offline tests passed, including [import isolation and compatibility](#2026-12-29--0284-cli-and-dependency-cleanup). A SQLite sample created before the move restored one turn and two excerpts. Both cached vectors were reused with only the query sent to the mock encoder.
 
 
 ### 2026-12-23 · 02.7.1 MAS memory ownership and access
@@ -559,7 +565,7 @@
 
 ### 2026-12-23 · 02.7.3 Memory extraction and updates (planned)
 
-- **Evidence** — [Single-agent storage](src/symposion/memory/storage.py) appends validated excerpts. [Debate checkpoints](src/symposion/mas/serialization.py) already preserve private readings, revisions and belief snapshots when available. A peer reading can misrepresent the speaker's actual commitment.
+- **Evidence** — [Single-agent storage](#2026-12-29--0284-cli-and-dependency-cleanup) appends validated excerpts. [Debate checkpoints](src/symposion/mas/serialization.py) already preserve private readings, revisions and belief snapshots when available. A peer reading can misrepresent the speaker's actual commitment.
 - **Previous plan and decision** — Split the single 02.7.3 item into 02.7.3.1–5. Derive queryable memories from existing structured records and preserve their access rules. Leave absent evidence unresolved. Keep single-agent extraction unchanged and defer retrieval and evaluation to 02.7.4–5.
 - **Verification criteria** — Compare model call counts with the same scripted debate. Check that a paraphrase cannot establish endorsement, a withdrawal preserves the original claim without keeping it active, and a failed or replayed round creates no extra records. Verify shared records only cite publications visible to their readers.
 
@@ -754,3 +760,46 @@
 - **Previous plan and decision** — Complete 02.UI.9 by sharing one timeline between Arguments and Inspector → Memory → Evolution. Verify the selected speaker's committed history with the 02.7.3.3 version rules and 02.7.3.5 checkpoint records. Link each decision to the effective publication and the peer trigger when present. Keep the saved format, scripted retention and full-history default unchanged.
 - **Verification criteria** — Retention preserves the version and source. Changes advance the version. Withdrawal preserves the earlier wording in history only. Respect the selected round, require separate confirmation, reject inconsistent records and preserve the chain after resume.
 - **Verification** — 487 Python tests, 18 Node tests, 389 memory isolation checks and the production build passed. Tests covered interruption, resume and mixed checkpoint formats. Desktop checks used temporary scripted revisions to verify narrowing, withdrawal, earlier cutoffs and both argument links. A phone-sized browser verified the default retention preview and navigation to the peer premise. No model calls were made.
+
+### 2026-12-29 · 02.8 Single Agent Memory Migration
+
+- **Evidence** — Debate speakers still use [Session](src/symposion/agent/session.py) and its history window. The [round runtime](src/symposion/mas/runtime.py) disallows independent chat stores and extraction so that one failed speaker can roll back the round. Shared Agent modules and CLI registration still import chat memory code.
+- **Previous plan and decision** — 02.6.5.5 grouped chat memory in Symposion. The 02.7.1 follow-up proposed extending ownership to named chats. Move that proposal and the 01.4.3–4 memory experiments to the 02.8.2 handoff. Keep 02.7 MAS Memory and 02.UI.9 in this repository. Preserve prior lessons and user databases throughout the split.
+- **Verification criteria** — For 02.8.1, verify the annotated tag resolves to `91e8ff1` and contains both implementations, tests and teaching fixtures. For 02.8.2–6, verify independent offline operation, shared runtime imports, CLI behavior, debate replay, access boundaries and documentation links.
+- **Verification** — The local tag resolves to `91e8ff1b206c18e964d4d1319e769b227ebbde53`. Its tree matches the pre-migration checkout. Both memory implementations, pilot datasets, evaluation modules, tests, lessons and Inspector components are present. The tag excludes `data/sessions/`. Only 02.8.1 is complete.
+
+### 2026-12-29 · 02.8.2 Standalone Project
+
+- **Evidence** — The tagged chat implementation uses the turn runtime, provider adapters and Mill corpus alongside `memory/`. The mocked routing test also assumed a locally processed corpus, which a fresh checkout lacks.
+- **Previous plan and decision** — Preserve the 02.8.1 baseline and prove standalone use before 02.8.3. Copy the single-agent path into the sibling Git repository `agent-memory-lab` with its own CLI, synthetic pilots and `data/sessions/agent-memory-lab.sqlite3` for new named chats. Use bundled passages for the mocked routing test. Keep the original source, sessions and MAS runtime intact.
+- **Affected features** — 02.8.2 carries over 01.4.3–4 and the 01.4.5 routing exercises. The destination's `docs/migration.md` records the interface mapping. Named chat ownership and the Phase 01 follow-ups remain open in its `TODO.md`. Symposion cleanup and the final handoff remain in 02.8.3–6.
+- **Verification criteria and results** — 165 tests passed against both the source and an installed wheel in environments without Symposion, PyTorch or sentence-transformers. The offline replay restored nine turns, retrieved T1 and T8 for M03 and reused all five eligible excerpt vectors on the second lookup. Scripted chat, retrieval input validation and routing previews worked outside the checkout. These checks used fixture vectors and model responses. Live providers and E5 inference were not exercised.
+
+### 2026-12-29 · 02.8.3 Agent Runtime
+
+- **Evidence** — Every debate speaker used a session with optional chat storage and extraction. The orchestrator checked those settings before each round and passed a model to commit a turn. The chat CLI, routing evaluation and memory answer evaluation also called that runtime directly.
+- **Previous plan and decision** — Keep CLI retirement in 02.8.4. Move window selection to `agent.history` and make `Session.commit_turn(turn)` append only an accepted turn. Keep the shared tool registry focused on search, read and answer. Isolate chat storage, extraction, recall tools and prompts in `legacy_chat` until those command paths retire. The shared task schema now accepts current and recent dialogue sources alongside `none`. Older chat retrieval lives in the standalone project.
+- **Affected features** — 02.8.3 preserves the private turn and public round boundaries from 02.6.5.4, moves the history selector from 02.6.5.5, and keeps 02.7.3–4 under MAS control. The original Phase 01 commands still use the temporary adapter. Remove it with those registrations in 02.8.4. The full baseline comparison remains in 02.8.5.
+- **Verification criteria and results** — 490 offline tests passed, including an independent two-speaker opening without chat memory or embedding imports, windowed preparation, commit, rollback and resume. All 389 memory isolation checks passed across four topologies. The 36 model requests from two scripted three-round decentralized debates (plain and structured) matched `pre-single-agent-memory-split` exactly. Both updated examples ran offline. No live provider or embedding inference was used.
+
+### 2026-12-29 · 02.8.4 CLI and Dependency Cleanup
+
+- **Evidence** — Registering the old evaluation commands loaded chat retrieval and the E5 adapter during CLI startup. Both topology costs and debate memory costs still use the validation and aggregation helpers in `evaluation.costs`. The three experiment groups also remain in use by the debate ablation.
+- **Previous plan and decision** — Retire the 02.8.3 bridge and the migrated command paths. Keep [basic chat](docs/cli-reference.md#multi-turn-chat) in memory with all turns by default or `--window-size K` for a shorter request. Move named chats, extraction, semantic recall, on-demand routing and their pilots out of Symposion. Remove the semantic extra and preserve the shared cost helpers, UI extra, debate memory modes, session options and databases.
+- **Affected features** — The 02.6.5.5 chat modules and tests are available at `pre-single-agent-memory-split` and continue in `agent-memory-lab` under `src/agent_memory_lab/memory/` and `tests/`. Use `agent-memory-lab chat` for the previous chat flags. Run `extraction`, `memory-retrieval`, `memory-answers`, `routing` and `costs` under `agent-memory-lab evaluate`. The 02.6 and 02.7.5 evaluations remain in Symposion. The complete topology comparison and lesson handoff stay in 02.8.5–6.
+- **Verification criteria and results** — 391 Symposion tests and 165 tests in a separate copy of the lab passed offline. A clean wheel installation with only Symposion registered 14 commands and 15 evaluation targets, ran chat, passed 389 isolation checks and ran all 16 debate retrieval probes. Resuming a scripted three-round decentralized debate with recall produced a byte-identical six-message transcript. The original SQLite files retained their file IDs, sizes and modification times. No live requests or model downloads were used.
+
+### 2026-12-29 · 02.8.5 Regression Checks
+
+- **Evidence** — A saved transcript can replay correctly even if a resumed speaker receives different evidence. The first two rounds fit a one-round history window at answer time. Round 3 is the first chance for an older reading to be included or excluded by the character budget.
+- **Previous plan and decision** — Keep the 02.8.5 baseline comparison and extend [the session tests](tests/test_debate_sessions.py) to interrupt after round 2. Compare both speakers' four Inspector views with uninterrupted controls at rounds 2 and 3. Verify the same third-ranked reading fits at 2,048 characters and is excluded at 100. The regression test runs without Git history.
+- **Affected features** — 02.7.2–5, 02.UI.9.2–5 and 02.8.3–5. The migration preserves the existing [retrieval limitations](docs/evaluation.md#pilot-results), including D10's unrelated price match. The ranking follow-up stays open.
+- **Baseline comparison** — Ran the scripted Epictetus and Epicurus debate under `pre-single-agent-memory-split` (`91e8ff1`) and the working tree. Tested full, window and recall on all four topologies, plus the 100-character recall case. Used matched rounds for independent, centralized and hybrid, and three rounds with belief revision for decentralized. Ignoring generated debate IDs and timing fields, all 180 speaker step requests, 60 turns, 64 memory records, retrieval decisions and transcripts matched. All 17 continuations from tagged checkpoints matched uninterrupted runs. The 43 completed session replays reproduced their own exports byte for byte.
+- **Verification** — 392 Python tests, 18 frontend tests and the frontend build passed. The 389 isolation checks and 16 retrieval probes matched the tag row for row at the tested settings. Complete evidence coverage was 11/13 at 2,048 characters and 9/13 at 400. Checked 48 Inspector snapshots across speakers, rounds, budgets and views against the tag. The browser opened a tagged session, hid private results on scope changes and followed a round 3 retention trigger to the peer's round 2 premise. Used temporary databases and scripted responses only.
+
+### 2026-12-29 · 02.8.6 Documentation and Handoff
+
+- **Evidence** — After 02.8.4–5, the old chat diagram still presented SQLite and E5 as part of Symposion. A local scan found 48 distinct broken file or heading references across the documentation, including removed modules and missing presentation files. The standalone checkout has no configured remote.
+- **Previous plan and decision** — Finish the 02.8.2 handoff while preserving lesson numbers, historical pilot results and the baseline tag. The [guide](docs/agent-memory-lab.md) maps commands and database locations using checkout-relative instructions. The [architecture](docs/architecture.md) and [lesson index](docs/README.md) separate the current speaker loop and MAS round commit from the lab's named chat experiments. Keep 02.6.5.10 for checking links after future P1 moves.
+- **Affected features** — 01.4.1–2 and the shared execution rules remain here. 01.4.3–4, the 01.4.5 chat pilots, 01.6 examples and the 02.7.1 named chat proposal continue in Agent Memory Lab. Its TODO records the remaining R06, HTTP 400 and encoder investigations. Symposion retains shared tool reliability, 02.7 debate memory and 02.UI.9. This closes 02.8 without migrating user data.
+- **Verification criteria and results** — Check links in both checkouts and the lab's lesson and module paths. Parse documented CLI arguments without sending requests. Replay both projects offline. Symposion ran both chat turns, all four matched topologies and the recall demo. A completed Hybrid session replayed byte for byte from a temporary database. All 389 isolation checks passed and the 16 retrieval probes ran. The lab restored nine turns, found T1 and T8 for M03, reused five cached vectors and previewed R05 and R07. All 58 selected Symposion tests and 165 lab tests passed. No live providers or E5 inference were used.

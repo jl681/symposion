@@ -7,17 +7,22 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from symposion.mas.storage import DebateStore
 from symposion.paths import PACKAGE
+from symposion.web.sessions import belief_history, inspect_memory, inspect_retrieval, inspect_shared_memory
 
 
 INTERRUPT = """
 import os
+import sys
 from symposion.cli import main
 from symposion.mas.checkpoint import RoundCheckpoint
+stop_after = int(sys.argv.pop(1))
 commit = RoundCheckpoint.commit
-def interrupt(self, *args, **kwargs):
-    commit(self, *args, **kwargs)
-    os._exit(42)
+def interrupt(self, batch, *args, **kwargs):
+    commit(self, batch, *args, **kwargs)
+    if batch.contexts[0].round_id == stop_after:
+        os._exit(42)
 RoundCheckpoint.commit = interrupt
 main()
 """
@@ -29,8 +34,9 @@ class DebateSessionCLI(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.db = Path(directory.name) / "sessions.sqlite3"
 
-    def cli(self, *args, status=0, interrupt=False):
-        entry = ("-c", INTERRUPT) if interrupt else ("-m", "symposion")
+    def cli(self, *args, status=0, interrupt_after=None):
+        entry = (("-c", INTERRUPT, str(interrupt_after)) if interrupt_after is not None
+                 else ("-m", "symposion"))
         result = subprocess.run(
             [sys.executable, "-B", "-S", *entry, "debate", "--session-db", self.db, *args],
             cwd=PACKAGE.parent, text=True, capture_output=True, timeout=15)
@@ -52,7 +58,7 @@ class DebateSessionCLI(unittest.TestCase):
                     options = ["--structured-arguments", "--peer-understanding", "--dialogue-acts",
                                "--belief-revision", "--dynamic-termination"]
                 self.cli("--session", topology, "--topology", topology, *options,
-                         interrupt=True, status=42)
+                         interrupt_after=1, status=42)
                 opening = self.memories(topology)
                 expected = {"independent": 0, "centralized": 2, "hybrid": 2, "decentralized": 4}
                 self.assertEqual(len(opening), expected[topology])
@@ -78,6 +84,42 @@ class DebateSessionCLI(unittest.TestCase):
                 self.assertEqual(replay.read_bytes(), transcript.read_bytes())
                 self.assertEqual(self.memories(topology), committed)
 
+    def test_memory_views_match_uninterrupted_debate_after_round_two_restart(self):
+        store = DebateStore(self.db, "local")
+
+        def views(name, round_id, speaker):
+            args = store, store.load(name).debate_id, round_id, speaker
+            return dict(shared=inspect_shared_memory(*args), private=inspect_memory(*args),
+                        retrieval=inspect_retrieval(*args), evolution=belief_history(*args))
+
+        for limit, outcome in ((2048, "included"), (100, "budget")):
+            options = ("--topology", "decentralized", "--structured-arguments", "--peer-understanding",
+                       "--dialogue-acts", "--belief-revision", "--memory", "recall",
+                       "--window-size", "1", "--max-memory-chars", str(limit))
+            control, restarted = f"control-{limit}", f"restart-{limit}"
+            self.cli("--session", control, *options)
+            self.cli("--session", restarted, *options, interrupt_after=2, status=42)
+            before = {speaker: views(restarted, 2, speaker) for speaker in ("epictetus", "epicurus")}
+            self.cli("--resume", restarted)
+            for speaker, prefix in before.items():
+                with self.subTest(limit=limit, speaker=speaker):
+                    self.assertEqual(prefix, views(control, 2, speaker))
+                    self.assertEqual(views(restarted, 2, speaker), prefix)
+                    self.assertFalse(prefix["retrieval"]["recall_ran"])
+                    final = views(restarted, 3, speaker)
+                    self.assertEqual(final, views(control, 3, speaker))
+                    self.assertEqual([r["round_id"] for r in final["shared"]["records"]
+                                      if r["kind"] == "agreement"], [2])
+                    self.assertEqual([e["version"] for e in final["evolution"]], [1, 1, 1])
+                    self.assertCountEqual([r["kind"] for r in final["private"]["records"]],
+                                          ["belief", "peer_reading", "peer_reading"])
+                    trace = final["retrieval"]
+                    self.assertTrue(trace["recall_ran"])
+                    self.assertEqual(trace["memory_chars"] > 0, outcome == "included")
+                    # The same older reading ranks behind two items already in the window.
+                    third, = [item for item in trace["candidates"] if item["rank"] == 3]
+                    self.assertEqual((third["kind"], third["outcome"]), ("peer_reading", outcome))
+
     def test_conflicts_and_unknown_names(self):
         self.assertIn("No saved debates", self.cli("--list-sessions").stdout)
         self.cli("--resume", "missing", status=2)
@@ -100,7 +142,7 @@ class DebateSessionCLI(unittest.TestCase):
         self.cli("--session", "budget", "--topology", "decentralized", "--structured-arguments",
                  "--peer-understanding", "--dialogue-acts", "--belief-revision",
                  "--memory", "recall", "--memory-top-k", "1", "--max-memory-chars", "1024",
-                 interrupt=True, status=42)
+                 interrupt_after=1, status=42)
         for flag, value in (("--memory", "full"), ("--window-size", "2"),
                             ("--max-memory-chars", "1025"), ("--memory-top-k", "2")):
             with self.subTest(flag=flag):
@@ -125,7 +167,7 @@ class DebateSessionCLI(unittest.TestCase):
 
     def test_legacy_session_without_memory_options_keeps_full_history(self):
         self.cli("--session", "old", "--topology", "decentralized", "--structured-arguments",
-                 interrupt=True, status=42)
+                 interrupt_after=1, status=42)
         with closing(sqlite3.connect(self.db)) as db, db:
             config = json.loads(db.execute("SELECT config FROM debates").fetchone()[0])
             for key in ("memory", "window_size", "memory_top_k", "max_memory_chars"):
@@ -137,7 +179,7 @@ class DebateSessionCLI(unittest.TestCase):
         self.assertIn("Round 3 | reply", result.stdout)
 
     def test_live_continuation_requires_explicit_flag(self):
-        self.cli("--session", "live", "--topology", "hybrid", interrupt=True, status=42)
+        self.cli("--session", "live", "--topology", "hybrid", interrupt_after=1, status=42)
         with closing(sqlite3.connect(self.db)) as db, db:
             config = json.loads(db.execute("SELECT config FROM debates").fetchone()[0])
             config["live"] = True

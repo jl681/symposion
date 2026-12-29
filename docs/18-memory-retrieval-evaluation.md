@@ -1,5 +1,7 @@
 # 01.4.4.5.3 · Memory Retrieval Evaluation
 
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
 给定同一道探题，排序器能把所需的原文排到前 K 条吗？本节只看检索结果。模型是否读懂假设和否定，留到回答评测。
 
 ## 两组输入
@@ -9,18 +11,18 @@ A 组使用[试验集](16-memory-evaluation.md)的参考记忆。B 组读取[提
 先检查输入，不加载模型。
 
 ```sh
-symposion evaluate memory-retrieval --check-only --extracted runs/extraction-pilot/per_turn.jsonl
+agent-memory-lab evaluate memory-retrieval --check-only --extracted runs/extraction-pilot/per_turn.jsonl
 ```
 
 再在能正常运行 E5 的终端执行。省略 --extracted 可单独测 A 组。默认 K=2，可用 --top-k 1 再跑一次并指定新的输出目录。
 
 ```sh
-symposion evaluate memory-retrieval \
+agent-memory-lab evaluate memory-retrieval \
   --extracted runs/extraction-pilot/per_turn.jsonl \
   --output runs/memory-retrieval-k2
 ```
 
-[评测器](../src/symposion/evaluation/memory_retrieval.py)复用聊天的 retrieve_memories。两组共享本次进程里的问题向量和原文向量，不访问聊天数据库，不调用 DeepSeek。same_ranker_inputs 表示按顺序输入 E5 的原文列表相同。当前模型只编码 quote，所以仅改变 kind 不会改变相似度。若原文相同但轮次来源不同，评分仍可能不同。
+评测器 (`evaluation/memory_retrieval.py`)复用聊天的 retrieve_memories。两组共享本次进程里的问题向量和原文向量，不访问聊天数据库，不调用 DeepSeek。same_ranker_inputs 表示按顺序输入 E5 的原文列表相同。当前模型只编码 quote，所以仅改变 kind 不会改变相似度。若原文相同但轮次来源不同，评分仍可能不同。
 
 ## 怎么读分数
 

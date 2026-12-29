@@ -4,7 +4,7 @@
 
 [Architecture](architecture.md) · [Single-agent architecture](single-agent-architecture.md) · [Multi-agent architecture](multi-agent-architecture.md)
 
-[Memory design and evolution](memory-evolution.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md)
+[Memory design and evolution](memory-evolution.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md) · [Agent Memory Lab](agent-memory-lab.md)
 
 ## Symposion 学习笔记
 
@@ -12,9 +12,9 @@
 
 想从用户提问一路跟到两位哲学家回应，可以先读[项目执行流程总览](46-debate-execution-walkthrough.md)。
 
-演示 Phase 01 时，用浏览器打开 [Single Agent 英文脑图](single-agent.html)。沿 01–05 横向讲解，点击下方的 [Knowledge corpus](single-agent.html#corpus) 或 [Structured memory](single-agent.html#memory) 展开检索分支。用 **Show limits** 显示当前分支的局限，用 **Present** 全屏展示。HTML 可单独下载，离线使用。
+## Symposion · Agent runtime
 
-复习时可查看 [R07 逐步讲解](single-agent-guide.html)、[PDF 讲义](single-agent.pdf) 和 [Single Agent 总结](29-single-agent-review.md)。
+Use `symposion chat --trace` for the [two-turn example](single-agent-architecture.md). Lessons 24 and 27 explain recovery in the speaker runtime. Their original routing benchmarks now run in Agent Memory Lab.
 
 | 章节 | 自测 |
 | --- | --- |
@@ -29,27 +29,15 @@
 | [01.3.6 · Retrieval Evaluation](07-retrieval-evaluation.md) | 为什么池内 Recall 无法代表全库召回率？ |
 | [01.4.1 · 多轮对话](08-multi-turn.md) | 哪些信息跨轮保留，哪些权限需要重新获得？ |
 | [01.4.2 · 短期记忆与上下文管理](09-memory.md) | 为什么 /history 有六轮，模型却只能看到三轮历史？ |
-| [01.4.3 · 持久化记忆](10-persistence.md) | 为什么恢复完整会话后仍可只发送最近三轮？ |
-| [01.4.4.1 · 结构化哲学记忆与校验](11-structured-memory.md) | 为什么逐字引用也会记错用户的立场？ |
-| [01.4.4.2 · LLM 记忆提取](12-memory-extraction.md) | 为什么一次工具调用可以返回零条记忆？ |
-| [01.4.4.3 · 记忆持久化与会话集成](13-memory-persistence.md) | 为什么 Turn 和 Memory 分两次提交？ |
-| [01.4.4.4.1 · 语义记忆检索](14-semantic-retrieval.md) | 为什么相似度 0.94 的记忆仍可能排在最后？ |
-| [专题 · Agent Memory Retrieval 调研](memory-retrieval.md) | 谁决定何时检索？混合召回与混合访问有什么区别？ |
-| [01.4.4.4.5 · Context Injection](15-context-injection.md) | 为什么一次检索可以支持一轮内的多次决策？ |
-| [01.4.4.5.1 · Memory Evaluation 试验集](16-memory-evaluation.md) | 同一段历史，为什么问当前观点与观点变化需要不同的证据？ |
-| [01.4.4.5.2 · Extraction Evaluation](17-extraction-evaluation.md) | 如何区分漏提、截断和观点标签错误？ |
-| [01.4.4.5.3 · Memory Retrieval Evaluation](18-memory-retrieval-evaluation.md) | 为什么全部证据都找齐时 Precision@2 也只有 56.25%？ |
-| [01.4.4.5.4 · End-to-End Memory Evaluation](19-memory-answers.md) | 找齐证据后，模型是否仍然会复述旧观点？ |
-| [01.4.4.5.5 · 运行指标与成本分析](20-cost-analysis.md) | 为什么短窗口有时反而消耗更多 Token？ |
-| [01.4.5.1–2 · 隐式路由与工具选择](21-agentic-routing.md) | 谁决定本轮要不要回忆、查原著或直接回答？ |
-| [01.4.5.2.1 · Structured Retrieval Intent](22-structured-retrieval-intent.md) | 如何把“谁的观点、哪个时期”转换为检索约束？ |
-| [01.4.5.2.2 · Routing Evaluation](23-routing-evaluation.md) | 如何区分选错工具、召回错误和回答失败？ |
 | [01.4.5.2.3 · Output Validation & Self-Correction](24-answer-validation.md) | 如何在不重复检索的情况下修正无效回答？ |
-| [01.4.5.2.4 · Multiple Tool Call Handling](25-hybrid-retrieval.md) | 同一步提出两种证据请求时，如何执行并计算预算？ |
 | [01.4.5.2.5 · Tool Registry & Generic Execution Policy](26-tool-registry.md) | 新工具如何声明依赖、结果和批量执行能力？ |
 | [01.4.5.2.6 · Action Validation & Recovery](27-action-recovery.md) | 非法检索动作如何在同一步重新决策？ |
 | [01.4.5.3.1 · Task Intent Schema & Goal Representation](28-task-intent.md) | 如何判断一轮回答还缺少哪些证据？ |
-| [01.6 · Single Agent 总结](29-single-agent-review.md) | 为什么一次比较用了四次模型决策、六个动作？如何判断任务完成了？ |
+
+## Symposion · Multi-agent debates
+
+| 章节 | 自测 |
+| --- | --- |
 | [02.1.1 · Agent Abstraction & Profile](30-agent-profile.md) | 如何共享 Runtime，同时隔离身份、记忆与证据？ |
 | [02.1.2 · 哲学家语料库](31-philosopher-corpora.md) | 为什么短摘录与完整节段需要不同的引用 ID？ |
 | [02.1.3 · 独立开场与调度](32-independent-openings.md) | 顺序执行时，怎样保证后发言者看不到前一份回答？ |
@@ -76,5 +64,35 @@
 | [02.6.3.2 · Fixed Opening & Evidence](54-fixed-opening-evidence.md) | 如何跨拓扑复用一对开场和各自的原文，同时隔离收件箱和盲评？ |
 | [02.6.3.3 · Communication Ablation](55-communication-ablation.md) | 共享一次主持指派后，怎样分别比较全文可见性与自主选题？ |
 | [02.6.3.4 · Equal Budget Evaluation](56-equal-budget.md) | 每场可用的 token 相同时，哪些辩论能交付，哪些成绩可以比较？ |
+
+| [02.7 · MAS memory](memory-evolution.md#remembering-a-debate) | Which records belong to each speaker, and who can see a shared issue? |
+| [02.7.2 · Checkpoints](multi-agent-architecture.md#6-what-survives-a-failed-round) | What happens when only one speaker succeeds? |
+| [02.7.3–4 · Memory updates and retrieval](memory-evolution.md#retrieving-debate-memories) | Which older records enter the next answer and why? |
+| [02.7.5 · Memory evaluation](evaluation.md#debate-memory-retrieval) | How do we separate a missed record from a packing or attribution error? |
+| [02.UI.9 · Memory Inspector](user-guide.md#memory-inspector) | What changed between the context selected before the answer and the committed round? |
+
+## Phase 01 memory lab
+
+[Agent Memory Lab](agent-memory-lab.md) maintains the runnable lessons, fixtures and research backlog in a separate checkout. The notes below preserve the original experiments. Use the same filenames in the lab's `docs/` directory for clickable source and test links. The lab's version of lessons 24 and 26–28 also covers chat-specific tools.
+
+| 章节 | 自测 |
+| --- | --- |
+| [01.4.3 · 持久化记忆](10-persistence.md) | 为什么恢复完整会话后仍可只发送最近三轮？ |
+| [01.4.4.1 · 结构化哲学记忆与校验](11-structured-memory.md) | 为什么逐字引用也会记错用户的立场？ |
+| [01.4.4.2 · LLM 记忆提取](12-memory-extraction.md) | 为什么一次工具调用可以返回零条记忆？ |
+| [01.4.4.3 · 记忆持久化与会话集成](13-memory-persistence.md) | 为什么 Turn 和 Memory 分两次提交？ |
+| [01.4.4.4.1 · 语义记忆检索](14-semantic-retrieval.md) | 为什么相似度 0.94 的记忆仍可能排在最后？ |
+| [专题 · Agent Memory Retrieval 调研](memory-retrieval.md) | 谁决定何时检索？混合召回与混合访问有什么区别？ |
+| [01.4.4.4.5 · Context Injection](15-context-injection.md) | 为什么一次检索可以支持一轮内的多次决策？ |
+| [01.4.4.5.1 · Memory Evaluation 试验集](16-memory-evaluation.md) | 同一段历史，为什么问当前观点与观点变化需要不同的证据？ |
+| [01.4.4.5.2 · Extraction Evaluation](17-extraction-evaluation.md) | 如何区分漏提、截断和观点标签错误？ |
+| [01.4.4.5.3 · Memory Retrieval Evaluation](18-memory-retrieval-evaluation.md) | 为什么全部证据都找齐时 Precision@2 也只有 56.25%？ |
+| [01.4.4.5.4 · End-to-End Memory Evaluation](19-memory-answers.md) | 找齐证据后，模型是否仍然会复述旧观点？ |
+| [01.4.4.5.5 · 运行指标与成本分析](20-cost-analysis.md) | 为什么短窗口有时反而消耗更多 Token？ |
+| [01.4.5.1–2 · 隐式路由与工具选择](21-agentic-routing.md) | 谁决定本轮要不要回忆、查原著或直接回答？ |
+| [01.4.5.2.1 · Structured Retrieval Intent](22-structured-retrieval-intent.md) | 如何把“谁的观点、哪个时期”转换为检索约束？ |
+| [01.4.5.2.2 · Routing Evaluation](23-routing-evaluation.md) | 如何区分选错工具、召回错误和回答失败？ |
+| [01.4.5.2.4 · Multiple Tool Call Handling](25-hybrid-retrieval.md) | 同一步提出两种证据请求时，如何执行并计算预算？ |
+| [01.6 · Single Agent 总结](29-single-agent-review.md) | 为什么一次比较用了四次模型决策、六个动作？如何判断任务完成了？ |
 
 实验背景见[多 Agent 实验设计](mas-experiment.md)。暂缓事项见 [TODO](../TODO.md)。

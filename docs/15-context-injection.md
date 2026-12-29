@@ -1,13 +1,15 @@
 # 01.4.4.4.5 · Context Injection
 
-[学习目录](README.md) · [检索器](14-semantic-retrieval.md) · [会话](../src/symposion/agent/session.py) · [请求构建](../src/symposion/agent/turn_request.py) · [集成测试](../tests/test_context_injection.py)
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
+[学习目录](README.md) · [检索器](14-semantic-retrieval.md) · 会话 (`agent/session.py`) · 请求构建 (`agent/turn_request.py`) · 集成测试 (`tests/test_context_injection.py`)
 
 ## 先观察第三轮
 
 在项目根目录运行。需要 [E5 依赖](14-semantic-retrieval.md) 和可用的对话模型。使用新会话名可以排除旧数据干扰。实时调用可能产生费用。
 
 ~~~sh
-.venv/bin/symposion chat --live --session recall-study \
+.venv/bin/agent-memory-lab chat --live --session recall-study \
     --structured-memory --memory window --window-size 1 --recall 2 --trace
 ~~~
 

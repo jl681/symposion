@@ -1,33 +1,30 @@
 # Architecture
 
-[Symposion](../README.md) · [Documentation](README.md)
+[Symposion](../README.md) · [Documentation](README.md) · [CLI reference](cli-reference.md)
 
-The browser subscribes to [runtime events](api.md) and reads saved rounds through FastAPI. The orchestrator routes messages between speakers according to the selected topology. Each speaker runs its own retrieval loop against its own corpus. SQLite checkpoints preserve completed rounds for replay and recovery.
+Symposion runs a debate in **rounds**. Each speaker prepares a **turn** from the same round boundary. The speaker's own session supplies conversation history, the topology controls peer messages, and the speaker's books supply citations. The orchestrator publishes the round only after all contributions pass validation.
 
-Start with [single-agent chat](single-agent-architecture.md) to see how one speaker uses books and conversation history. The [multi-agent architecture](multi-agent-architecture.md) follows two speakers through a debate, from the first question to a saved round.
-
-[Memory design and evolution](memory-evolution.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) · [Experiment design](mas-experiment.md)
+[One speaker](single-agent-architecture.md) · [Two speakers and a Chair](multi-agent-architecture.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) · [Experiment design](mas-experiment.md)
 
 ## Repository map
 
-| Location | Responsibility |
-| --- | --- |
-| `src/symposion/agent/{runtime,state,actions}.py` | State, actions and the execution loop |
-| `src/symposion/agent/policy.py`, `src/symposion/models/client.py` | Response parsing and provider adapters |
-| `src/symposion/agent/tool_registry.py`, `src/symposion/agent/execution.py` | [Tool registration, availability and batch rules](26-tool-registry.md) |
-| `src/symposion/agent/dialogue.py` | Turn execution, model decisions and answer validation |
-| `src/symposion/agent/turn_request.py` | Step-specific messages, evidence and tool schemas |
-| `src/symposion/agent/recovery.py` | Retrieval feedback, conflicting calls and answer correction requests |
-| `src/symposion/agent/session.py` | Coordinates history, recall and writes for one conversation |
-| `src/symposion/domain/` | Shared profiles, answers, completed turns and argument graphs |
-| `src/symposion/memory/{history,extraction,structured}.py` | History windows, candidate extraction and source validation |
-| `src/symposion/memory/{intent,retrieval}.py` | Recall constraints and semantic ranking |
-| `src/symposion/memory/{storage,embedding_cache}.py` | SQLite chat sessions, validated excerpts and cached vectors |
-| `src/symposion/knowledge/corpus.py`, `src/symposion/knowledge/retrieval.py` | Corpus access and BM25 ranking |
-| `src/symposion/knowledge/ingestion.py`, `src/symposion/knowledge/import_mill.py` | Full books and the chapter-only teaching exercise |
-| `data/` | [Corpus inputs, fixtures and rebuild instructions](../data/README.md) |
-| `frontend/src/` | React workspace, event stream and inspectors |
-| `src/symposion/web/` | FastAPI, session snapshots and event delivery |
-| `src/symposion/mas/` | Debate orchestration, speaker execution and checkpoints |
-| `tests/` | Offline unittest suite |
-| `docs/` | Lessons and experiment design |
+Follow a question from the top row. All Python package paths below are under [src/symposion/](../src/symposion/).
+
+| Step | Entry points | Responsibility |
+| --- | --- | --- |
+| Start a debate | [CLI](../src/symposion/cli.py) → [debate command](../src/symposion/mas/debate.py) or [React workspace](../frontend/src/) → [FastAPI](../src/symposion/web/api.py) → [web sessions](../src/symposion/web/sessions.py) | Both call [execute_debate](../src/symposion/mas/runner.py). The browser follows [runtime events](api.md). |
+| Prepare a round | [OrchestrationRuntime](../src/symposion/mas/runtime.py), [messages](../src/symposion/mas/messages.py), [AgentContext](../src/symposion/mas/context.py) | Route published messages and any Chair assignments to each eligible recipient before speakers run. |
+| Prepare one turn | [PhilosopherAgent](../src/symposion/agent/philosopher.py), [Session](../src/symposion/agent/session.py), [history](../src/symposion/agent/history.py) | Bind the speaker's profile and corpus. Select a snapshot of its completed turns. |
+| Request a decision | [dialogue](../src/symposion/agent/dialogue.py), [request builder](../src/symposion/agent/turn_request.py), [provider](../src/symposion/models/client.py), [policy](../src/symposion/agent/policy.py) | Present the visible evidence and legal tools. Decode the proposed action. |
+| Execute actions | [runtime](../src/symposion/agent/runtime.py), [registry](../src/symposion/agent/tool_registry.py), [execution rules](../src/symposion/agent/execution.py), [recovery](../src/symposion/agent/recovery.py) | Check prerequisites, update [turn state](../src/symposion/agent/state.py) and validate citations. |
+| Find a passage | [Corpus](../src/symposion/knowledge/corpus.py), [BM25](../src/symposion/knowledge/retrieval.py), [data and import guide](../data/README.md) | Rank each author's JSONL passages and read a discovered passage by ID. |
+| Commit the round | [Domain records](../src/symposion/domain/), [checkpoint](../src/symposion/mas/checkpoint.py), [store](../src/symposion/mas/storage.py), [restoration](../src/symposion/mas/restoration.py) | Accept turns and publish messages together. Named debates save the round in SQLite and can resume from the last commit. |
+| Measure outcomes | [Evaluation](../src/symposion/evaluation/), [tests](../tests/), [examples](../examples/) | Compare [topologies, evidence, memory and cost](evaluation.md) and replay fixed scenarios. |
+
+## Where memory enters the loop
+
+**Write after a successful round.** MAS derives [private readings and beliefs](../src/symposion/mas/private_memory.py) and [shared issues and agreements](../src/symposion/mas/shared_memory.py) from decisions and publications. The [memory checkpoint](../src/symposion/mas/memory_checkpoint.py) joins these records to the round transaction. A failed speaker or checkpoint leaves both private histories at the last successful round.
+
+**Read before the next answer.** Full authorized history is the default. In [recall mode](cli-reference.md#debate-memory), MAS checks [ownership](../src/symposion/mas/ownership.py) and [scope](../src/symposion/mas/retrieval.py), [ranks](../src/symposion/mas/ranking.py) older records and [packs](../src/symposion/mas/context_budget.py) the speaker's view. The view travels through AgentContext into the [answer request](../src/symposion/mas/response.py). A memory can explain why a peer changed position. A citation still requires primary text.
+
+**Outside a debate.** [Mill chat](cli-reference.md#multi-turn-chat) uses the same turn loop and keeps history in process. [Agent Memory Lab](agent-memory-lab.md) owns the separate named chat, extraction and embedding experiments. See [how memory evolved](memory-evolution.md) for the design trade-offs.

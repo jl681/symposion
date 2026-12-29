@@ -6,15 +6,16 @@ Run commands from the repository root. See [model configuration](configuration.m
 
 ## Quick start
 
-Use Python 3.10+ from the repository root. The offline demo and tests use
-only the standard library and three bundled passages.
+Use Python 3.10+ from the repository root. The scripted chat and debate use
+bundled passages. Install the [UI extra](../README.md#quick-start) for the web
+workspace and its API tests.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-python -m unittest -v
-symposion run
+symposion chat --trace
+symposion debate --metrics
 ```
 
 Alternatively, install with `uv pip install -e .`. Run `symposion --help`
@@ -22,9 +23,21 @@ or `python -m symposion --help` to list commands. Editable installs resolve
 the local .env and working data relative to the checkout. Wheel installs
 use the current directory for those files.
 
+## Choose a command
+
+| Goal | Commands under `symposion` |
+| --- | --- |
+| Follow a debate or open the browser workspace | [`debate`](#debate-options), [`serve`](user-guide.md#browser-workspace) |
+| Study one speaker | [`demo`, `policy`, `run`](single-agent-exercises.md), [`chat`](#multi-turn-chat) |
+| Prepare and inspect primary texts | [`ingest`](05-ingestion.md), [`import-chapter`, `search`, `read`](03-knowledge-retrieval.md), [`import-classics`](31-philosopher-corpora.md) |
+| Review retrieval labels or measure results | [`annotate`](07-retrieval-evaluation.md), [`evaluate`](evaluation.md), [`ui` for offline replay](evaluation.md) |
+
+The [Agent Memory Lab guide](agent-memory-lab.md#command-and-source-map) maps the old named chat options and five single-agent evaluations to the separate project.
+
 ## Debate options
 
-The CLI runs Mill with BM25 retrieval and checked passage IDs.
+The scripted debate pairs Epictetus and Epicurus. Each speaker retrieves
+passages from one author's corpus and must cite passages read in that turn.
 The [agent API](30-agent-profile.md) binds a profile to a corpus and a private
 in-memory session. Epictetus and Epicurus have [offline excerpts](31-philosopher-corpora.md).
 
@@ -93,7 +106,7 @@ Exit status 1 means a check failed. Inspect `failures` for the phase, round, act
 
 ### Debate memory retrieval evaluation
 
-Run the [offline retrieval pilot](evaluation.md#debate-memory-retrieval) to compare ranked history with the evidence in the speaker's first answer request. The single-agent command `evaluate memory-retrieval` uses a separate chat dataset.
+Run the [offline retrieval pilot](evaluation.md#debate-memory-retrieval) to compare ranked history with the evidence in the speaker's first answer request. For the separate Mill chat dataset, use [`agent-memory-lab evaluate memory-retrieval`](agent-memory-lab.md#try-both-offline).
 
 ```sh
 symposion evaluate debate-memory-retrieval --output runs/debate-memory-retrieval-01
@@ -192,49 +205,24 @@ path for every export.
 
 ## Multi-turn chat
 
-Run `symposion chat --trace` for an offline two-turn replay or
-`symposion chat --live` for interactive dialogue after configuring a model.
-Use `/history`, `/reset` and `/exit`. By default each live turn sends all previous
-turns to the provider on up to six calls and requires fresh evidence.
-Use `symposion chat --live --memory window --window-size 3 --trace` to send only
-the last three completed turns (window default 5). `/history` retains all turns
-until reset or the end of an unnamed session. Trace prints request contents and any reported token usage.
-See [context selection](09-memory.md).
+Run `symposion chat --trace` for a scripted two-turn replay. For an interactive
+conversation about Mill, configure a model and run the following command.
 
-By default [chat](08-multi-turn.md) is in memory only. Run
-`symposion chat --live --session freedom` again to resume a named conversation.
-Named sessions store plaintext questions and answers in `data/sessions/chat.sqlite3`.
-Use `/reset` and confirm with `yes` to clear the current named conversation.
-The session name alone selects the history, even if you change providers or corpora.
-See [persistent memory](10-persistence.md).
+```sh
+symposion chat --live --window-size 3 --metrics
+```
 
-Add `--structured-memory` to live chat for one extra model call per completed
-turn. Use `/memory` to inspect validated excerpts. Named sessions save them in
-the same plaintext database and `/reset` clears both turns and excerpts.
-Older turns are not backfilled. Recall is opt-in. With the semantic dependencies installed, run
-`symposion chat --live --session freedom --memory window --window-size 3 --recall 2`
-to send up to two older excerpts alongside the last three turns on each model
-step. Named sessions cache embeddings in SQLite. Add `--structured-memory` to
-also extract new memories. See [context injection](15-context-injection.md).
-See [memory persistence](13-memory-persistence.md).
+Each turn retrieves fresh corpus evidence. By default each request includes all
+completed turns. With `--window-size 3`, only the last three are sent. Use
+`/history` to inspect all completed turns, `/reset` to clear them and `/exit`
+to quit. Chat history lasts for the current process.
 
-Try [semantic memory retrieval](14-semantic-retrieval.md) separately with
-`.venv/bin/python examples/retrieve_memory.py` after installing the optional
-dependencies with `.venv/bin/python -m pip install -e '.[semantic]'`.
-The first run downloads multilingual-e5-small. Embedding inference runs locally.
-
-## On-demand conversation tools
-
-Use `symposion chat --live --agentic` to let the model choose between answering
-from dialogue and researching Mill. Add `--memory window --window-size 1 --recall 2`
-to offer one optional search of older structured memories per turn. Without
-`--agentic`, recall remains automatic. See [routing and tool selection](21-agentic-routing.md).
+Named chat sessions, structured extraction, semantic recall and conversation
+routing moved to [`agent-memory-lab chat`](agent-memory-lab.md). Existing
+`data/sessions/chat.sqlite3` files stay in place. [Debate memory](#debate-memory)
+and [debate sessions](#named-debate-sessions) remain available through `symposion debate`.
 
 ## Runtime metrics
 
 Use `symposion chat --live --metrics` for per-turn model usage on stderr.
-Run `symposion evaluate costs runs/memory-only` or
-`symposion evaluate costs runs/memory-answers` to analyze saved cases offline.
-See [measurement scope and optional rates](20-cost-analysis.md).
-
-See [evaluation commands](evaluation.md) for quality and cost comparisons.
+See [evaluation commands](evaluation.md) for debate quality and cost comparisons.

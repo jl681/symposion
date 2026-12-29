@@ -14,6 +14,8 @@ R06 和 R07 在 V2 共执行六次，其中三次因 Read 参数不合法而终�
 
 若直接回答，整轮共有 4 次 LLM 调用和 3 个执行动作。被拒的决策消耗推理费用，State、观察记录和剩余动作预算保持不变。即便下一次决策成功，同一 Turn 后续也没有第二次检索恢复机会。
 
+在当前 Symposion 辩论中，已持有原文又触发 repeated_read 时，[TurnRecovery](../src/symposion/agent/recovery.py) 会把这次重新决策限制为 Answer。上表展示的是 Phase 01 路由实验的处理方式。
+
 ## 职责边界
 
 - [Tool Registry](../src/symposion/agent/tool_registry.py) 将可恢复的问题标记为 InvalidRetrieval。repeated_read 是已读，undiscovered_read 是未被本轮搜索发现，unavailable_read 是已有候选但当前不能 Read。重复搜索和不含英文检索词的查询分别为 repeated_search 和 invalid_query。
@@ -23,8 +25,10 @@ R06 和 R07 在 V2 共执行六次，其中三次因 Read 参数不合法而终�
 
 ## 验证 V2 的失败案例
 
+Run this paid benchmark from [Agent Memory Lab](agent-memory-lab.md#command-and-source-map) with a configured provider and corpus.
+
 ```sh
-symposion evaluate routing --live --provider deepseek --model deepseek-flash \
+agent-memory-lab evaluate routing --live --provider deepseek --model deepseek-flash \
   --probes R06 R07 --repeat 3 --output runs/routing-recovery
 ```
 

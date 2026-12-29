@@ -1,6 +1,8 @@
 # 01.4.4 · 结构化哲学记忆
 
-[学习目录](README.md) · [上一节](10-persistence.md) · [Session](../src/symposion/agent/session.py) · [SQLite](../src/symposion/memory/storage.py) · [上下文](../src/symposion/agent/turn_request.py)
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
+[学习目录](README.md) · [上一节](10-persistence.md) · `agent/session.py` · `memory/storage.py` · `agent/turn_request.py`
 
 01.4.4.1 已实现离线数据结构与校验。[01.4.4.2](12-memory-extraction.md) 已增加独立提取器。[01.4.4.3](13-memory-persistence.md) 已接入会话和 SQLite。[上下文注入](15-context-injection.md)提供可选的自动检索。
 
@@ -44,12 +46,12 @@
 
 ### 从候选记录到 Memory
 
-对照 [structured.py](../src/symposion/memory/structured.py) 和 [测试](../tests/test_structured_memory.py)。在已安装项目的 Python 环境中运行以下示例。
+对照 `memory/structured.py` 和 `tests/test_structured_memory.py`。在已安装项目的 Python 环境中运行以下示例。
 
 ~~~python
-from symposion.agent.actions import Answer
-from symposion.domain.turn import Turn
-from symposion.memory.structured import MemoryCandidate, validate_memory
+from agent_memory_lab.agent.actions import Answer
+from agent_memory_lab.domain.turn import Turn
+from agent_memory_lab.memory.structured import MemoryCandidate, validate_memory
 
 turn = Turn(
     "我把自由定义为不受干涉，但我还没决定是否接受这个定义。",

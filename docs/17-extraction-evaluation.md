@@ -1,19 +1,21 @@
 # 01.4.4.5.2 · Memory Extraction Evaluation
 
+> Phase 01 · Run this lesson in [Agent Memory Lab](agent-memory-lab.md). Module paths start at `src/agent_memory_lab/`.
+
 [上一节](16-memory-evaluation.md)的 10 道探题用来测读取和回答。这里评估写入质量，单位是 9 个历史 Turn。每次只发送一个完整 Turn，参考记忆、后续对话和评分规则都留在本地。
 
 ## 运行
 
 ```sh
 .venv/bin/python -m unittest tests.test_extraction_evaluation
-symposion evaluate extraction --live --output runs/extraction-pilot
+agent-memory-lab evaluate extraction --live --output runs/extraction-pilot
 ```
 
 第一条用模拟数据离线检查评分器。第二条按项目 .env 设置调用 DeepSeek，完整运行需要 9 次模型请求，可能产生费用。可用 --model 覆盖模型。输出目录必须尚不存在。省略 --output 时仅打印摘要和逐轮状态。网络或工具格式错误会终止本次评测，不生成完整报告，也不记为模型漏提。重新运行会从第一轮开始。
 
 ## 阅读报告
 
-[评分代码](../src/symposion/evaluation/extraction.py)调用现有 extract_memories，再按聊天流程逐条 validate_memory 并去重。结果不写入聊天数据库，也不加载 E5。
+`evaluation/extraction.py`调用现有 extract_memories，再按聊天流程逐条 validate_memory 并去重。结果不写入聊天数据库，也不加载 E5。
 
 先看 summary.json，再查 per_turn.jsonl 的 reference、accepted、rejected 和 label_errors。先对齐同一轮、同一来源字段和完全一致的原文，再比较 subject、commitment、kind。
 

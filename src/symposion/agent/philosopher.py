@@ -21,8 +21,6 @@ class PhilosopherAgent:
     corpus: Corpus
     model: ModelClient
     window_size: int | None = None
-    structured_memory: bool = False
-    recall: int = 0
     registry: InitVar[ToolRegistry | None] = None
     session: Session = field(init=False, repr=False)
 
@@ -30,10 +28,7 @@ class PhilosopherAgent:
         validate_corpus(self.profile, self.corpus)
         if self.window_size is not None and self.window_size < 1:
             raise ValueError("Expected a positive window size")
-        if self.recall < 0 or (self.recall and not self.window_size):
-            raise ValueError("Recall requires a history window and a nonnegative count")
-        session = Session(profile=self.profile, agentic=True, registry=registry, window_size=self.window_size,
-                          structured_memory=self.structured_memory, recall=self.recall)
+        session = Session(profile=self.profile, agentic=True, registry=registry, window_size=self.window_size)
         object.__setattr__(self, "session", session)
 
     def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, script=None, inbox=(),

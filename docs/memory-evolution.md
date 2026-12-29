@@ -6,6 +6,8 @@
 
 All three questions use the same history. Each needs a different selection of evidence. A debate adds a fourth question. If one speaker describes another speaker’s view, **whose position should change in memory?**
 
+**Where to run these examples.** The chat studies below follow the original Phase 01 experiments, now in [Agent Memory Lab](agent-memory-lab.md). Symposion keeps the in-process [history window](09-memory.md). For the current MAS implementation, start at [Remembering a debate](#remembering-a-debate).
+
 | Review path | Questions to revisit |
 | --- | --- |
 | [Writing a memory](#writing-a-memory) | [1. Why these fields?](#1-why-does-a-philosophy-agent-need-these-fields) · [Why use an LLM?](#why-use-an-llm-for-extraction-what-if-we-skip-it) · [2. What does Python enforce?](#2-what-does-python-enforce) |
@@ -23,13 +25,13 @@ All three questions use the same history. Each needs a different selection of ev
 | --- | --- | --- |
 | A follow-up like “How does my view compare with Mill’s?” has no referent in an isolated request. | [01.4.1 · Session and Turn](08-multi-turn.md) keep completed question–answer pairs. Each turn starts with fresh execution state and a fresh action budget. | Sending every turn repeatedly increases input cost as the conversation grows. |
 | Every tool decision resends the history, including unrelated exchanges. | [01.4.2 · Sliding window](09-memory.md) selects the last N complete turns once at the beginning of a turn. Full history remains available as a baseline. | An early definition can disappear from the model’s view while still being present in history. |
-| Restarting the process loses an in-memory session. | [01.4.3 · SQLite persistence](10-persistence.md) saves named sessions in `data/sessions/chat.sqlite3`. Reopening one restores its turns and lets the session choose a window again. | Restoring the transcript gives us the words. We still need to decide which words express the user’s position. |
+| Restarting the process loses an in-memory session. | [01.4.3 · SQLite persistence](10-persistence.md) originally used `data/sessions/chat.sqlite3`. New named chats in the lab use `data/sessions/agent-memory-lab.sqlite3`. Reopening one restores its turns and lets the session choose a window again. | Restoring the transcript gives us the words. We still need to decide which words express the user’s position. |
 
 **History** records completed turns. **State** tracks the active turn, including searches, reads and the current step. **Context** is what the model receives on one call. It also includes instructions and available tools. Changing the window alters visibility without deleting history.
 
 ### 1. Why does a philosophy agent need these fields?
 
-Consider three statements from the [memory pilot](../src/symposion/data/memory_pilot.json), translated here.
+Consider three statements from the [memory pilot](16-memory-evaluation.md), translated here.
 
 | Turn | The user said | What a future answer must preserve |
 | --- | --- | --- |
@@ -63,9 +65,9 @@ A keyword rule can find “ban.” The harder task is to preserve who supports t
 | Generate labels alongside the answer | While composing the reply | Saves a call but couples answer generation and memory formatting. A change to either task can affect the other. |
 | Extract with an LLM | Once per completed turn when structured memory is enabled | Reusable labels and shorter excerpts are possible. A missed qualifier or incorrect label can affect many later answers. |
 
-Symposion keeps the original turn and runs [extraction](12-memory-extraction.md) separately. This costs an extra model call and adds latency, but the answer survives an extraction failure. A new extractor can revisit the original evidence. The extractor sees one turn, so an isolated “I take that back” gives it too little information to identify an earlier claim safely.
+Agent Memory Lab keeps the original turn and runs [extraction](12-memory-extraction.md) separately. This costs an extra model call and adds latency, but the answer survives an extraction failure. A new extractor can revisit the original evidence. The extractor sees one turn, so an isolated “I take that back” gives it too little information to identify an earlier claim safely.
 
-In current chat, switching extraction off still saves the complete turn in a named session. Recall can find previously saved excerpts. It cannot search a new raw turn once it leaves the window unless an excerpt was saved. Raw-turn retrieval is an alternative design to test.
+In the lab, switching extraction off still saves the complete turn in a named session. Recall can find previously saved excerpts. It cannot search a new raw turn once it leaves the window unless an excerpt was saved. Raw-turn retrieval is an alternative design to test.
 
 ### 2. What does Python enforce?
 
@@ -73,11 +75,11 @@ The LLM proposes candidates. The runtime decides whether they can be stored.
 
 | Check | Enforced behavior |
 | --- | --- |
-| [Response format](../src/symposion/memory/extraction.py) | Require one complete `record_memories` call containing a list. Each entry must have exactly the five candidate fields, all strings. An empty list is valid. Malformed structure rejects the batch. |
-| [Provenance](../src/symposion/memory/structured.py) | The application supplies a positive turn ID. Each quote must be a nonempty, continuous, verbatim substring of `question`, `interpretation`, `application` or `clarification`, as declared. |
-| [Labels](../src/symposion/memory/structured.py) | Check the profile’s subjects and the allowed kinds and commitments. A user position must come from the question. An open question cannot establish endorsement. |
-| [Session](../src/symposion/agent/session.py) | Skip individual candidates that fail validation and deduplicate accepted ones. For an agentic conversation-only answer, extract only from the user’s new text so the assistant’s recap cannot become fresh evidence. |
-| [Storage](../src/symposion/memory/storage.py) | Save the completed turn first. Link excerpts to it and prevent identical records within that turn. Keep the same words across different turns so timing remains available. |
+| [Response format](12-memory-extraction.md) | Require one complete `record_memories` call containing a list. Each entry must have exactly the five candidate fields, all strings. An empty list is valid. Malformed structure rejects the batch. |
+| [Provenance](11-structured-memory.md) | The application supplies a positive turn ID. Each quote must be a nonempty, continuous, verbatim substring of `question`, `interpretation`, `application` or `clarification`, as declared. |
+| [Labels](11-structured-memory.md) | Check the profile’s subjects and the allowed kinds and commitments. A user position must come from the question. An open question cannot establish endorsement. |
+| [Lab session](13-memory-persistence.md) | Skip individual candidates that fail validation and deduplicate accepted ones. For an agentic conversation-only answer, extract only from the user’s new text so the assistant’s recap cannot become fresh evidence. |
+| [Storage](10-persistence.md) | Save the completed turn first. Link excerpts to it and prevent identical records within that turn. Keep the same words across different turns so timing remains available. |
 
 **Where validation stops.** “I support the ban” is a verbatim substring of “Suppose I support the ban.” A substring check can pass even when the excerpt drops the condition. Preserving the condition is an instruction to the model, and its success needs a semantic test.
 
@@ -85,7 +87,7 @@ The LLM proposes candidates. The runtime decides whether they can be stored.
 
 ### 3. Do embeddings depend on structured memory?
 
-In Symposion, yes. E5 encodes the excerpt’s **quote**. It could also encode raw turns in a different design. Here the three tables in the named chat database serve different purposes.
+In the lab’s semantic retrieval experiment, yes. E5 encodes the excerpt’s **quote**. It could also encode raw turns in a different design. Here the three tables in the named chat database serve different purposes.
 
 | Table | Written when | What can be recovered from it? |
 | --- | --- | --- |
@@ -95,7 +97,7 @@ In Symposion, yes. E5 encodes the excerpt’s **quote**. It could also encode ra
 
 ![A completed turn is saved first. A later request filters older excerpts, uses cached or newly computed E5 vectors, and returns selected quotes to the model.](diagrams/memory-lifecycle.svg)
 
-The [cache](../src/symposion/memory/embedding_cache.py) checks the memory ID, encoder version and quote hash. A new encoder can rebuild the vectors without reinterpreting the conversation. The query is encoded afresh. Caching saves encoding work, while ranking still compares the query with every eligible vector.
+The [cache](14-semantic-retrieval.md) checks the memory ID, encoder version and quote hash. A new encoder can rebuild the vectors without reinterpreting the conversation. The query is encoded afresh. Caching saves encoding work, while ranking still compares the query with every eligible vector.
 
 ### 4. How does an intent become a search?
 
@@ -120,7 +122,7 @@ This [retrieval policy](22-structured-retrieval-intent.md) addresses a failure o
 | “Why does Mill defend free discussion?” | Primary sources. | Search the corpus with BM25, read passages and cite them. |
 | “Compare my current position with Mill’s.” | A user statement and primary sources. | Combine recall with search and read. |
 
-Early recall fetched excerpts before the model made its first decision. [Agentic routing](21-agentic-routing.md) lets the model choose whether to recall once during a turn. The tool arguments specify how. Ordinary chat can make both choices in one model response. The [TaskIntent schema](28-task-intent.md) also allows explicit goals and evidence checks without requiring a separate classifier.
+Early recall fetched excerpts before the model made its first decision. [Agentic routing](21-agentic-routing.md) lets the model choose whether to recall once during a turn. The tool arguments specify how. The lab’s agentic chat can make both choices in one model response. The [TaskIntent schema](28-task-intent.md) also allows explicit goals and evidence checks without requiring a separate classifier.
 
 The distinction matters when there are no hits. In chat, a question about the user’s inheritance-tax proposal led to searches of Mill’s books. Those books could never establish what the user had said. A dialogue-only recall before any corpus search now limits the next action to a conversation answer, even with zero hits. A wrong initial route can still bypass that protection.
 
@@ -136,7 +138,7 @@ The pilot used one synthetic nine-turn conversation. Check each stage independen
 | [Use](19-memory-answers.md) | In the memory-only test, the judge passed full history on 10/10 questions, a one-turn window on 3/10 and the window plus recall on 9/10. | Older excerpts helped on this sample. The sole recall failure, M08, warrants review because the judge rejected the assistant identifier even though the answer quoted the definition. |
 | [Cost](20-cost-analysis.md) | Answer generation used 4,950 input tokens with full history and 2,617 with recall, about 47% fewer. | This comparison excludes extraction, retrieval and judging. In the tool-enabled run, 21 of 30 attempts failed during execution, making the successful subset misleading. |
 
-**Would raw-turn retrieval work just as well?** All nine reference quotes occupied their entire source field. This pilot gives little evidence about selecting one important clause from a long exchange. The [open comparison](../TODO.md#memory-ablations-and-grading-reliability) is to retrieve raw turns, extracted quotes alone, and the same quotes with metadata. Keep the questions, recent window and answering model fixed. Include long turns with mixed speakers, negation and explicit revisions. Measure attribution errors and end-to-end cost alongside answer quality.
+**Would raw-turn retrieval work just as well?** All nine reference quotes occupied their entire source field. This pilot gives little evidence about selecting one important clause from a long exchange. The [open comparison](agent-memory-lab.md#lessons-and-open-work) is to retrieve raw turns, extracted quotes alone, and the same quotes with metadata. Keep the questions, recent window and answering model fixed. Include long turns with mixed speakers, negation and explicit revisions. Measure attribution errors and end-to-end cost alongside answer quality.
 
 ## Remembering a debate
 
@@ -212,7 +214,7 @@ The writer must have received the opening before forming the reading. Epicurus c
 
 ### Why does extraction need no extra model call in a debate?
 
-In chat the extractor interprets free-form dialogue. In a structured debate, earlier steps have already produced typed records. The [private memory extractor](../src/symposion/mas/private_memory.py) uses those records when the corresponding features are enabled.
+In Agent Memory Lab the extractor interprets free-form dialogue. In a structured debate, earlier steps have already produced typed records. The [private memory extractor](../src/symposion/mas/private_memory.py) uses those records when the corresponding features are enabled.
 
 | Input | What the speaker keeps | What the extractor checks |
 | --- | --- | --- |
@@ -265,7 +267,7 @@ Each speaker supplies `endorsed_refs` in the existing structured answer. It sele
 
 ## Saving a round
 
-**Why do chat and debate use different commit boundaries?** In chat, a valid answer remains useful if optional extraction fails. In debate, saving just one side of a failed round would give that speaker knowledge the other lacks on retry.
+**Why do chat and debate use different commit boundaries?** In the lab, a valid chat answer remains useful if optional extraction fails. In debate, saving just one side of a failed round would give that speaker knowledge the other lacks on retry.
 
 ![Both proposed turns start from one committed snapshot. If either fails, the runtime discards the proposals. A complete saved round commits all records together.](diagrams/round-checkpoint.svg)
 

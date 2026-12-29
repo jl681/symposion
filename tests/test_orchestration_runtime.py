@@ -128,14 +128,15 @@ class OrchestrationTests(unittest.TestCase):
         self.assertEqual(runtime.next_round, 2)
         self.assertTrue(runtime.failed)
 
-    def test_round_rejects_nontransactional_side_effects_before_execution(self):
-        for option in ({"store": Mock()}, {"structured_memory": True}):
-            runtime = self.runtime()
-            with self.subTest(option=option), patch.multiple(runtime.agents[1][0].session, **option):
-                with self.assertRaisesRegex(RuntimeError, "in-memory"):
-                    runtime.run_round("opening", recipients=self.routes)
-            self.assertFalse(runtime.failed)
-        self.client.complete.assert_not_called()
+    def test_round_sessions_have_no_chat_side_effects(self):
+        runtime = self.runtime()
+        for agent, _ in runtime.agents:
+            for name in ("store", "structured_memory", "recall", "memories", "_encoder"):
+                self.assertFalse(hasattr(agent.session, name))
+            self.assertEqual([tool.name for tool in agent.session.registry], ["search", "read", "answer"])
+        self.client.complete.side_effect = opening(self.a, 1) + opening(self.b, 1)
+        self.assertTrue(runtime.run_round("opening", recipients=self.routes).complete)
+        self.assertEqual(self.client.complete.call_count, 6)
 
     def test_independent_results_are_private(self):
         runtime = self.runtime("independent")
