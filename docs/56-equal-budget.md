@@ -1,6 +1,6 @@
 # 02.6.3.4 · Equal Budget Evaluation
 
-[通信消融](55-communication-ablation.md) · [用量计量](../src/symposion/instrumentation.py) · [批量运行](../src/symposion/evaluation/topology.py) · [预算报告](../src/symposion/evaluation/topology_budget.py)
+[通信消融](55-communication-ablation.md) · [用量计量](../src/symposion/instrumentation.py) · [批量运行](../src/symposion/evaluation/topology/pilot.py) · [预算报告](../src/symposion/evaluation/topology/budget.py)
 
 ## 研究问题
 
@@ -51,7 +51,7 @@ deepseek-v4-pro 对 12 份去重开场和 34 份有效回应给出 46 项发言�
 
 ## 复现
 
-历史回放只读原始记录和评分。以下命令首次运行时使用新的输出目录。
+历史回放只读[通信消融](55-communication-ablation.md)的记录和评分。只看预算覆盖率时可同时省略 `--dataset` 和 `--judge`。以下命令首次运行时使用新的输出目录。
 
 ```sh
 symposion evaluate topology-budget --run runs/topology-ablation-01 \
@@ -59,22 +59,34 @@ symposion evaluate topology-budget --run runs/topology-ablation-01 \
   --judge runs/ablation-judge-01 --output runs/budget-replay-01
 ```
 
-真实复测沿用冻结输入。运行前去掉 --live 可预览剩余额度。含 --live 的两条命令会消耗 API 额度。中断后对相应命令添加 --resume，保持原目录与预算。已记录的超限场次不会重新生成。不同题次可并行，同一题次的四种策略保持原定顺序。
+真实复测沿用冻结输入。去掉 `--live` 可预览剩余额度。含 `--live` 的两条命令会消耗 API 额度。中断后对相应命令添加 `--resume`，保持原目录与预算。已记录的超限场次不会重新生成。不同题次可并行，同一题次的四种策略保持原定顺序。
 
 ```sh
 symposion evaluate topology --fixed-inputs runs/topology-fixed-01 \
   --communication-ablation --token-budget 40000 --workers 6 \
   --provider deepseek --model deepseek-flash --live --output runs/topology-budget-01
+```
 
+离线构建这批回答的盲评样本。
+
+```sh
 symposion evaluate topology-dataset --run runs/topology-budget-01 \
   --output runs/budget-dataset-01
+```
 
+如需比较质量，单独运行付费盲评。
+
+```sh
 symposion evaluate topology-judge --dataset runs/budget-dataset-01 \
   --judge-model deepseek-v4-pro --live --workers 8 --output runs/budget-judge-01
+```
 
+离线复核逐次扣减结果。此处额度已经记录在本批配置中，省略 `--budgets`。
+
+```sh
 symposion evaluate topology-budget --run runs/topology-budget-01 \
   --dataset runs/budget-dataset-01 --judge runs/budget-judge-01 \
   --output runs/budget-analysis-01
 ```
 
-预算分析的 summary.json 按额度列出完成率、超额用量、四组对照与两两分差。trials.jsonl 逐场列出历史开场用量、独立运行用量与新增用量。使用同样的 --run、--dataset 和 --judge 运行 topology-costs 可查看逐次调用和评分成本，运行 topology-quality 可追踪未完成场次内的单条回应。
+预算分析的 summary.json 按额度列出完成率、超额用量、四组对照与两两分差。trials.jsonl 逐场列出历史开场用量、独立运行用量与新增用量。使用同样的 `--run`、`--dataset` 和 `--judge` 运行 [topology-costs](53-topology-costs.md) 可查看各阶段用量和评分成本，运行 [topology-quality](52-quality-improvement.md) 可追踪未完成场次内的单条回应。

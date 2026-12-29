@@ -11,29 +11,31 @@ from symposion.agent.actions import Answer, StructuredAnswer
 from symposion.agent.intent import TaskIntent
 from symposion.agent.philosopher import PhilosopherAgent
 from symposion.domain.profile import AgentProfile
-from symposion.agent.tool_registry import ToolRegistry, tools_for
+from symposion.agent.tools import ToolRegistry, tools_for
 from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
-from symposion.mas.belief_versions import BeliefVersion
-from symposion.mas.context import AgentContext
-from symposion.mas.context_budget import AnswerView, ContextBudget, memory_options, pack_memory
-from symposion.mas.events import EventSink, RuntimeEvents
-from symposion.mas.failure_reason import public_failure_reason
-from symposion.mas.memory import MemoryRecord
-from symposion.mas.ownership import MemoryAccess
-from symposion.mas.private_memory import extract_private_memories
-from symposion.mas.retrieval import (
-    RetrievalScope, build_scope, current_private, visible_private, visible_shared,
-)
-from symposion.mas.retrieval_trace import PackingDecision, RetrievalTrace
-from symposion.mas.shared_memory import extract_shared_memories
-from symposion.mas.messages import (
+from symposion.mas.communication.context import AgentContext
+from symposion.mas.communication.messages import (
     AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
 )
-from symposion.mas.beliefs import Belief, Revision, initialize, propose_revision
-from symposion.mas.termination import RoundDecision
-from symposion.mas.acts import ActDecision, select_act
-from symposion.mas.understanding import PeerReading, read_peer
+from symposion.mas.deliberation.acts import ActDecision, select_act
+from symposion.mas.deliberation.beliefs import Belief, Revision, initialize, propose_revision
+from symposion.mas.deliberation.termination import RoundDecision
+from symposion.mas.deliberation.understanding import PeerReading, read_peer
+from symposion.mas.events import EventSink, RuntimeEvents
+from symposion.mas.failure_reason import public_failure_reason
+from symposion.mas.memory.belief_versions import BeliefVersion
+from symposion.mas.memory.context_budget import (
+    AnswerView, ContextBudget, memory_options, pack_memory,
+)
+from symposion.mas.memory.ownership import MemoryAccess
+from symposion.mas.memory.private import extract_private_memories
+from symposion.mas.memory.records import MemoryRecord
+from symposion.mas.memory.retrieval import (
+    RetrievalScope, build_scope, current_private, visible_private, visible_shared,
+)
+from symposion.mas.memory.retrieval_trace import PackingDecision, RetrievalTrace
+from symposion.mas.memory.shared import extract_shared_memories
 from symposion.knowledge.corpus import Corpus
 
 
@@ -97,16 +99,16 @@ def prepare_agents(question, participants, client, *, structured=False, events=N
     return agents
 
 
-def run_stage(agent, actions, context: AgentContext, *, trace=False, script=None,
+def run_stage(agent, actions, context: AgentContext, *, trace=False,
               peer_understanding=False, dialogue_acts=False, beliefs=None):
     """Execute and commit a standalone contribution immediately."""
     result, _ = _execute_stage(
-        agent, actions, context, trace=trace, script=script, peer_understanding=peer_understanding,
+        agent, actions, context, trace=trace, peer_understanding=peer_understanding,
         dialogue_acts=dialogue_acts, beliefs=beliefs, commit=True)
     return result
 
 
-def _execute_stage(agent, actions, context, *, trace, script, peer_understanding, dialogue_acts,
+def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialogue_acts,
                    beliefs, commit, events=None, prepare_answer=None) -> tuple[StageResult, Turn | None]:
     """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
@@ -139,8 +141,7 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
             raise ValueError("Peer understanding requires a peer message")
         if peer_understanding and inbox:
             reading_meter = Meter(meter, agent_id=key, stage="peer_understanding")
-            reading = read_peer(reading_meter, key, question, inbox[-1],
-                                trace=trace, scripted=script is not None)
+            reading = read_peer(reading_meter, key, question, inbox[-1], trace=trace)
             if events:
                 events.emit("peer_reading.completed", agent_id=key)
             if dialogue_acts:
@@ -148,18 +149,18 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
                     revision_meter = Meter(meter, agent_id=key, stage="belief_revision")
                     revision = propose_revision(
                         revision_meter, agent.profile, question, reading, inbox[-1], beliefs,
-                        trace=trace, scripted=script is not None)
+                        trace=trace)
                 act_meter = Meter(meter, agent_id=key, stage="dialogue_act")
                 decision = select_act(act_meter, agent.profile, question, reading, inbox[-1],
                                       agent.session.turns[-1].answer.argument, revision=revision,
-                                      trace=trace, scripted=script is not None)
+                                      trace=trace)
                 if events:
                     events.emit("dialogue_act.selected", agent_id=key)
         # Only the answer uses the window. Keep the round's original delivery for commit.
         if prepare_answer is not None:
             context = prepare_answer(key, context, reading=reading, revision=revision)
         turn = agent.session.prepare_turn(
-            question, agent.corpus, meter, trace=trace, script=script,
+            question, agent.corpus, meter, trace=trace,
             task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
             on_correction=corrected, on_rejection=rejected, reading=reading, decision=decision, revision=revision)
         if commit:
@@ -178,7 +179,7 @@ def _execute_stage(agent, actions, context, *, trace, script, peer_understanding
         metrics["fixed_passage_ids"] = list(context.fixed_passage_ids)
     if agent.session.registry.named("answer").action is StructuredAnswer:
         accepted = isinstance(answer, StructuredAnswer)
-        attempted = script is None and (accepted or bool(corrections))
+        attempted = accepted or bool(corrections)
         metrics.update(
             first_pass_valid=not corrections if attempted else None,
             correction_reasons=corrections,
@@ -391,7 +392,7 @@ class OrchestrationRuntime:
                 continue
             raise RoutingError("Invalid message destination for this topology")
 
-    def run_round(self, stage, *, recipients=None, assignments=(), script_for=None, controlled=False,
+    def run_round(self, stage, *, recipients=None, assignments=(), controlled=False,
                   peer_understanding=False, dialogue_acts=False, beliefs=None,
                   termination=None, previous=None, chair_plan=None, final=False):
         if self.finished:
@@ -401,7 +402,7 @@ class OrchestrationRuntime:
         self.events.round_id = self.next_round
         self.events.emit("round.started", stage=stage)
         try:
-            return self._run_round(stage, recipients, assignments, script_for, controlled,
+            return self._run_round(stage, recipients, assignments, controlled,
                                    peer_understanding, dialogue_acts, beliefs, termination,
                                    previous, chair_plan, final)
         except Exception as exc:
@@ -412,7 +413,7 @@ class OrchestrationRuntime:
         self.events.emit("round.failed", stage=stage, code=code)
         self.events.finish(False, code)
 
-    def _run_round(self, stage, recipients, assignments, script_for, controlled,
+    def _run_round(self, stage, recipients, assignments, controlled,
                    peer_understanding, dialogue_acts, beliefs, termination, previous,
                    chair_plan, final):
         if self.checkpoint is not None:
@@ -461,15 +462,14 @@ class OrchestrationRuntime:
                     decisions = [] if self.checkpoint is not None and not controlled else None
                     prepare_answer = (partial(self.answer_context, budget=self.context_budget, decisions=decisions)
                                       if self.context_budget is not None else None)
-                    script = script_for(context) if script_for else None
                     result, turn = _execute_stage(
                         agent, actions, context, trace=self.trace, commit=False, events=self.events,
-                        prepare_answer=prepare_answer, script=script,
+                        prepare_answer=prepare_answer,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)
                     if decisions is not None:
                         traces[key] = RetrievalTrace(self.debate_id, key, context.round_id,
-                                                     script is not None, tuple(decisions))
+                                                     False, tuple(decisions))
             except Exception as exc:
                 reason = type(exc).__name__
                 print(f"{stage} | {key} failed: {reason}", file=sys.stderr)
@@ -504,7 +504,7 @@ class OrchestrationRuntime:
                 self.events.emit("assessment.started")
                 decision = termination.check(
                     self.client, self.question, self.completed + messages, previous,
-                    trace=self.trace, scripted=script_for is not None)
+                    trace=self.trace)
                 self.events.emit("assessment.failed" if decision.error else "assessment.completed")
                 batch = replace(batch, termination=decision)
                 final = final or bool(decision.stop_reason)

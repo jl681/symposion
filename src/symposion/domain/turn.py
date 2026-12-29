@@ -12,7 +12,7 @@ class Answer:
 
     @property
     def citation(self):
-        """First citation for the single-passage demo."""
+        """First citation for the single-passage policy."""
         return self.citations[0] if self.citations else None
 
 

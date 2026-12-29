@@ -199,11 +199,11 @@ For example, changing “Virtue always suffices” to “Virtue suffices while j
 | A user’s own position | User | User | User-owned, with explicit reader grants |
 | A shared issue or agreement | Runtime | The public dispute | Debate-owned, subject to source visibility |
 
-The [ownership policy](../src/symposion/mas/ownership.py) checks identities and source access. For an agreement it requires sources from every speaker. The [memory record](../src/symposion/mas/memory.py) also checks what each speaker endorsed.
+The [ownership policy](../src/symposion/mas/memory/ownership.py) checks identities and source access. For an agreement it requires sources from every speaker. The [memory record](../src/symposion/mas/memory/records.py) also checks what each speaker endorsed.
 
 ### How do we trace a memory back to a claim?
 
-Suppose both openings contain a premise called `p1`. In round 2, Epictetus interprets Epicurus's premise. The [memory schema](../src/symposion/mas/memory.py) keeps two facts separate.
+Suppose both openings contain a premise called `p1`. In round 2, Epictetus interprets Epicurus's premise. The [memory schema](../src/symposion/mas/memory/records.py) keeps two facts separate.
 
 | Question | Evidence |
 | --- | --- |
@@ -214,7 +214,7 @@ The writer must have received the opening before forming the reading. Epicurus c
 
 ### Why does extraction need no extra model call in a debate?
 
-In Agent Memory Lab the extractor interprets free-form dialogue. In a structured debate, earlier steps have already produced typed records. The [private memory extractor](../src/symposion/mas/private_memory.py) uses those records when the corresponding features are enabled.
+In Agent Memory Lab the extractor interprets free-form dialogue. In a structured debate, earlier steps have already produced typed records. The [private memory extractor](../src/symposion/mas/memory/private.py) uses those records when the corresponding features are enabled.
 
 | Input | What the speaker keeps | What the extractor checks |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ Suppose Epictetus accepts one premise from Epicurus and retains his own thesis. 
 
 ### How can I tell which version of a belief is current?
 
-Use the opening claim's ID to follow one commitment. For example, `1-epictetus/t1` stays the same even if Epictetus publishes a revision under a different node ID. Each [belief version](../src/symposion/mas/belief_versions.py) has a distinct memory ID such as `belief/1-epictetus/t1/v2`.
+Use the opening claim's ID to follow one commitment. For example, `1-epictetus/t1` stays the same even if Epictetus publishes a revision under a different node ID. Each [belief version](../src/symposion/mas/memory/belief_versions.py) has a distinct memory ID such as `belief/1-epictetus/t1/v2`.
 
 Consider this illustrative exchange with belief revision enabled.
 
@@ -250,7 +250,7 @@ The inspector's decision timeline can still show `retain`. The version history r
 
 ### When does a shared issue become an agreement?
 
-The [shared memory extractor](../src/symposion/mas/shared_memory.py) keeps two independent records. Each published question becomes an **issue** with its own message and node ID. An **agreement** requires every speaker to explicitly endorse the same claim in the same committed round. A question can remain open alongside a point of agreement.
+The [shared memory extractor](../src/symposion/mas/memory/shared.py) keeps two independent records. Each published question becomes an **issue** with its own message and node ID. An **agreement** requires every speaker to explicitly endorse the same claim in the same committed round. A question can remain open alongside a point of agreement.
 
 Suppose Epictetus and Epicurus both ask whether virtue suffices for happiness. Their answers differ, but each accepts one narrower claim.
 
@@ -271,15 +271,15 @@ Each speaker supplies `endorsed_refs` in the existing structured answer. It sele
 
 ![Both proposed turns start from one committed snapshot. If either fails, the runtime discards the proposals. A complete saved round commits all records together.](diagrams/round-checkpoint.svg)
 
-Named debates use `data/sessions/debates.sqlite3`. The [round checkpoint](../src/symposion/mas/checkpoint.py) saves private turns, routed messages, coordination state and new memories in one transaction. Only a successful commit makes the round visible. A speaker completion event can precede a failed write, so retrying that round may repeat model calls.
+Named debates use `data/sessions/debates.sqlite3`. The [round checkpoint](../src/symposion/mas/persistence/checkpoint.py) saves private turns, routed messages, coordination state and new memories in one transaction. Only a successful commit makes the round visible. A speaker completion event can precede a failed write, so retrying that round may repeat model calls.
 
-**What gets written?** Suppose Epictetus narrows a claim while Epicurus retains his own. Both read a peer argument and publish a question. Without a unanimous endorsement, the round adds five rows to [`debate_memories`](../src/symposion/mas/memory_checkpoint.py). Two private readings and one new belief version belong to their respective speakers. Two issues belong to the debate. The old versions remain intact. A failure on the fifth insert rolls back all five rows along with the round's turns and messages.
+**What gets written?** Suppose Epictetus narrows a claim while Epicurus retains his own. Both read a peer argument and publish a question. Without a unanimous endorsement, the round adds five rows to [`debate_memories`](../src/symposion/mas/persistence/memory_checkpoint.py). Two private readings and one new belief version belong to their respective speakers. Two issues belong to the debate. The old versions remain intact. A failure on the fifth insert rolls back all five rows along with the round's turns and messages.
 
-**How does resume check the records?** [Resume](../src/symposion/mas/restoration.py) reconstructs memories from validated turns and publications without calling a model. For rounds marked with coordination version 3, it compares all stored fields with that reconstruction, including ownership, source references and version links. Missing, extra or changed rows stop restoration before any agent receives its history. Versions 1 and 2 predate memory writes. Their records remain available in memory without modifying the saved rounds.
+**How does resume check the records?** [Resume](../src/symposion/mas/persistence/restoration.py) reconstructs memories from validated turns and publications without calling a model. For rounds marked with coordination version 3, it compares all stored fields with that reconstruction, including ownership, source references and version links. Missing, extra or changed rows stop restoration before any agent receives its history. Versions 1 and 2 predate memory writes. Their records remain available in memory without modifying the saved rounds.
 
 ## Retrieving debate memories
 
-Suppose both speakers publish one question and endorse the same claim. The Chair asks Epictetus to find a counterexample to premise `p1` in `1-epicurus`. The [runtime](../src/symposion/mas/runtime.py) can build a [retrieval scope](../src/symposion/mas/retrieval.py) with the same question, stage, excerpt and challenge in two topologies.
+Suppose both speakers publish one question and endorse the same claim. The Chair asks Epictetus to find a counterexample to premise `p1` in `1-epicurus`. The [runtime](../src/symposion/mas/runtime.py) can build a [retrieval scope](../src/symposion/mas/memory/retrieval.py) with the same question, stage, excerpt and challenge in two topologies.
 
 | Delivery to Epictetus | Shared records eligible for retrieval |
 | --- | --- |
@@ -292,7 +292,7 @@ The scope includes only the speaker's active belief versions, committed private 
 
 ### Which memories get selected?
 
-The [selector](../src/symposion/mas/ranking.py) returns two groups. **Active beliefs** are the speaker's current committed positions. They remain available even if the query finds no history. **History** contains up to three private readings, public questions or agreements by default. The caller can change this limit with `top_k`.
+The [selector](../src/symposion/mas/memory/ranking.py) returns two groups. **Active beliefs** are the speaker's current committed positions. They remain available even if the query finds no history. **History** contains up to three private readings, public questions or agreements by default. The caller can change this limit with `top_k`.
 
 | Priority | Match | What qualifies |
 | --- | --- | --- |
@@ -304,11 +304,11 @@ Within each group, more distinct terms shared with the focus come first. Additio
 
 **Example from the offline replay of `beliefs-02`.** In round 3, Epictetus focused on `2-epicurus / i1`. The question from that message ranked first. His earlier interpretation of `1-epicurus / i1` ranked second on topical overlap. It was written in round 2 and describes a round 1 claim. The repeated local ID `i1` earned no extra priority. His two active beliefs were kept separately.
 
-The baseline compares English words and adjacent pairs of Chinese characters. It ignores common filler words, local IDs and reading field labels. A shared term can be incidental, longer readings can match more terms, and paraphrases may share none. The [tests](../tests/test_memory_ranking.py) verify selection behavior. The [retrieval pilot](evaluation.md#debate-memory-retrieval) measures selection and packing separately.
+The baseline compares English words and adjacent pairs of Chinese characters. It ignores common filler words, local IDs and reading field labels. A shared term can be incidental, longer readings can match more terms, and paraphrases may share none. The [tests](../tests/mas/memory/test_memory_ranking.py) verify selection behavior. The [retrieval pilot](evaluation.md#debate-memory-retrieval) measures selection and packing separately.
 
 ### What fits in the answer context?
 
-In round 3 of `beliefs-02`, a one-round window keeps Epictetus's round 2 answer and the complete round 2 message from Epicurus. The highest-ranked question is already in that message. Epictetus's private reading of the round 1 opening can still help, even though he wrote it in round 2. The [budget](../src/symposion/mas/context_budget.py) uses the original publication round to make this distinction.
+In round 3 of `beliefs-02`, a one-round window keeps Epictetus's round 2 answer and the complete round 2 message from Epicurus. The highest-ranked question is already in that message. Epictetus's private reading of the round 1 opening can still help, even though he wrote it in round 2. The [budget](../src/symposion/mas/memory/context_budget.py) uses the original publication round to make this distinction.
 
 | Setting | Effect on the speaker's answer request |
 | --- | --- |
@@ -316,11 +316,11 @@ In round 3 of `beliefs-02`, a one-round window keeps Epictetus's round 2 answer 
 | `max_memory_chars` | Cap the serialized `debate_memory` array, including attribution, escaping and separators. Zero gives a window alone. The rest of the request, including instructions and corpus observations, has no token cap from this setting. |
 | `top_k` | Include up to this many historical records that fit. Skip oversized entries whole so a condition or uncertainty cannot be cut off. Older active beliefs have first use of the character budget and take no history slots. A current revision already includes them. |
 
-[OrchestrationRuntime.answer_context](../src/symposion/mas/runtime.py) checks the full delivery before preparing a private view for one speaker. The [answer request](../src/symposion/mas/response.py) keeps the current focus, Chair assignment, dialogue decision and revision. Each recalled entry names its source speakers, messages, rounds and local references. A private reading also names its reader. Only this turn's corpus observations can supply citations. Search, read and correction reuse the same selection.
+[OrchestrationRuntime.answer_context](../src/symposion/mas/runtime.py) checks the full delivery before preparing a private view for one speaker. The [answer request](../src/symposion/mas/communication/response.py) keeps the current focus, Chair assignment, dialogue decision and revision. Each recalled entry names its source speakers, messages, rounds and local references. A private reading also names its reader. Only this turn's corpus observations can supply citations. Search, read and correction reuse the same selection.
 
 The [runtime](../src/symposion/mas/runtime.py) prepares that view once per speaker, after any private reading, revision and dialogue act. Only the answer sees the projected history. The Chair and progress evaluator continue to use their original public inputs. The [three modes](cli-reference.md#debate-memory) share the same publication and checkpoint rules. Full history remains the default.
 
-Named sessions save the effective limits. On resume the runtime reconstructs the records from committed rounds and selects again for the next turn. A completed session replays its saved results. [Request tests](../tests/test_debate_context.py) compare interrupted and continuous runs with fixed model responses. In the [fixed-prefix pilot](evaluation.md#debate-memory-cost-and-effectiveness), recall added input per call relative to a window but needed fewer corrections. Only two speaker turns had grades for all three conditions. Keep retry costs and evidence quality visible when choosing a memory policy.
+Named sessions save the effective limits. On resume the runtime reconstructs the records from committed rounds and selects again for the next turn. A completed session replays its saved results. [Request tests](../tests/mas/memory/test_debate_context.py) compare interrupted and continuous runs with fixed model responses. In the [fixed-prefix pilot](evaluation.md#debate-memory-cost-and-effectiveness), recall added input per call relative to a window but needed fewer corrections. Only two speaker turns had grades for all three conditions. Keep retry costs and evidence quality visible when choosing a memory policy.
 
 ## Review checklist
 

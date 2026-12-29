@@ -4,7 +4,7 @@
 
 > 如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？
 
-先让双方独立作答。这样在后续改变通信拓扑时，才有机会看出哪些论证来自自己的阅读，哪些受到对方影响。本节先实现独立运行所需的身份和状态边界。两位新角色的原著语料留到 02.1.2。
+先让双方独立作答。这样在后续改变通信拓扑时，才有机会看出哪些论证来自自己的阅读，哪些受到对方影响。本节先实现独立运行所需的身份和状态边界。两位新角色使用的原著及导入步骤见 [02.1.2](31-philosopher-corpora.md)。
 
 ## 1. 哪些东西应该共享？
 
@@ -16,7 +16,7 @@
 | [State](../src/symposion/agent/state.py) | 一轮内的搜索结果、已读段落和行动预算。下一轮重新创建。 |
 | [Runtime](../src/symposion/agent/runtime.py) | 共享执行规则。检查每个动作能否执行，验证引用是否来自本轮已读段落。 |
 
-同一个无状态模型客户端可以服务两位哲学家。每次调用所见的内容由当前参与者的 Session、Profile 和工具返回值决定。以后要让两人交换意见，可以显式传递一条公开论证，避免把对方的全部私有历史直接拼进请求。
+同一个无状态模型客户端可以服务两位哲学家。每次调用所见的内容由当前参与者的 Session、Profile 和工具返回值决定。[跨角色通信](33-message-protocol.md)另行投递公开消息。只有符合路由规则的内容才会进入收件人的请求。
 
 ## 2. 跟踪一次调用
 
@@ -40,7 +40,7 @@ answer = mill.ask("Why defend the expression of a false opinion?", metrics=True)
 
 假设 Epicurus 在开场发言。Epictetus 私下写下对该发言的理解。这条记录的作者和所有者都是 Epictetus，描述对象是 Epicurus。原始发言可以按拓扑投递，私下的理解只对记录者可见。
 
-沿着 [私有记忆提取](../src/symposion/mas/private_memory.py) 和 [读取权限](../src/symposion/mas/ownership.py) 查看身份如何约束记忆。早期 Mill 聊天使用的摘录字段和校验保留在 [Agent Memory Lab](agent-memory-lab.md)。
+沿着 [私有记忆提取](../src/symposion/mas/memory/private.py) 和 [读取权限](../src/symposion/mas/memory/ownership.py) 查看身份如何约束记忆。早期 Mill 聊天使用的摘录字段和校验保留在 [Agent Memory Lab](agent-memory-lab.md)。
 
 ## 4. 如何避免预设辩论结论？
 
@@ -49,10 +49,9 @@ answer = mill.ask("Why defend the expression of a false opinion?", metrics=True)
 ## 5. 离线练习
 
 ```sh
-PYTHONPATH=src python -S examples/agent_profiles.py
-PYTHONPATH=src python -S -m unittest tests.test_agent_profiles
+PYTHONPATH=src python -S -m unittest tests.agent.test_agent_profiles
 ```
 
-第一条预览三位哲学家的身份提示和第一步可用工具。第二条用临时语料与模拟响应跑完整调用链。阅读 [test_agent_profiles.py](../tests/test_agent_profiles.py) 中的跨角色引用测试，观察失败时为什么没有追加 turn。测试数据没有哲学史证据价值。
+本测试用临时语料与模拟响应跑完整调用链。阅读 [test_agent_profiles.py](../tests/agent/test_agent_profiles.py) 中的跨角色引用测试，观察失败时为什么没有追加 turn。测试数据没有哲学史证据价值。
 
 自测题：如果让两位哲学家共用一个 Session，即使各自使用独立 Corpus，对方的哪些信息仍可能进入下一轮请求？

@@ -1,6 +1,6 @@
 # 02.6.2.2 · Evaluation Rubric & Schema
 
-[数据集](49-evaluation-dataset.md) · [评分规则](../src/symposion/evaluation/topology_rubric.py) · [校验测试](../tests/test_topology_rubric.py)
+[数据集](49-evaluation-dataset.md) · [评分规则](../src/symposion/evaluation/topology/rubric.py) · [校验测试](../tests/evaluation/topology/test_topology_rubric.py)
 
 ## 为什么把评分拆开
 
@@ -49,13 +49,15 @@
 
 ## 离线预览
 
+示例使用[历史数据集](evaluation.md#recorded-batches-and-new-runs)。沿用上一节重建结果时，把 `--dataset` 换成 `runs/topology-dataset-rebuilt`。
+
 ```sh
 symposion evaluate topology-rubric --dataset runs/topology-dataset-02
 ```
 
 这批数据有 76 份发言和 34 份交互。requested 汇总待 Judge 评估的维度数量，fixed 汇总按规则直接给分的数量。两者合计 288 个评分项，其中 1 项由程序直接判定。预览只读取所选评分文件，无需 API Key。
 
-下面两条命令可查看同一次发言在各自视图下的工具定义。示例来自 topology-dataset-02。其他批次可用本批 JSONL 中的 sample_id。
+下面两条命令可查看同一次发言在各自视图下的工具定义。检查其他批次时，从本批 `interactions.jsonl` 选一个 `sample_id`，它在 `contributions.jsonl` 中也有对应发言。
 
 ```sh
 symposion evaluate topology-rubric --dataset runs/topology-dataset-02 \

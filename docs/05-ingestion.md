@@ -1,6 +1,6 @@
 # 01.3.4 · 从 Gutenberg 原著到可检索语料
 
-[目录](README.md) · [导入代码](../src/symposion/knowledge/ingestion.py) · [书目](../src/symposion/data/manifest.json) · [测试](../tests/test_ingest.py)
+[目录](README.md) · [导入代码](../src/symposion/knowledge/ingestion.py) · [书目](../src/symposion/data/manifest.json) · [测试](../tests/knowledge/test_ingest.py)
 
 上一课的 Agent 能查阅已有段落。这里要解决另一个问题：同一段话重新导入后，引用 ID 能否继续指向同一段正文？
 
@@ -44,7 +44,7 @@ flowchart LR
 
 ## 接入 Agent
 
-完成导入后，`symposion run --live --directory data/processed/mill` 可让模型检索新语料。该命令使用上一课的在线配置并可能产生费用。离线脚本依赖固定排名，仍使用教学样本。普通搜索无需密钥。
+完成导入后，`symposion run --live --directory data/processed/mill` 可让模型检索新语料。该命令使用上一课的在线配置并可能产生费用。普通搜索无需密钥。
 
 **复习题**：加入另外两本书后，同一个检索词在《论自由》里的 TF 没变，为什么排名还可能变化？
 

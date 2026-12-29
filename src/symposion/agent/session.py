@@ -8,7 +8,7 @@ from time import monotonic
 from symposion.agent.dialogue import execute_turn
 from symposion.agent.history import select_history
 from symposion.agent.intent import TaskIntent
-from symposion.agent.tool_registry import ToolRegistry, tools_for
+from symposion.agent.tools import ToolRegistry, tools_for
 from symposion.domain.profile import AgentProfile, MILL_PROFILE
 from symposion.domain.turn import Answer, Turn
 from symposion.instrumentation import Meter
@@ -29,10 +29,10 @@ class Session:
     def reset(self):
         self.turns.clear()
 
-    def ask(self, question, corpus, client, *, trace=False, script=None, metrics=False,
+    def ask(self, question, corpus, client, *, trace=False, metrics=False,
             task_intent: TaskIntent | None = None, inbox=(), agent_context=None,
             on_correction=None, reading=None, decision=None, revision=None):
-        options = dict(trace=trace, script=script, task_intent=task_intent, inbox=inbox,
+        options = dict(trace=trace, task_intent=task_intent, inbox=inbox,
                        agent_context=agent_context, decision=decision, revision=revision,
                        reading=reading, on_correction=on_correction)
         if not metrics:
@@ -56,7 +56,7 @@ class Session:
                                   answer=answer.report(), rejected_actions=rejected, **goal)),
                   file=sys.stderr)
 
-    def prepare_turn(self, question, corpus, client, *, trace=False, script=None,
+    def prepare_turn(self, question, corpus, client, *, trace=False,
                      on_rejection=None, task_intent=None, on_goal_check=None, inbox=(), agent_context=None,
                      on_correction=None, reading=None, decision=None, revision=None) -> Turn:
         """Generate a candidate from committed history without mutating the session."""
@@ -75,7 +75,7 @@ class Session:
             registry=self.registry, on_rejection=on_rejection, task_intent=task_intent,
             on_goal_check=on_goal_check, inbox=inbox, agent_context=agent_context,
             decision=decision, revision=revision, reading=reading, on_correction=on_correction,
-            trace=trace, script=script)
+            trace=trace)
 
     def commit_turn(self, turn: Turn) -> Answer:
         """Append the accepted turn to this speaker's in-memory history only."""

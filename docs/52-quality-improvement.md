@@ -1,12 +1,14 @@
 # 02.6.2.4 · Quality Improvement Analysis
 
-[盲评](51-blind-judge.md) · [配对分析](../src/symposion/evaluation/topology_quality.py) · [测试](../tests/test_topology_quality.py)
+[盲评](51-blind-judge.md) · [配对分析](../src/symposion/evaluation/topology/quality.py) · [测试](../tests/evaluation/topology/test_topology_quality.py)
 
 ## 交流之后，论证有没有变好？
 
 这批数据没有显示出跨维度的一致提升。四种拓扑都完成的场次中，Decentralized 的提问质量平均提升最多，Hybrid 的原著支持和逻辑均分持平，Independent 自我质疑的原著支持略有提升。Centralized 的三项均分均下降。每种拓扑只有 6 对可比发言，结果用于定位值得复核的现象，无法据此判断拓扑的因果效果。
 
 ## 复现
+
+以下使用[原批次的三个目录](evaluation.md#recorded-batches-and-new-runs)。分析自己的数据时，`--run` 指向辩论记录，`--dataset` 指向该批次生成的样本，`--judge` 指向上一节保存的评分。程序会核对样本与评分请求是否匹配。
 
 ```sh
 symposion evaluate topology-quality \
@@ -51,10 +53,10 @@ symposion evaluate topology-quality \
 | Centralized | 8/12 | −0.375 | −0.500 | −0.750 | 1.500 | 1.750 | — |
 | Hybrid | 10/12 | −0.200 | −0.100 | +0.100 | 1.500 | 1.900 | — |
 
-Hybrid 的原著支持 Δ 从完整对照的 0 变为全量的 −0.20。不同题目覆盖、开场分数和 Judge 的归属偏差都可能影响结果。下一步应固定开场、核对取证与成本，抽查评分时保留 [Judge 的误判样例](51-blind-judge.md)。
+Hybrid 的原著支持 Δ 从完整对照的 0 变为全量的 −0.20。不同题目覆盖、开场分数和 Judge 的归属偏差都可能影响结果。后续实验分别核对了[成本](53-topology-costs.md)和[固定开场与证据](54-fixed-opening-evidence.md)。抽查评分时仍需注意 [Judge 的误判样例](51-blind-judge.md)。
 
 ## 结构修正如何影响测量
 
-历史 41 次修正中，10 次将问题当结论、6 次将问题当前提。T01 与 T02 第二次的两条自我质疑在修正后仍带有同行引用。后续请求会明确把问题节点排除在推理之外，并在自我质疑的初次与修正 schema 中设置 `target_refs.maxItems=0`。仅收到主持摘录的回应也会被提示提出聚焦问题。
+历史 41 次修正中，10 次将问题当结论、6 次将问题当前提。T01 与 T02 第二次的两条自我质疑在修正后仍带有同行引用。现行[请求构造](../src/symposion/agent/turn_request.py)明确把问题节点排除在推理之外。[回应规则](../src/symposion/mas/communication/response.py)在自我质疑的初次与修正 schema 中设置 `target_refs.maxItems=0`，也提示仅收到主持摘录的作者提出聚焦问题。
 
 这些调整已做离线测试，实际对完成率和提问质量的影响需新批次验证。历史发言和盲评分数保持原样。

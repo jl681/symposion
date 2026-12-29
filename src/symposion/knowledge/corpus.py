@@ -56,32 +56,3 @@ class Corpus:
 
     def search(self, query: str, top_k: int = 5) -> list[SearchResult]:
         return self._index.search(query, top_k)
-
-
-def configure(commands):
-    for name in ("search", "read"):
-        parser = commands.add_parser(name, help=f"{name.title()} corpus passages")
-        parser.add_argument("--directory", type=Path, default=DATA)
-        if name == "search":
-            parser.add_argument("query")
-            parser.add_argument("--top-k", type=int, default=5)
-        else:
-            parser.add_argument("passage_id")
-        parser.set_defaults(handler=main, parser=parser)
-
-
-def main(args):
-    from dataclasses import asdict
-
-    parser = args.parser
-    if args.command == "search" and args.top_k < 1:
-        parser.error("--top-k must be positive")
-    corpus = Corpus(args.directory)
-    if args.command == "search":
-        output = [asdict(hit) for hit in corpus.search(args.query, args.top_k)]
-    else:
-        try:
-            output = asdict(corpus.read(args.passage_id))
-        except KeyError:
-            parser.error(f"Unknown passage: {args.passage_id}")
-    print(json.dumps(output, ensure_ascii=False, indent=2))

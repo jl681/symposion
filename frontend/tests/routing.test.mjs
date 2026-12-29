@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deliveries, sourceOf } from '../src/routing.ts'
+import { deliveries, sourceOf } from '../src/topology/routing.ts'
 
 const opening = { id: '1-a', sender_id: 'a', recipient_ids: ['chair', 'b'] }
 const task = {

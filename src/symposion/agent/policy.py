@@ -5,7 +5,7 @@ import sys
 
 from symposion.agent.actions import ActionBatch, Answer, Read, Search, StructuredAnswer
 from symposion.agent.execution import compatible
-from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidAnswer
+from symposion.agent.tools import DEFAULT_TOOLS, InvalidAnswer
 
 
 class ConflictingCalls(ValueError):

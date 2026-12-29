@@ -1,6 +1,6 @@
 # 02.6.2.3 · Blind LLM-as-Judge
 
-[数据集](49-evaluation-dataset.md) · [Rubric v1](50-evaluation-rubric.md) · [实现](../src/symposion/evaluation/topology_judge.py) · [测试](../tests/test_topology_judge.py)
+[数据集](49-evaluation-dataset.md) · [Rubric v1](50-evaluation-rubric.md) · [实现](../src/symposion/evaluation/topology/judge.py) · [测试](../tests/evaluation/topology/test_topology_judge.py)
 
 ## 谁看到了什么
 
@@ -24,15 +24,23 @@
 
 ## 运行与续跑
 
-预览不发请求，不写结果。默认使用 DeepSeek 的 deepseek-v4-pro。下面的 live 命令会消耗额度，请选择新的输出目录。
+预览不发请求，不写结果。请将 `--dataset` 指向[自己构建的数据集](49-evaluation-dataset.md)。以下预览使用[历史批次](evaluation.md#recorded-batches-and-new-runs)。
 
 ```sh
 symposion evaluate topology-judge --dataset runs/topology-dataset-02
+```
 
+接下来用默认评审模型 deepseek-v4-pro 试评最多 5 条，使用新目录。试评和续跑都会消耗 API 额度。
+
+```sh
 symposion evaluate topology-judge --dataset runs/topology-dataset-02 \
   --judge-model deepseek-v4-pro --live --workers 5 --limit 5 \
   --output runs/topology-judge-new
+```
 
+核对 `summary.json` 后，如需评完其余样本，使用同一个目录续跑。
+
+```sh
 symposion evaluate topology-judge --dataset runs/topology-dataset-02 \
   --judge-model deepseek-v4-pro --live --workers 5 --resume \
   --output runs/topology-judge-new

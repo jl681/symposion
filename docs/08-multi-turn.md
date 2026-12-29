@@ -1,10 +1,10 @@
 # 01.4.1 · Multi-turn Conversation
 
-[学习目录](README.md) · [会话](../src/symposion/agent/session.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/test_chat.py)
+[学习目录](README.md) · [会话](../src/symposion/agent/session.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/agent/test_chat.py)
 
 ## 先观察第二轮
 
-运行 `symposion chat --trace`。离线演示按预设策略完成两轮真实本地检索，打印本来会发送的请求，不调用模型。第一轮问「确信观点错误就可以压制它吗？」第二轮追问「如果它确实是错的呢？」。第二个问题中的 it 需要借助上一轮理解。
+先[配置模型](configuration.md)，再运行 `symposion chat --live --trace`。每轮会产生 API 调用，可能产生费用。第一轮问「确信观点错误就可以压制它吗？」第二轮追问「如果它确实是错的呢？」。第二个问题中的「它」需要借助上一轮理解。
 
 找到第二次 Step 1 之前的 messages。你应看到四条消息。
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | system | 工具规则和历史的用途 |
 | user | 上一轮原始问题 |
-| assistant | 上一轮已验证的结构化回答，含追问和引用 ID |
+| assistant | 上一轮已验证的回答，含引用 ID 和可为空的追问字段 |
 | user | 当前问题和本轮 State，搜索、阅读记录为空，预算恢复到 6 |
 
 每次请求都重新构造上下文。上一轮的引用 ID 可以帮助模型理解讨论对象，但不能直接充当本轮引用。必须在本轮重新发现和读取段落。这个选择有额外检索成本，优点是引用检查仍能完全依据当前 State 完成。
@@ -44,7 +44,7 @@ flowchart TD
 ## 自己试一次
 
 ~~~bash
-symposion chat --live
+symposion chat --live --trace
 ~~~
 
 先问「密尔为什么反对压制异议？」，再问「如果它确实是错的呢？」。接着执行 /history 检查两轮回答。用 /reset 清空历史，再问相同的第二个问题，观察模型对「它」的理解是否改变。模型也可能自行猜测指代对象，因此应同时查看 --trace 中的请求。
@@ -84,8 +84,8 @@ sequenceDiagram
 
 | 阅读位置 | 重点 |
 | --- | --- |
-| [chat.main](../src/symposion/agent/chat.py) | setup 只执行一次。循环内的普通输入交给 ask，斜杠命令在本地处理。 |
-| [Session.prepare_turn](../src/symposion/agent/session.py) | default_factory=list 为每个会话创建独立列表。select_history(self.turns, self.window_size) 固定本次使用的历史成员和顺序。 |
+| [chat.main](../src/symposion/cli/chat.py) | setup 只执行一次。循环内的普通输入交给 ask，斜杠命令在本地处理。 |
+| [Session.prepare_turn](../src/symposion/agent/session.py) | 调用 [select_history](../src/symposion/agent/history.py)，固定本轮可见的历史和顺序。执行成功后由 `Session.ask` 调用 `commit_turn` 保存。 |
 | [execute_turn](../src/symposion/agent/dialogue.py) | 内层 decide 通过闭包读取 history 和 client。run 每步只传入当前 State。 |
 | [build_request](../src/symposion/agent/turn_request.py) | 历史决定前面的消息，本轮状态决定最后一条消息、剩余预算和工具枚举。 |
 | [runtime.run](../src/symposion/agent/runtime.py) | 每次调用初始化新 State，执行动作并校验引用。成功后返回 State 和 Answer。 |
@@ -94,7 +94,7 @@ sequenceDiagram
 
 一次追问开始时，假设 turns 为 [T1]。转换成元组后，history 是 (T1,)。这是浅快照，复用同一个 Turn 对象。Turn 和 Answer 都是冻结的数据类，引用 ID 也保存在元组里。当前问题只在本轮 State 中出现，避免把它重复写入前文。
 
-第二轮离线轨迹如下。表中 P2、P3 均指《论自由》第二章。
+第二轮的一种可能轨迹如下。表中 P2、P3 均指《论自由》第二章。
 
 | 进入决策时 | history | searches | observations | steps_left | 决策 |
 | --- | --- | --- | --- | ---: | --- |
@@ -104,10 +104,10 @@ sequenceDiagram
 
 三次请求都有四条消息。单轮内的工具结果进入最后一条消息的 JSON，消息数保持不变，内容长度会变化。第一次回答里的 P3 仍可见，但不在第二轮的可引用 ID 中。
 
-### 为什么 _ 可以丢掉？
+### 为什么只把 Turn 写入对话历史？
 
-execute_turn 只返回 Turn(question, answer)。最终 State 中的搜索结果、完整段落和工具轨迹在当前设计里只服务这一轮。下轮仍可根据历史中的引用 ID 判断讨论对象，但要重新检索才能使用证据。以后若做执行审计，可以另存轨迹，避免把所有日志都发给模型。
+`runtime.run` 返回最终 State 和 Answer。`execute_turn` 可以用最终 State 做[目标检查](28-task-intent.md)，但传回会话的只有 `Turn(question, answer)`。下轮能看到历史里的引用 ID，不会重复发送旧预览和原文。要再引用同一段，仍需重新搜索和读取。
 
 ### 用测试复习
 
-运行 `python -m unittest -v tests.test_chat`，对照 [测试源码](../tests/test_chat.py)。观察每步传入模型的请求、越权引用失败后的历史长度，以及 /reset 后请求中的消息数。离线脚本使用预设动作，能展示上下文如何组装，无法凭此证明真实模型理解了代词。
+运行 `python -m unittest -v tests.agent.test_chat`，对照 [测试源码](../tests/agent/test_chat.py)。观察每步传入模型的请求、越权引用失败后的历史长度，以及 /reset 后请求中的消息数。离线测试使用模拟模型响应，能展示上下文如何组装，无法凭此证明真实模型理解了代词。

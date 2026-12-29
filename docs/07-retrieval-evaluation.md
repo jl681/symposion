@@ -1,8 +1,8 @@
 # 01.3.6 · Retrieval Evaluation
 
-[学习目录](README.md) · [问题](../src/symposion/data/mill_v1/queries.jsonl) · [候选与初标](../src/symposion/data/mill_v1/silver.tsv) · [指标](../src/symposion/evaluation/metrics.py)
+[学习目录](README.md) · [问题](../src/symposion/data/mill_v1/queries.jsonl) · [候选与初标](../src/symposion/data/mill_v1/silver.tsv) · [指标](../src/symposion/evaluation/shared/metrics.py)
 
-本课固定英文问题、Mill 语料和 BM25 参数，观察前 K 名里有多少有用证据。没有调用 Agent、改写模型或外部评审 API。需先完成[完整语料导入](05-ingestion.md)。
+本课通过[检索评测入口](../src/symposion/evaluation/retrieval/bm25.py)固定英文问题、Mill 语料和 BM25 参数，观察前 K 名里有多少有用证据。没有调用 Agent、改写模型或外部评审 API。需先完成[完整语料导入](05-ingestion.md)。
 
 ## 1. 如何构造候选池
 

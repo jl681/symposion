@@ -1,12 +1,12 @@
 # 02.2 · 消息协议与通信
 
-在仓库根目录运行双人离线演示。每次选择新的记录路径。
+[配置模型并导入语料](configuration.md)后运行以下命令。每次选择新的记录路径。模型请求可能产生费用。
 
-```sh
-symposion debate --topology decentralized --metrics --trace --transcript runs/demo.jsonl
+```bash
+symposion debate --live --topology decentralized --metrics --trace --transcript runs/exchange.jsonl
 ```
 
-离线脚本固定搜索 pain、读一段并生成示例句。加入 --live 后由模型生成实际论证。每位角色每轮有独立的六步动作预算，三轮共六次发言。每次发言可能请求模型多次。
+这条命令运行固定三轮的文本基线，每位角色每轮有独立的六步动作预算，顺利完成共六次发言。打开[对话行为选择](37-dialogue-act-selection.md)或[动态终止](39-dynamic-termination.md)后，后续发言的任务或轮数会变化。
 
 ## 从 Epicurus 的位置观察
 
@@ -20,9 +20,9 @@ symposion debate --topology decentralized --metrics --trace --transcript runs/de
 
 ## 跟着代码读
 
-1. [messages.py](../src/symposion/mas/messages.py) 定义不可变消息。build_inbox 按接收者和轮次筛选，再校验目标是否更早、类型正确、双方可见。
-2. [decentralized.py](../src/symposion/mas/decentralized.py) 每轮使用同一份 completed 快照。双方的结果先进入 pending，两人都成功后才提交。任一人失败会保留本轮记录并结束，CLI 返回 1。
-3. [dialogue.py](../src/symposion/agent/dialogue.py) 把 inbox 和 target_message_id 放进当前请求。查看 --trace 中最后一条 user 消息。对方的引用 ID 用于追踪论证，自己要引用原著仍需在本轮 Search 和 Read。
-4. [通信测试](../tests/test_decentralized.py) 交换名单顺序，检查每一步发送给模拟客户端的消息。JSONL 的每行记录发言结果、公开消息、收件 ID 和指标。按 round_id 重建 Inbox 可回看信息流。模型采样结果以保存的回答为准。
+1. [messages.py](../src/symposion/mas/communication/messages.py) 定义不可变消息。build_inbox 按接收者和轮次筛选，再校验目标是否更早、类型正确、双方可见。
+2. [run_decentralized](../src/symposion/mas/topology/decentralized.py) 选择阶段和收件人。[run_round](../src/symposion/mas/runtime.py) 从同一份已提交记录生成双方的上下文。两人都成功才提交。任一人失败会保留本轮尝试记录并结束，CLI 返回 1。
+3. [build_request](../src/symposion/agent/turn_request.py) 通过 [DebateResponse](../src/symposion/mas/communication/response.py) 把 `inbox` 和 `target_message_id` 放进回应请求。用 `--trace` 查看最后一条 user 消息。对方的引用 ID 用于追踪论证，自己要引用原著仍需在本轮 Search 和 Read。
+4. [通信测试](../tests/mas/topology/test_decentralized.py) 交换名单顺序，检查每一步发送给模拟客户端的消息。JSONL 的每行记录发言结果、公开消息、收件 ID 和指标。按 round_id 重建 Inbox 可回看信息流。模型采样结果以保存的回答为准。
 
 复盘时沿着 reply → objection → opening 检查质疑是否准确复述了前提，以及回应是否解释了修改理由。消息 ID 能标明回应对象，语义质量需要阅读论证判断。

@@ -1,0 +1,7 @@
+@import './agent.css';
+@import '../memory/memory.css';
+
+@media(max-width: 650px) {
+  .speech header .inspect-action span { display: none }
+  .speech header { flex-wrap: wrap }
+}

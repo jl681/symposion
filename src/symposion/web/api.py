@@ -2,21 +2,20 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Path as PathParam, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from symposion.paths import ROOT
-from symposion.mas.runner import QUESTION, PROFILES
+from symposion.mas.config import DEFAULT_AGENTS, DEFAULT_PROVIDER, PROFILES, QUESTION, DebateConfig
 from symposion.models.client import ENDPOINTS
-from symposion.mas.storage import DebateStore
-from symposion.mas.context_budget import budget_from_config
-from symposion.mas.termination import TerminationPolicy
+from symposion.mas.persistence.storage import DebateStore
 from symposion.web.sessions import (
     belief_history, inspect_memory, inspect_retrieval, inspect_shared_memory, inspect_turn,
     lookup, prepare, snapshot, summary,
@@ -26,7 +25,14 @@ from symposion.web.stream import EventBuffer, frame
 
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
-    live: bool = False
+    live: bool
+
+    @field_validator("live")
+    @classmethod
+    def require_model(cls, value):
+        if not value:
+            raise ValueError("Generation requires live=true")
+        return value
 
 
 class DiagnosticRequest(BaseModel):
@@ -37,9 +43,9 @@ class DiagnosticRequest(BaseModel):
 class NewDebate(RunOptions):
     name: str = Field(min_length=1, max_length=120)
     topology: Literal["independent", "decentralized", "centralized", "hybrid"] = "hybrid"
-    agents: list[Literal["epictetus", "epicurus", "mill"]] = ["epictetus", "epicurus"]
+    agents: list[Literal["epictetus", "epicurus", "mill"]] = list(DEFAULT_AGENTS)
     question: str = Field(default=QUESTION, min_length=1, max_length=8000)
-    provider: Literal["deepseek", "openai", "minimax"] = "deepseek"
+    provider: Literal["deepseek", "openai", "minimax"] = DEFAULT_PROVIDER
     model: str | None = Field(default=None, min_length=1, max_length=128)
     matched_rounds: bool = False
     structured_arguments: bool = False
@@ -54,32 +60,19 @@ class NewDebate(RunOptions):
     max_memory_chars: int | None = None
     memory_top_k: int | None = None
 
+    @cached_property
+    def debate_config(self) -> DebateConfig:
+        options = self.model_dump(exclude={"name", "question", "topology", "agents"})
+        return DebateConfig.resolve(self.question, self.agents, self.topology, options,
+                                    infer_prerequisites=True)
+
     @model_validator(mode="after")
     def check_options(self):
-        budget_from_config(self.model_dump())
-        if len(set(self.agents)) != len(self.agents) or len(self.agents) < 2:
-            raise ValueError("Select distinct speakers")
-        if len(self.agents) != 2 and (self.topology != "independent" or self.matched_rounds):
-            raise ValueError("Expected two speakers")
-        if not self.live and (self.question != QUESTION or "mill" in self.agents):
-            raise ValueError("Offline previews use the built-in question and classics")
-        if self.matched_rounds:
-            self.structured_arguments = True
-        if self.dynamic_termination:
-            TerminationPolicy(2 if self.min_rounds is None else self.min_rounds,
-                              5 if self.max_rounds is None else self.max_rounds)
-        elif self.min_rounds is not None or self.max_rounds is not None:
-            raise ValueError("Round limits require dynamic termination")
-        if self.dynamic_termination or self.belief_revision:
-            self.dialogue_acts = True
-        if self.dialogue_acts:
-            self.peer_understanding = True
-        if self.peer_understanding:
-            if self.topology != "decentralized" or self.matched_rounds:
-                raise ValueError("Peer reading requires decentralized, unmatched rounds")
-            self.structured_arguments = True
-        if self.topology == "independent" and self.structured_arguments and not self.matched_rounds:
-            raise ValueError("Structured independent runs require matched rounds")
+        # Validate at the HTTP boundary (422) and expose inferred flags to callers.
+        config = self.debate_config
+        self.structured_arguments = config.structured_arguments
+        self.peer_understanding = config.peer_understanding
+        self.dialogue_acts = config.dialogue_acts
         return self
 
 
@@ -120,7 +113,7 @@ def create_app(path: Path, *, user_id="local", allow_live=False, allow_diagnosti
             raise HTTPException(404, "Unknown debate") from None
 
     async def launch(options, key=None):
-        if options.live and not allow_live:
+        if not allow_live:
             raise HTTPException(403, "Live runs disabled on this server")
         async with launching:
             debate = None
@@ -129,7 +122,7 @@ def create_app(path: Path, *, user_id="local", allow_live=False, allow_diagnosti
                 if active(key) or debate.status == "completed":
                     raise HTTPException(409, "Debate already active or completed")
                 if debate.config.get("live") != options.live:
-                    raise HTTPException(409, "Resume must explicitly match the saved live setting")
+                    raise HTTPException(409, "Archived scripted sessions are read-only")
             if len(tasks) >= 4:
                 raise HTTPException(429, "All debate workers are busy")
             try:

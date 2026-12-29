@@ -1,6 +1,6 @@
 # 02.6.3.3 · Communication Ablation
 
-[固定输入](54-fixed-opening-evidence.md) · [实验控制与配对](../src/symposion/evaluation/topology_ablation.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/test_topology_ablation.py)
+[固定输入](54-fixed-opening-evidence.md) · [实验控制与配对](../src/symposion/evaluation/topology/ablation.py) · [请求构造](../src/symposion/agent/turn_request.py) · [测试](../tests/evaluation/topology/test_topology_ablation.py)
 
 ## 一次只改变一个条件
 
@@ -22,7 +22,7 @@
 
 ## 怎样避免第二次指派
 
-每组第一场需要 Chair 的实验把决策保存到对应的 assignment.json 文件。恢复任务时按开场摘要校验，重新从原始节点核对摘录。不把 Chair 的分析理由送给作者。指派失败也持久化，两个需要指派的条件同时缺失，不能重新抽一次来挑选成功样本。
+每组第一场需要 Chair 的实验把决策保存到对应的 `<题号>-<重复编号>-assignment.json` 文件，例如 `T01-1-assignment.json`。恢复任务时按开场摘要校验，重新从原始节点核对摘录。不把 Chair 的分析理由送给作者。指派失败也持久化，两个需要指派的条件同时缺失，不能重新抽一次来挑选成功样本。
 
 - 真实消耗按每组一次 Chair 计费。原始账目把费用记在先运行的那一场，另一场记录复用。
 - 比较独立运行每种策略的开销时，用 standalone_mean_tokens。两个需要 Chair 的条件各包含完整指派开销。将这两项相加会重复计算。开场的历史生成成本仍然单列。
@@ -31,19 +31,31 @@
 
 ## 复现
 
-以下命令以已冻结的 6 组数据为起点，输出使用新目录。第一条去掉 --live 可预览。辩论和盲评的 --live 会消耗模型额度。中断后在对应命令末尾加 --resume。辩论保留失败场次，盲评续跑会跳过已通过校验的记录。
+以下命令以[冻结的 6 组开场](54-fixed-opening-evidence.md)为起点，输出使用新目录。辩论和盲评分别消耗模型额度。两条命令都可以去掉 `--live` 预览。中断后给相应的模型命令追加 `--resume`。辩论保留失败场次，盲评续跑会跳过已通过校验的记录。
 
 ```sh
 symposion evaluate topology --fixed-inputs runs/topology-fixed-01 \
   --communication-ablation --provider deepseek --model deepseek-flash \
   --live --output runs/topology-ablation-01
+```
 
+辩论排期完成后，离线构建评分样本。
+
+```sh
 symposion evaluate topology-dataset --run runs/topology-ablation-01 \
   --output runs/ablation-dataset-01
+```
 
+需要新评分时，运行付费盲评。
+
+```sh
 symposion evaluate topology-judge --dataset runs/ablation-dataset-01 \
   --judge-model deepseek-v4-pro --live --workers 8 --output runs/ablation-judge-01
+```
 
+已有三份配套记录时，可直接离线分析质量和成本。
+
+```sh
 symposion evaluate topology-quality --run runs/topology-ablation-01 \
   --dataset runs/ablation-dataset-01 --judge runs/ablation-judge-01 \
   --output runs/ablation-quality-01

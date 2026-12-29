@@ -5,7 +5,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import Mock
 
 from symposion.agent.session import Session
-from symposion.evaluation.costs import estimate, totals
+from symposion.evaluation.shared.costs import estimate, totals
 from symposion.instrumentation import Meter, usage_totals
 from symposion.knowledge.corpus import Corpus
 from tests.fixtures.responses import replies

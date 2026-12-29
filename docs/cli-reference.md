@@ -6,16 +6,17 @@ Run commands from the repository root. See [model configuration](configuration.m
 
 ## Quick start
 
-Use Python 3.10+ from the repository root. The scripted chat and debate use
-bundled passages. Install the [UI extra](../README.md#quick-start) for the web
+Use Python 3.10+ from the repository root. Search and session listing work
+without credentials. Generating answers with `policy`, `run`, `chat` or `debate`
+requires `--live` and can incur provider charges. Install the [UI extra](../README.md#quick-start) for the web
 workspace and its API tests.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-symposion chat --trace
-symposion debate --metrics
+symposion search opinion
+symposion debate --list-sessions
 ```
 
 Alternatively, install with `uv pip install -e .`. Run `symposion --help`
@@ -28,26 +29,38 @@ use the current directory for those files.
 | Goal | Commands under `symposion` |
 | --- | --- |
 | Follow a debate or open the browser workspace | [`debate`](#debate-options), [`serve`](user-guide.md#browser-workspace) |
-| Study one speaker | [`demo`, `policy`, `run`](single-agent-exercises.md), [`chat`](#multi-turn-chat) |
+| Study one speaker | [`policy`, `run`](single-agent-exercises.md), [`chat`](#multi-turn-chat) |
 | Prepare and inspect primary texts | [`ingest`](05-ingestion.md), [`import-chapter`, `search`, `read`](03-knowledge-retrieval.md), [`import-classics`](31-philosopher-corpora.md) |
-| Review retrieval labels or measure results | [`annotate`](07-retrieval-evaluation.md), [`evaluate`](evaluation.md), [`ui` for offline replay](evaluation.md) |
+| Review retrieval labels or measure results | [`annotate`](07-retrieval-evaluation.md), [`evaluate` and its 15 targets](evaluation.md#evaluation-package-guide), [`ui` for offline replay](evaluation.md#debate-replay-ui) |
 
 The [Agent Memory Lab guide](agent-memory-lab.md#command-and-source-map) maps the old named chat options and five single-agent evaluations to the separate project.
 
 ## Debate options
 
-The scripted debate pairs Epictetus and Epicurus. Each speaker retrieves
+The CLI defaults to **independent** openings by Epictetus and Epicurus.
+The browser defaults to **Hybrid**. Choose `--topology hybrid` on the CLI
+to compare the same mode. [Import the speakers' books](configuration.md#live-debates)
+before generating a debate. Each [speaker](30-agent-profile.md) retrieves
 passages from one author's corpus and must cite passages read in that turn.
-The [agent API](30-agent-profile.md) binds a profile to a corpus and a private
-in-memory session. Epictetus and Epicurus have [offline excerpts](31-philosopher-corpora.md).
 
-Run `symposion import-classics --download` to build separate 20-section corpora.
+| `--topology` | Default run | Additional options |
+| --- | --- | --- |
+| `independent` | One opening per speaker | Accepts two or three distinct speakers. Matched rounds use two speakers and add self-critique. |
+| `decentralized` | Opening, objection and reply | Two speakers. Supports structured arguments, private readings, dialogue acts, belief revision and dynamic termination. |
+| `centralized` | Opening and a response to the Chair's selected excerpt | Two speakers. Structured arguments are automatic. |
+| `hybrid` | Opening and a response with both the peer graph and Chair assignment | Two speakers. Structured arguments are automatic. |
 
-Run `symposion debate --metrics` for a scripted retrieval preview. After import,
-use `symposion debate --live --metrics "Can virtue alone secure happiness?"`
+Use `--agents` with distinct IDs from `epictetus`, `epicurus` and `mill`.
+When specifying a custom question, place it before `--agents` or put another
+option between the list and the question. See [corpus directory layout](../data/README.md#select-a-corpus)
+for custom imports.
+
+After import and provider setup, use `symposion debate --live --metrics "Can virtue alone secure happiness?"`
 for [independent openings](32-independent-openings.md) with the configured model.
 For a two-author [exchange](33-message-protocol.md), run
 `symposion debate --topology decentralized --live --metrics --transcript runs/exchange.jsonl`.
+
+### Decentralized exchange
 
 Add `--structured-arguments` for the typed [argument graph protocol](34-structured-arguments.md).
 
@@ -57,14 +70,22 @@ Add `--dialogue-acts` to that configuration to [choose how to respond](37-dialog
 
 Add `--belief-revision` with dialogue acts to [track private commitments](38-belief-revision.md) across completed rounds.
 
-Add `--dynamic-termination --min-rounds 2 --max-rounds 5` with dialogue acts for [progress checks and bounded rounds](39-dynamic-termination.md). The opening counts as round one.
+For example, the [web form](api.md#local-debate-api-and-live-streaming) can enable belief revision in one step. The equivalent CLI request lists its prerequisites explicitly.
 
-Run `symposion debate --topology centralized --metrics` for a [two-round chair-led debate](40-centralized-debate.md). The chair selects one peer claim and challenge per speaker.
+```bash
+symposion debate --live --topology decentralized --structured-arguments \
+  --peer-understanding --dialogue-acts --belief-revision
+```
 
-Run `symposion debate --topology hybrid --metrics` to combine full peer openings with chair assignments.
+Add `--dynamic-termination --min-rounds 2 --max-rounds 5` with dialogue acts for [progress checks and bounded rounds](39-dynamic-termination.md). The opening counts as round one. Belief revision is optional.
 
-Add `--matched-rounds` to any topology for [two structured turns per speaker](47-hybrid-debate.md), including private self-critique in independent mode.
-Omit `--live` for a scripted preview. Use a new transcript path for each run.
+### Comparing topologies
+
+Run `symposion debate --live --topology centralized --metrics` for a [two-round chair-led debate](40-centralized-debate.md). The chair selects one peer claim and challenge per speaker.
+
+Run `symposion debate --live --topology hybrid --metrics` to combine full peer openings with chair assignments.
+
+Add `--matched-rounds` to any topology for [two structured turns per speaker](47-hybrid-debate.md). This comparison excludes private peer reading and features that depend on it. The CLI accepts `--transcript` for exchanges and matched runs. Use a new JSONL path for each export.
 
 ### Debate memory
 
@@ -76,10 +97,10 @@ The [speaker's answer context](memory-evolution.md#what-fits-in-the-answer-conte
 | `--memory window` | The most recent `--window-size N` rounds of each, default 1. |
 | `--memory recall` | The same window plus authorized older records. Defaults are 1 round, `--memory-top-k 3` historical records and `--max-memory-chars 2048` serialized characters. |
 
-Try the three-round preview without a provider account.
+This three-round exchange sends model requests for both speakers.
 
 ```bash
-symposion debate --topology decentralized --structured-arguments \
+symposion debate --live --topology decentralized --structured-arguments \
   --peer-understanding --dialogue-acts --belief-revision \
   --memory recall --window-size 1 --memory-top-k 3 --max-memory-chars 2048 --metrics
 ```
@@ -92,7 +113,7 @@ Use `--trace` locally to inspect the request. It can contain private interpretat
 
 Run `symposion evaluate memory-isolation` offline. Add `--output runs/memory-isolation-01` with a new directory to save `summary.json` and `per_check.jsonl`. The evaluator uses bundled passages, fixed model responses and a temporary SQLite database. It sends no provider requests and leaves existing sessions untouched.
 
-The [fixtures](../src/symposion/evaluation/isolation_cases.py) mark public claims, questions, endorsements, private readings, revision reasons and dialogue goals. The [evaluator](../src/symposion/evaluation/memory_isolation.py) checks requests at the model boundary, published messages, runtime events and the public session snapshot including metrics. It also replays committed prefixes through candidate filtering and ranking with extra records from a different user, debate or round.
+The [fixtures](../src/symposion/evaluation/memory/isolation_cases.py) mark public claims, questions, endorsements, private readings, revision reasons and dialogue goals. The [evaluator](../src/symposion/evaluation/memory/isolation.py) checks requests at the model boundary, published messages, runtime events and the public session snapshot including metrics. It also replays committed prefixes through candidate filtering and ranking with extra records from a different user, debate or round.
 
 | Scenario | Expected visibility |
 | --- | --- |
@@ -120,14 +141,7 @@ Exit status 1 flags an integrity failure such as an unauthorized record, an obso
 
 ### Debate memory ablation
 
-Use [fixed debate prefixes](evaluation.md#fixed-debate-prefix-and-memory-ablation) to compare three versions of the same response. The offline preview checks every request before generation. To try this from a clean checkout, first create a scripted transcript with the bundled corpora.
-
-```sh
-symposion debate --agents epictetus epicurus --topology decentralized \
-  --structured-arguments --peer-understanding --dialogue-acts --belief-revision \
-  --transcript runs/prefix-demo.jsonl
-symposion evaluate debate-memory-ablation --transcript runs/prefix-demo.jsonl --round 3
-```
+Use [fixed debate prefixes](evaluation.md#fixed-debate-prefix-and-memory-ablation) to compare three versions of the same response. The offline preview checks every request before generation. Use a saved transcript and its matching corpora.
 
 For a live experiment, supply local structured decentralized transcripts with peer readings and dialogue acts. Belief revision is optional. This example uses the two transcripts from the pilot. Substitute your own paths as needed.
 
@@ -180,12 +194,12 @@ symposion evaluate debate-memory-costs \
 
 ## Named debate sessions
 
-Run a scripted discussion, list local sessions and replay the saved result in a new process.
+Only the first command generates a debate. After it completes, the third command exports its transcript. Listing sessions and replaying a completed one require no API key. Archived scripted sessions are read-only.
 
 ```bash
-symposion debate --session pain-demo --topology hybrid
+symposion debate --live --session pain-live --topology hybrid
 symposion debate --list-sessions
-symposion debate --resume pain-demo --transcript runs/pain-replay.jsonl
+symposion debate --resume pain-live --transcript runs/pain-replay.jsonl
 ```
 
 Use a fresh name for each new discussion. The default local database is
@@ -201,11 +215,13 @@ the saved mode or limits requires a new session. Keep the
 same corpus files available. The first incomplete round runs again and can incur
 new API charges. A completed session replays without model calls or credentials.
 Metrics and transcript output include the restored rounds. Choose a new transcript
-path for every export.
+path for every export. To compare an experiment directory with scores, use
+[`symposion ui`](evaluation.md#debate-replay-ui). A session name, a JSONL
+transcript and a topology experiment directory are different inputs.
 
 ## Multi-turn chat
 
-Run `symposion chat --trace` for a scripted two-turn replay. For an interactive
+For an interactive
 conversation about Mill, configure a model and run the following command.
 
 ```sh

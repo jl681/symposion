@@ -2,10 +2,31 @@
 
 [Symposion](../README.md) · [Documentation](README.md)
 
+## Evaluation package guide
+
+Python scripts can import the pilot from `symposion.evaluation.topology.pilot` and the BM25 scorer from `symposion.evaluation.retrieval.bm25`. See the [import migration table](python-imports.md#evaluation-and-replay) for earlier experiment and replay modules.
+
+Use `symposion evaluate --help` to list the 15 targets in the [command registry](../src/symposion/cli/evaluate.py). Each target runs offline by default. Only `topology`, `topology-judge`, `debate-memory-ablation`, `debate-memory-judge` and `termination` accept `--live` for new, potentially billable model calls.
+
+| Experiment | Package | Targets after `symposion evaluate` |
+| --- | --- | --- |
+| Compare communication patterns | [topology](../src/symposion/evaluation/topology/) | [`topology`](#topology-experiments), [`topology-freeze`](54-fixed-opening-evidence.md), [`topology-dataset`](49-evaluation-dataset.md) |
+| Grade responses and compare costs | [topology](../src/symposion/evaluation/topology/) | [`topology-rubric`](50-evaluation-rubric.md), [`topology-judge`](51-blind-judge.md), [`topology-quality`](52-quality-improvement.md), [`topology-costs`](53-topology-costs.md), [`topology-budget`](56-equal-budget.md) |
+| Check access and retrieval | [memory](../src/symposion/evaluation/memory/) | [`memory-isolation`](cli-reference.md#memory-isolation-evaluation), [`debate-memory-retrieval`](#debate-memory-retrieval) |
+| Compare answers from the same debate prefix | [memory](../src/symposion/evaluation/memory/) | [`debate-memory-ablation`](#fixed-debate-prefix-and-memory-ablation), [`debate-memory-judge`](#memory-aware-blind-judge), [`debate-memory-costs`](#debate-memory-cost-and-effectiveness) |
+| Score BM25 against passage labels | [retrieval](../src/symposion/evaluation/retrieval/) | [`retrieval`](#retrieval-evaluation) |
+| Replay stopping decisions | [termination.py](../src/symposion/evaluation/termination.py) | [`termination`](39-dynamic-termination.md) |
+
+Both blind evaluations use the [shared rubric](../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
+
+Two [fingerprints](../src/symposion/evaluation/shared/digest.py) protect different parts of a saved run. The manifest digest sorts JSON keys so reordering a mapping preserves its identity. The judge digest preserves the order of requests and payload fields to match the original provider inputs. Reusing the same saved grades requires the same prepared requests.
+
 ## Topology experiments
 
 Preview the [topology pilot](48-topology-evaluation.md) with
-`symposion evaluate topology --repeat 2`. Add `--live --output runs/topology-pilot`
+`symposion evaluate topology --repeat 2`. The preview needs no corpus or API key.
+For a new batch, [import the two corpora](31-philosopher-corpora.md),
+[configure a model](configuration.md) and add `--live --output runs/topology-pilot`
 to run 24 debates and record transcripts, completion, repairs and model usage.
 Build [offline evaluation samples](49-evaluation-dataset.md) with
 `symposion evaluate topology-dataset --run runs/topology-pilot --output runs/topology-dataset`.
@@ -22,6 +43,18 @@ Audit [debate costs](53-topology-costs.md) offline with
 Add `--dataset runs/topology-dataset --judge runs/topology-judge` to compare costs against
 paired quality changes and report judge usage separately.
 
+### Recorded batches and new runs
+
+The numbered lessons report local pilots. Git excludes `runs/`, so a fresh checkout has no transcripts or scores. When following those examples, substitute the directories you actually produced. Keep each run, dataset and judge output together.
+
+| Input | Recorded baseline in lessons 48–54 | Example above |
+| --- | --- | --- |
+| `--run` | `runs/topology-01` | `runs/topology-pilot` |
+| `--dataset` | `runs/topology-dataset-02` | `runs/topology-dataset` |
+| `--judge` | `runs/topology-judge-02` | `runs/topology-judge` |
+
+Use a new output directory for each batch. For interrupted live runs, `--resume` keeps recorded debates including failures. For live grading, it skips valid grades and retries failed or pending samples.
+
 ## Communication and budget controls
 
 Freeze [shared openings and evidence](54-fixed-opening-evidence.md) offline with
@@ -32,7 +65,7 @@ Each author can cite only the passages in their own opening. The four deliveries
 Add `--communication-ablation` to that fixed-input command for the
 [paired communication experiment](55-communication-ablation.md). It shares one chair
 decision per opening pair and compares full peer context with an excerpt, then assigned
-with self-selected claims. Use a separate output directory for each experiment.
+with self-selected claims. For the example below, save this batch in `runs/topology-ablation-01`.
 Compare [equal token budgets](56-equal-budget.md) offline with
 `symposion evaluate topology-budget --run runs/topology-ablation-01 --budgets 35000 40000 45000`.
 Add `--token-budget 40000` to a new fixed-input communication ablation to stop after
@@ -42,14 +75,22 @@ Run `topology-budget` on that directory without `--budgets` and supply its match
 
 ## Debate replay UI
 
-Run `symposion ui` to generate the local viewer at `runs/symposion.html` from available
-pilot, communication ablation and budget runs (the recorded 01 batches). Open the HTML
-file in a browser. Select a debate, play its stages or use the arrow keys. The comparison
-table links to the first failure or final response. Regenerate after recording new data.
+Run `symposion ui` to export `runs/symposion.html`. The [loader](../src/symposion/replay/loader.py)
+checks the budget, communication ablation and baseline runs in that order. It skips
+runs without a summary and includes scores when both the matching dataset manifest
+and judge results are present.
 
-For another completed experiment use `symposion ui --run runs/my-run --output runs/my-run.html`.
-Include matching `--dataset` and `--judge` directories to show scores and reasons.
-The offline file embeds the selected transcripts and grades. Keep it private.
+To export a single completed run without scores, use
+`symposion ui --run runs/my-run --output runs/my-run.html`. Supply both
+`--dataset` and `--judge` to include saved scores and reasons for that run.
+The loader uses the existing [cost](../src/symposion/evaluation/topology/costs.py)
+and [quality](../src/symposion/evaluation/topology/quality.py) checks. Reused
+openings and Chair assignments retain their source metrics separately from new usage.
+
+Open the HTML file in a browser. Select a debate, play its stages or use the arrow
+keys. The comparison table links to the first failure or final response. Exporting
+and viewing the file make no model calls. Keep it private because it embeds the
+selected transcripts and any grades. Regenerate it after recording new data.
 
 ## Retrieval evaluation
 
@@ -63,9 +104,9 @@ to score fully reviewed questions. See the [evaluation lesson](07-retrieval-eval
 
 Run [`symposion evaluate debate-memory-retrieval`](cli-reference.md#debate-memory-retrieval-evaluation) to see where a speaker loses earlier evidence. The [pilot](../src/symposion/data/debate_memory_pilot.json) contains 16 probes across four synthetic English and Chinese decentralized debates. Each probe fixes the completed rounds, next speaker, peer focus, expected current belief and a rationale for its evidence labels. These are constructed examples with illustrative claims and passage IDs. The labels have no independent review.
 
-The [dataset loader](../src/symposion/evaluation/debate_memory_dataset.py) derives expected sources from the publications and private readings before running extraction. A local `q1` must match its message. An agreement needs both endorsements. A private interpretation must keep its reader, the original speaker and any qualification. Another speaker's readings and beliefs are forbidden. A withdrawn claim can remain in history with an inactive flag.
+The [dataset loader](../src/symposion/evaluation/memory/dataset.py) derives expected sources from the publications and private readings before running extraction. A local `q1` must match its message. An agreement needs both endorsements. A private interpretation must keep its reader, the original speaker and any qualification. Another speaker's readings and beliefs are forbidden. A withdrawn claim can remain in history with an inactive flag.
 
-The [evaluator](../src/symposion/evaluation/debate_memory_retrieval.py) replays extraction and access checks, then measures two points in the same turn.
+The [evaluator](../src/symposion/evaluation/memory/retrieval.py) replays extraction and access checks, then measures two points in the same turn.
 
 | Stage | What counts |
 | --- | --- |
@@ -94,7 +135,7 @@ D09 missed the link between hiding misconduct and concealing wrongdoing before r
 
 The [ablation command](cli-reference.md#debate-memory-ablation) changes the history available when **one speaker writes one answer**. This isolates the effect of answer context. Earlier decisions can already encode information from prior rounds, so the experiment does not measure the effect of removing memory from an entire debate.
 
-The [prefix loader](../src/symposion/evaluation/debate_prefix.py) validates all prior publications against their private turns, reconstructs the speaker's inbox, and replays committed memory updates. For the selected round it takes only pre-answer inputs, including the peer reading, dialogue act and optional provisional revision. The speaker receives the passages cited in their previous contribution. This rule fixes evidence before seeing the original answer. The replay ignores both original answers for that round, their citations, outcomes and later turns. A failed source response remains eligible if its private decisions are complete.
+The [prefix loader](../src/symposion/evaluation/memory/prefix.py) validates all prior publications against their private turns, reconstructs the speaker's inbox, and replays committed memory updates. For the selected round it takes only pre-answer inputs, including the peer reading, dialogue act and optional provisional revision. The speaker receives the passages cited in their previous contribution. This rule fixes evidence before seeing the original answer. The replay ignores both original answers for that round, their citations, outcomes and later turns. A failed source response remains eligible if its private decisions are complete.
 
 | Condition | Prior speaker turns and peer publications | Additional memory |
 | --- | --- | --- |
@@ -102,7 +143,7 @@ The [prefix loader](../src/symposion/evaluation/debate_prefix.py) validates all 
 | `window` | Most recent W rounds | None |
 | `recall` | Same W rounds | Authorized older records selected and packed under the fixed budget |
 
-The [runner](../src/symposion/evaluation/debate_memory_ablation.py) compares the prepared provider requests. It checks the speaker, target, focus, private decisions, observations, permitted citations, tool schema and generation settings. History notices and guidance for recalled records follow the production prompt. Each condition can call only `answer`, with the normal validation and correction rules. The order rotates across speakers and repetitions. No result feeds another condition or changes the source debate.
+The [runner](../src/symposion/evaluation/memory/ablation.py) compares the prepared provider requests. It checks the speaker, target, focus, private decisions, observations, permitted citations, tool schema and generation settings. History notices and guidance for recalled records follow the production prompt. Each condition can call only `answer`, with the normal validation and correction rules. The order rotates across speakers and repetitions. No result feeds another condition or changes the source debate.
 
 `manifest.json` contains the frozen blocks, three request fingerprints per block and generation order. Match results by block and iteration. Preserve each missing answer as a failure for the completion and usage reports. Separate blocks in which recall injected nothing. In the round 2 control with W = 1, all three requests were identical for every speaker.
 
@@ -122,7 +163,7 @@ P01 full (Epictetus in `beliefs-02`) failed the exact revision statement check a
 
 The [judge command](cli-reference.md#debate-memory-judge) asks whether each candidate answers the peer while respecting the debate so far. Each request contains **one answer**. All variants of a speaker turn share the same reference, even when the generator saw only a window. This gives the judge a consistent way to detect an omitted condition or an obsolete position. A score cannot establish which input caused the response.
 
-The [projection](../src/symposion/evaluation/debate_memory_rubric.py) checks the speaker's previous turns, addressed inbox, selected target, commitment sources, revision and frozen passages. It reconstructs a small record using public argument graphs and task constraints. `own1` and `peer1` name the two sides of round 1. The judge knows the philosophers' identities for attribution. It cannot see the strategy, filenames, other candidates, source-round outcome, private reasoning or usage. The model could still infer context differences from the candidate's wording.
+The [projection](../src/symposion/evaluation/memory/rubric.py) checks the speaker's previous turns, addressed inbox, selected target, commitment sources, revision and frozen passages. It reconstructs a small record using public argument graphs and task constraints. `own1` and `peer1` name the two sides of round 1. The judge knows the philosophers' identities for attribution. It cannot see the strategy, filenames, other candidates, source-round outcome, private reasoning or usage. The model could still infer context differences from the candidate's wording.
 
 Each dimension has specific anchors for 0, 1 and 2. The judge supplies a short reason and evidence for every applicable score. The runtime checks references against the exact graph and permitted group. It assigns N/A locally when no revision decision exists or no history predates the window. N/A and failed attempts never contribute zeros to a quality mean.
 
@@ -135,7 +176,7 @@ Each dimension has specific anchors for 0, 1 and 2. The judge supplies a short r
 | Belief revision | Justify and apply the chosen operation, including retention | Selected prior commitment |
 | Memory relevance | Use older context precisely or leave irrelevant material aside | A statement or inference older than the recent window |
 
-The [runner](../src/symposion/evaluation/debate_memory_judge.py) verifies the manifest, schedule and saved trials before any requests. The private `index.json` maps each trial to a fingerprint and opaque sample ID, or null for a failed generation. `config.json` binds the model, sample mapping and prepared requests. `results.json` records attempts and judge usage, including failures. `summary.json` reports coverage, applicable counts and means. For paired analysis, join on sample ID and then use the original block and iteration. Check that all conditions have accepted grades for the dimension being compared.
+The [runner](../src/symposion/evaluation/memory/judge.py) verifies the manifest, schedule and saved trials before any requests. The private `index.json` maps each trial to a fingerprint and opaque sample ID, or null for a failed generation. `config.json` binds the model, sample mapping and prepared requests. `results.json` records attempts and judge usage, including failures. `summary.json` reports coverage, applicable counts and means. For paired analysis, join on sample ID and then use the original block and iteration. Check that all conditions have accepted grades for the dimension being compared.
 
 ### Round 3 judge pilot
 
@@ -147,7 +188,7 @@ One additional request per rejected sample recovered P04 full. All three P03 ans
 
 ## Debate memory cost and effectiveness
 
-The [offline command](cli-reference.md#debate-memory-costs) compares the cost of writing one response with the quality of that response. The original debate, retrieval, peer reading, dialogue act and revision decisions are outside the measured time and usage. The [analyzer](../src/symposion/evaluation/debate_memory_costs.py) verifies the frozen schedule, trial fingerprints and optional blind index, reconstructs the judge requests and validates all saved attempts. It joins by block and repetition even when the execution order rotates.
+The [offline command](cli-reference.md#debate-memory-costs) compares the cost of writing one response with the quality of that response. The original debate, retrieval, peer reading, dialogue act and revision decisions are outside the measured time and usage. The [analyzer](../src/symposion/evaluation/memory/costs.py) verifies the frozen schedule, trial fingerprints and optional blind index, reconstructs the judge requests and validates all saved attempts. It joins by block and repetition even when the execution order rotates.
 
 **Coverage first.** The pilot had one question, two transcripts and four speaker turns. All four recall requests included older records. Eleven of twelve generations succeeded. Eight of those eleven have valid grades. Only P02 and P04 support all three comparisons. P01 supports Recall versus Window only. P03 contributes generation costs and no scores. The three missing grades cluster on one speaker turn, which can bias the comparison.
 
@@ -171,7 +212,7 @@ Recall gained one attribution point over Window on P02 and lost one on P04. The 
 
 **Judge cost.** The 17 Flash calls used 98,777 tokens. The combined Pro ledger used 144,146 tokens over 22 attempts, including 90,552 on rejected attempts. The four recovery calls are already included. Rejected and recovery subtotals overlap. Prices are optional because the two models can have different rates.
 
-**Reading the report.** `generation` and `groups` cover all scheduled trials. `comparisons` covers turns where recall injected records. `controls` holds empty recalls separately. Each comparison reports all attempts, successful single-call pairs, graded pairs and fully graded triplets. Dimension counts exclude N/A on either side. Missing usage makes the corresponding total unknown, with a separate subtotal for records that reported both input and output. The [tests](../tests/test_debate_memory_costs.py) cover missing data, repetitions, partial grades and price calculations.
+**Reading the report.** `generation` and `groups` cover all scheduled trials. `comparisons` covers turns where recall injected records. `controls` holds empty recalls separately. Each comparison reports all attempts, successful single-call pairs, graded pairs and fully graded triplets. Dimension counts exclude N/A on either side. Missing usage makes the corresponding total unknown, with a separate subtotal for records that reported both input and output. The [tests](../tests/evaluation/memory/test_debate_memory_costs.py) cover missing data, repetitions, partial grades and price calculations.
 
 ## Single-agent experiments
 

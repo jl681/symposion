@@ -113,18 +113,18 @@ flowchart TD
 
 做第一个实验时，先尝试回答三个问题。
 
-1. Kant 能看到 Mill 刚搜到的候选段落吗？默认不能。若允许传递证据，要显式定义消息与接收权限。
+1. Epicurus 能看到 Epictetus 刚搜到的候选段落吗？默认不能。若允许传递证据，要显式定义消息与接收权限。
 2. 如何知道对话改善来自同伴质询？保持问题、模型、材料、轮数和预算尽量一致，只改变谁能读到谁的消息。
 3. 为什么不能把完整聊天记录直接给所有角色？共享历史可能绕过拓扑限制，让原本独立的 Agent 互相影响。
 
-角色抽象见 [02.1.1](30-agent-profile.md)。独立路由、消融和主动澄清的安排见 [TODO](../TODO.md)。
+角色抽象见 [02.1.1](30-agent-profile.md)。早期聊天路由和主动澄清的后续研究见 [Agent Memory Lab](agent-memory-lab.md#lessons-and-open-work)。辩论中的通信消融见 [02.6.3.3](55-communication-ablation.md)。
 
 ## 7. 离线复习
 
 以下命令在 **Symposion** 根目录执行。第一条观察进程内的历史，第二条对比有无近期对话，第三条复现工具错误恢复。要检查窗口外的召回和 R07 路由，请用 [Agent Memory Lab 的离线示例](agent-memory-lab.md#try-both-offline)。
 
 ```sh
-PYTHONPATH=src .venv/bin/python -S -m symposion chat --trace
-PYTHONPATH=src .venv/bin/python -S examples/task_intent.py
-PYTHONPATH=src .venv/bin/python -S -m unittest tests.test_action_recovery
+PYTHONPATH=src .venv/bin/python -S -m unittest tests.agent.test_chat
+PYTHONPATH=src .venv/bin/python -S -m unittest tests.agent.test_task_intent
+PYTHONPATH=src .venv/bin/python -S -m unittest tests.agent.test_action_recovery
 ```

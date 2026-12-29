@@ -6,12 +6,8 @@ Use a Python callback inside a runner or subscribe to [server-sent events](#sse-
 
 ## Runtime events
 
-Run a three-round scripted debate offline. The example writes one JSON event
-per line to stdout and sends console traces to stderr.
-
-```bash
-PYTHONPATH=src python3 examples/runtime_events.py
-```
+The [runtime event tests](../tests/mas/test_runtime_events.py) check ordering and
+visibility for all four topologies without sending provider requests.
 
 Pass `on_event=callback` to any topology runner to receive a frozen
 [RuntimeEvent](../src/symposion/mas/events.py). Use `event.to_dict()` for JSON.
@@ -38,20 +34,20 @@ consumers. A callback exception detaches that observer for the rest of the run.
 
 ## Local debate API and live streaming
 
-Install the optional dependencies and start a single loopback server.
+Install the optional dependencies and start a single loopback server. Use `symposion serve` for read-only review. To run the example below, [configure a model and import the corpora](configuration.md) first.
 
 ```bash
-uv pip install -e '.[ui]'
-symposion serve --port 8000
+python -m pip install -e '.[ui]'
+symposion serve --allow-live --port 8000
 ```
 
-Open [API docs](http://127.0.0.1:8000/docs) or run this offline example in
+Open [API docs](http://127.0.0.1:8000/docs) or start a **billable model run** in
 another terminal. Use a new name for each run.
 
 ```bash
 base=http://127.0.0.1:8000
 events=$(curl -fsS "$base/api/debates" -H 'Content-Type: application/json' \
-  -d '{"name":"pain-demo-01","topology":"hybrid"}' \
+  -d '{"name":"pain-01","topology":"hybrid","live":true}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["events_url"])')
 curl -N "$base$events"
 curl -fsS "$base${events%/events}" | python3 -m json.tool
@@ -65,9 +61,9 @@ client-selected user IDs, corpus paths, credentials or database paths.
 
 | Method and path | Behavior |
 | --- | --- |
-| `GET /api/workspace` | Read available speakers, providers, scripted question and server permissions. |
+| `GET /api/workspace` | Read available speakers, providers, default question and server permissions. |
 | `GET /api/debates` | List sessions. `active` indicates a worker on this server. A stored `running` session with no worker may have been interrupted. |
-| `POST /api/debates` | Create a named session and start execution. HTTP 202 includes `debate_id` and `events_url`. |
+| `POST /api/debates` | Include `"live":true` to create a named session and start execution. HTTP 202 includes `debate_id` and `events_url`. |
 | `GET /api/debates/{id}` | Read a committed snapshot with speaker answers, routing information and per-round metrics. Private readings, revisions and prompts are excluded. |
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}` | Read committed tool names and verified cited passages. |
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}/shared-memory` | Read agreements and questions visible to the specified reader through a committed round. No diagnostics flag required. |
@@ -76,7 +72,14 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/memory` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for one speaker's active beliefs and peer readings through a committed round. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/retrieval-trace` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for the optional memory prepared for one committed answer. |
 | `GET /api/debates/{id}/events` | Subscribe to JSON messages over SSE. Disconnecting does not cancel the worker. |
-| `POST /api/debates/{id}/resume` | Send `{}` for an interrupted scripted session. Active or completed runs return 409. |
+| `POST /api/debates/{id}/resume` | Send `{"live":true}` for an interrupted model run. Active, completed and archived scripted sessions return 409. |
+
+New debates default to `hybrid`. In `decentralized` mode, requesting
+`belief_revision` or `dynamic_termination` also enables `dialogue_acts`,
+`peer_understanding` and `structured_arguments`. These shortcuts require
+unmatched rounds. Invalid combinations return HTTP 422 before a session starts.
+Resume checks the [saved configuration](architecture.md#how-debate-settings-reach-the-runner)
+and rejects inconsistent settings with HTTP 409.
 
 On creation, `memory` accepts `full` (default), `window` or `recall`. Both windowed
 modes accept `window_size` (default 1). Only `recall` accepts `memory_top_k`
@@ -130,8 +133,8 @@ an empty list.
 The [retrieval trace](user-guide.md#retrieval-trace) returns `agent_id`,
 `round_id` and `status`. A turn with no stored trace returns `missing` with
 no inferred candidates. A `recorded` trace includes `scripted`, `recall_ran`,
-the effective memory settings, `memory_chars` and `candidates`. Scripted
-previews run the packer locally. Only model-backed answers send a request.
+the effective memory settings, `memory_chars` and `candidates`. Older
+records may identify a scripted session that packed memory locally.
 
 Each candidate has a `kind`, `recorded_round`, display `text`, public `sources`,
 `outcome` and `chars`. Ranked history also has a one-based `rank`, `match`
@@ -146,10 +149,10 @@ IDs against the speaker's visible records through the **previous** round
 and the totals against the saved budget and turn metrics. It never re-ranks
 history. Access and error codes follow the private memory endpoint.
 
-Offline runs use the built-in question and excerpts. To enable paid requests,
-start with `symposion serve --allow-live` and explicitly send `"live": true` on
-creation or resume. Configure credentials and import the corpora as for the CLI.
-Custom questions require live mode. Resume may repeat an incomplete round and
+Generation requires both `--allow-live` on the server and the JSON boolean
+`"live": true` on each launch or resume request. A missing, false or non-boolean
+value returns 422. A server without permission rejects valid launch requests
+with 403. Resume may repeat an incomplete round and
 incur new charges. Run only one writer per debate across the CLI and server.
 
 ### SSE client contract

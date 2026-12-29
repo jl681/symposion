@@ -2,11 +2,11 @@
 
 > 如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？
 
-这一轮收集两份独立开场陈述。未来让哲学家读到对方的反驳后，可以回看他们最初持有哪些前提。这里的 independent 只描述信息流。两人可以共享同一个模型，仍可能有相似偏见。
+这一轮收集两份独立开场陈述。将它与[直接交流](33-message-protocol.md)对照，可以回看两人最初持有哪些前提。这里的 independent 只描述信息流。两人可以共享同一个模型，仍可能有相似偏见。
 
 ## 1. 从单个 Agent 到 Orchestrator
 
-先读 [debate.py](../src/symposion/mas/debate.py)，再读 [independent.py](../src/symposion/mas/independent.py)。
+先读 [debate.py](../src/symposion/cli/debate.py)，经 [run_configured](../src/symposion/mas/runner.py) 找到 [independent.py](../src/symposion/mas/topology/independent.py)。
 
 ```mermaid
 flowchart TD
@@ -19,7 +19,7 @@ flowchart TD
     D --> R
 ```
 
-箭头表示信息流。实现按名单顺序运行，第一份结果只进入调度器的结果列表。第二位的请求中没有第一位的回答、检索记录或私有记忆。下次调用 run_independent 会重新创建所有会话。
+箭头表示信息流。程序按名单顺序运行。即使第一位已经生成回答，第二位的请求也看不到对方的回答、检索记录或私有记忆。新建辩论从空会话开始。[恢复命名辩论](cli-reference.md#named-debate-sessions)时会加载已提交的轮次。
 
 | 层次 | 谁做决定 | 具体决定 |
 | --- | --- | --- |
@@ -27,19 +27,18 @@ flowchart TD
 | Policy | 每位参与者自己的模型请求 | 用哪些关键词，阅读哪段原文，如何解释和追问 |
 | Runtime | 共享的执行规则 | 检查动作是否合法、预算是否足够、引用是否在本轮读过 |
 
-开场任务固定为 TaskIntent("discuss", "corpus", "none")。任务意图描述证据需求，工具注册表实际限制可用动作。即使模型试图直接调用 answer_from_memory，解析器也不会接受。每位参与者独享六个动作的预算。调度器不调用额外的主持模型。
+开场任务固定为 `TaskIntent("discuss", "corpus", "none")`。工具注册表只提供 Search、Read 和 Answer，引用必须来自本轮已读原文。每位参与者独享六步预算。默认只生成开场，`--matched-rounds` 在此基础上增加一轮[自我质疑](47-hybrid-debate.md)。
 
 ## 2. 分两次运行
 
 在仓库根目录激活已安装项目的虚拟环境。先检查真实语料的搜索与阅读链路。
 
 ```sh
-symposion debate --directory data/processed/classics --metrics
+symposion search --directory data/processed/classics/epictetus pain
+symposion search --directory data/processed/classics/epicurus pain
 ```
 
-省略 --directory 时，离线预览使用随包短摘录。预览用固定的 pain 搜索并展示排名第一的段落。此时 llm_calls 为 0，不能用来判断论证质量。
-
-再让模型自主选择工具。
+检查两份结果中的段落 ID 是否分别属于对应作者。以下命令需要模型配置，会产生 API 请求和费用。
 
 ```sh
 symposion debate --agents epictetus epicurus --topology independent \
@@ -56,7 +55,7 @@ symposion debate --agents epictetus epicurus --topology independent \
 - turn_ms 包含该角色的整轮执行时间，llm_ms 仅累计模型请求耗时。缺失的 token 用量显示 null。比较成本时保留模型名、原始 token 数和缓存命中数。
 - 名单或语料配置错误会在首次模型调用前中止。运行中一方请求失败或引用非法，另一方仍可完成。此时命令返回 1，失败结果不能作为有效论证。
 
-复习时尝试交换名单顺序。无论谁先发言，对方都不应看见它的回答。模型输出可能随采样变化，验证隔离需要检查实际请求内容。参见[模拟客户端测试](../tests/test_independent.py)。
+复习时尝试交换名单顺序。无论谁先发言，对方都不应看见它的回答。模型输出可能随采样变化，验证隔离需要检查实际请求内容。参见[模拟客户端测试](../tests/mas/topology/test_independent.py)。
 
 ## 4. 第一次 DeepSeek 实验复盘
 

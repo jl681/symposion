@@ -1,6 +1,6 @@
 # 01.4.2 · Short-term Memory & Context Management
 
-[学习目录](README.md) · [选择历史](../src/symposion/agent/history.py) · [会话](../src/symposion/agent/session.py) · [组装请求](../src/symposion/agent/turn_request.py) · [测试](../tests/test_chat.py)
+[学习目录](README.md) · [选择历史](../src/symposion/agent/history.py) · [会话](../src/symposion/agent/session.py) · [组装请求](../src/symposion/agent/turn_request.py) · [测试](../tests/agent/test_chat.py)
 
 ## 同一个 Session，两个视角
 
@@ -23,9 +23,9 @@ flowchart LR
 
 ## 六轮对照实验
 
-运行 `python -m unittest -v tests.test_chat.ChatTests.test_six_turn_context_experiment`。测试使用模拟模型响应，逐一检查第六轮 Search、Read、Answer 三次请求的历史及完整 Session。普通的 `symposion chat --trace` 只有两轮，无法展示正整数窗口淘汰旧记录的效果。
+运行 `python -m unittest -v tests.agent.test_chat.ChatTests.test_six_turn_context_experiment`。测试使用模拟模型响应，逐一检查第六轮 Search、Read、Answer 三次请求的历史及完整 Session。本地测试可直接复现窗口如何淘汰旧记录。交互式 `symposion chat` 需要 `--live`，轮数由用户决定。
 
-以下是使用本地语料和脚本动作运行六轮时，第六轮开始前的输出。编号从 1 开始，范围包含两端。
+假设前五轮都成功，第六轮开始时 `--trace` 会按以下格式显示选择范围。编号从 1 开始，范围包含两端。
 
 ~~~text
 Memory: full | completed: 5 | selected: 1-5 | omitted: 0

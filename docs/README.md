@@ -1,20 +1,32 @@
 # Symposion documentation
 
-[Workspace guide](user-guide.md) · [CLI reference](cli-reference.md) · [Configuration](configuration.md) · [API and events](api.md)
+[Symposion](../README.md) · [Quick start](../README.md#quick-start) · [Repository map](architecture.md#repository-map) · [Python import changes](python-imports.md) · [Test guide](../tests/README.md)
 
-[Architecture](architecture.md) · [Single-agent architecture](single-agent-architecture.md) · [Multi-agent architecture](multi-agent-architecture.md)
+## Current system
 
-[Memory design and evolution](memory-evolution.md) · [Evaluation and replay](evaluation.md) · [Single-agent exercises](single-agent-exercises.md) · [Agent Memory Lab](agent-memory-lab.md)
+| What do you want to do? | Start here |
+| --- | --- |
+| Run a debate or review a saved session | [Model and corpus setup](configuration.md) · [Workspace guide](user-guide.md) · [CLI reference](cli-reference.md) |
+| Follow a question through the code | [One speaker](single-agent-architecture.md) · [Multiple speakers](multi-agent-architecture.md) · [Execution walkthrough](46-debate-execution-walkthrough.md) |
+| Understand what each speaker can see | [Message routing](43-unified-inbox-routing.md) · [Debate memory](memory-evolution.md#remembering-a-debate) · [Memory Inspector](user-guide.md#memory-inspector) |
+| Connect a client or edit the UI | [API and events](api.md) · [React workspace and HTML export](architecture.md#live-workspace-and-offline-replay) |
+| Compare experiments | [Evaluation guide](evaluation.md) · [Offline replay](evaluation.md#debate-replay-ui) |
+| Study earlier chat memory experiments | [Memory design history](memory-evolution.md) · [Agent Memory Lab handoff](agent-memory-lab.md) |
+
+After [installing the CLI](cli-reference.md#quick-start), these checks use bundled data and require no credentials. The first ranks Mill passages. The second checks what each participant can see in a debate using local test responses.
+
+```sh
+symposion search opinion
+symposion evaluate memory-isolation
+```
 
 ## Symposion 学习笔记
 
-在仓库根目录激活虚拟环境（`source .venv/bin/activate`），首次运行请执行 `python -m pip install -e .`。通过 `symposion --help` 查看命令。详见[安装说明](../README.md#quick-start)。
-
-想从用户提问一路跟到两位哲学家回应，可以先读[项目执行流程总览](46-debate-execution-walkthrough.md)。
+编号保留了项目的演进顺序。想了解当前实现，可以先看[一场辩论的执行流程](46-debate-execution-walkthrough.md)，再按问题选读。早期的[实验设想](00-mas.md)和[独立聊天记忆实验](#phase-01-memory-lab)各有适用范围。文中引用的 `runs/` 是本地实验记录，新检出的仓库不包含这些结果。
 
 ## Symposion · Agent runtime
 
-Use `symposion chat --trace` for the [two-turn example](single-agent-architecture.md). Lessons 24 and 27 explain recovery in the speaker runtime. Their original routing benchmarks now run in Agent Memory Lab.
+从[单 Agent 练习](single-agent-exercises.md)开始。当前的 Mill 聊天保留进程内历史。第 24、26–28 课讲解辩论发言者复用的工具与执行机制，早期聊天路由实验见 [Agent Memory Lab](agent-memory-lab.md)。
 
 | 章节 | 自测 |
 | --- | --- |
@@ -53,8 +65,14 @@ Use `symposion chat --trace` for the [two-turn example](single-agent-architectur
 | [02.4.4.1 · 统一消息协议](42-unified-message-protocol.md) | 主持任务和同行发言怎样共用消息头，同时保留观点来源？ |
 | [02.4.4.2 · 统一收件箱与消息路由](43-unified-inbox-routing.md) | 同一份消息记录如何按拓扑、收件人和轮次生成不同的 Inbox？ |
 | [02.4.4.3 · Agent Context](44-agent-context.md) | 如何让主持任务跨步骤保留，同时避免它被记录为用户原话？ |
-| [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 如何让三种拓扑共享轮次执行与失败处理，同时保留各自的决策？ |
+| [02.4.4.4 · 共享调度 Runtime](45-shared-orchestration-runtime.md) | 各拓扑如何共享轮次执行与失败处理，同时保留各自的决策？ |
+| [专题 · 执行流程](46-debate-execution-walkthrough.md) | 一次提问如何经过配置、分发、发言和提交？ |
 | [02.5 · Hybrid Debate 与同轮次对照](47-hybrid-debate.md) | 如何同时看到同行论证与主持任务？为什么两轮对照仍需单独比较成本？ |
+
+## Symposion · Evaluation and replay
+
+| 章节 | 自测 |
+| --- | --- |
 | [02.6.1 · Topology Evaluation](48-topology-evaluation.md) | 如何复跑四种拓扑，统计失败、修正和主持开销？ |
 | [02.6.2.1 · Evaluation Dataset Builder](49-evaluation-dataset.md) | 如何还原每次发言的引文和可见讨论内容，保留盲评配对信息？ |
 | [02.6.2.2 · Evaluation Rubric & Schema](50-evaluation-rubric.md) | 如何按任务选择评分维度、定义分值并检查证据引用？ |
@@ -64,16 +82,23 @@ Use `symposion chat --trace` for the [two-turn example](single-agent-architectur
 | [02.6.3.2 · Fixed Opening & Evidence](54-fixed-opening-evidence.md) | 如何跨拓扑复用一对开场和各自的原文，同时隔离收件箱和盲评？ |
 | [02.6.3.3 · Communication Ablation](55-communication-ablation.md) | 共享一次主持指派后，怎样分别比较全文可见性与自主选题？ |
 | [02.6.3.4 · Equal Budget Evaluation](56-equal-budget.md) | 每场可用的 token 相同时，哪些辩论能交付，哪些成绩可以比较？ |
+| [02.6.4 · 实验回放](evaluation.md#debate-replay-ui) | 怎样把已有实验的发言、成本和评分一起导出？ |
 
-| [02.7 · MAS memory](memory-evolution.md#remembering-a-debate) | Which records belong to each speaker, and who can see a shared issue? |
+## Symposion · Debate memory and workspace
+
+| Topic | Question |
+| --- | --- |
+| [02.7.1 · MAS memory](memory-evolution.md#remembering-a-debate) | Which records belong to each speaker, and who can see a shared issue? |
 | [02.7.2 · Checkpoints](multi-agent-architecture.md#6-what-survives-a-failed-round) | What happens when only one speaker succeeds? |
 | [02.7.3–4 · Memory updates and retrieval](memory-evolution.md#retrieving-debate-memories) | Which older records enter the next answer and why? |
 | [02.7.5 · Memory evaluation](evaluation.md#debate-memory-retrieval) | How do we separate a missed record from a packing or attribution error? |
+| [02.UI.1–2 · Runtime events](api.md) | Which events can arrive before a round commits? |
+| [02.UI.3–8 · Live workspace](user-guide.md) | How can you inspect routes, evidence and costs for one session? |
 | [02.UI.9 · Memory Inspector](user-guide.md#memory-inspector) | What changed between the context selected before the answer and the committed round? |
 
 ## Phase 01 memory lab
 
-[Agent Memory Lab](agent-memory-lab.md) maintains the runnable lessons, fixtures and research backlog in a separate checkout. The notes below preserve the original experiments. Use the same filenames in the lab's `docs/` directory for clickable source and test links. The lab's version of lessons 24 and 26–28 also covers chat-specific tools.
+These notes preserve the original experiments. Run the named chat, extraction, E5 and routing commands in the separate [Agent Memory Lab checkout](agent-memory-lab.md#try-both-offline). Its `docs/` directory uses the same lesson filenames and links to the lab's source and tests. The lab's versions of lessons 24 and 26–28 also cover chat-specific tools. For current debate memory, see [02.7](#symposion--debate-memory-and-workspace).
 
 | 章节 | 自测 |
 | --- | --- |

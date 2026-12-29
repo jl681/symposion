@@ -11,12 +11,12 @@ def opening(key, tokens):
 
 
 def structured_call(text, citation, refs=(), *, include_question=True, endorsed=(),
-                    question="Which premise should we examine?"):
+                    question="Which premise should we examine?", premise=None):
     nodes = [
         {"id": "t1", "role": "thesis", "basis": "interpretation", "text": text,
          "citations": []},
         {"id": "p1", "role": "premise", "basis": "textual",
-         "text": f"Evidence from {citation}.", "citations": [citation]},
+         "text": premise or f"Evidence from {citation}.", "citations": [citation]},
     ]
     if include_question:
         nodes.append({"id": "q1", "role": "question", "basis": "interpretation",

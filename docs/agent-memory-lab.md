@@ -6,19 +6,17 @@ Use **Symposion** to follow a debate or inspect one speaker's turn. Use **Agent 
 
 | I want to… | Project and entry point | What persists |
 | --- | --- | --- |
-| Follow a Mill question through search, reading and citation | Symposion · [`symposion chat --trace`](single-agent-architecture.md) | Completed turns until reset or exit. `--window-size K` limits the history sent on each request. |
+| Follow a Mill question through search, reading and citation | Symposion · [`symposion chat --live --trace`](single-agent-architecture.md) | Completed turns until reset or exit. `--window-size K` limits the history sent on each request. |
 | Inspect what a speaker could see or resume a debate | Symposion · [`symposion debate`](cli-reference.md#named-debate-sessions) or the [workspace](user-guide.md#memory-inspector) | Named debates commit whole rounds to `data/sessions/debates.sqlite3` by default. |
 | Reopen a Mill conversation, extract quotes or search older statements | Agent Memory Lab · `agent-memory-lab chat` | New named chats use the lab's own `data/sessions/agent-memory-lab.sqlite3`. |
 
 ## Try both offline
 
-From an [installed Symposion checkout](cli-reference.md#quick-start), run the two-turn chat and a three-round debate. In the chat, the follow-up repeats a read to earn its citation. In the debate, look for `context.memory_chars` in round 3, when the opening falls outside the one-round window.
+From an [installed Symposion checkout](cli-reference.md#quick-start), run the [chat tests](../tests/agent/test_chat.py) and [memory isolation checks](cli-reference.md#memory-isolation-evaluation) without a provider. To generate replies, follow the [live chat](cli-reference.md#multi-turn-chat) and [debate](cli-reference.md#debate-memory) instructions.
 
 ```sh
-symposion chat --window-size 1 --trace
-symposion debate --topology decentralized --structured-arguments \
-  --peer-understanding --dialogue-acts --belief-revision \
-  --memory recall --window-size 1 --metrics
+python3 -m unittest tests.agent.test_chat
+symposion evaluate memory-isolation
 ```
 
 **Agent Memory Lab is a separate checkout.** In the original workspace it sits beside Symposion. If you have only Symposion, the lab commands require that second project. From the Symposion root with both checkouts present, use Python 3.10+ and the lab's source directly.

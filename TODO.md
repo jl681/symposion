@@ -1,5 +1,19 @@
 # Deferred work
 
+## 02.9 · MAS Architecture Refactoring
+
+All nine steps are complete. See the [acceptance checks](plan.md#029--mas-architecture-refactoring) and [Python import migration table](docs/python-imports.md).
+
+- [x] **P0 · 02.9.1 · Unified Debate Configuration** — [Verified](plan.md#2026-12-29--0291-unified-debate-configuration) equivalent settings across CLI and web, invalid combinations, legacy recovery and completed replay.
+- [x] **P1 · 02.9.2 · MAS Package Organization** — [Five packages](docs/architecture.md#mas-package-guide) now separate topology, communication, deliberation, memory and persistence. [Verified](plan.md#2026-12-29--0292-mas-package-organization) round commits, visibility, resume, replay and imports.
+- [x] **P1 · 02.9.3 · Evaluation** (02.6.5.7) — [Grouped experiments](docs/evaluation.md#evaluation-package-guide) by domain and shared grading, fingerprints and metrics. [Verified](plan.md#2026-12-29--0293-evaluation) saved reports, judge recovery and offline replay.
+- [x] **P1 · 02.9.4 · Tools** (02.6.5.6) — [Grouped speaker tools](docs/architecture.md#speaker-tools) by capability. [Verified](plan.md#2026-12-29--0294-tools) schemas, batch order, retry limits, resume and replay.
+- [x] **P1 · 02.9.5 · CLI and demo removal** (02.6.5.8) — [Separated command adapters](docs/architecture.md#command-adapters), removed scripted generation and [verified](plan.md#2026-12-29--0295-cli-and-demo-removal) model consent, installed commands, archived sessions and offline evaluations.
+- [x] **P2 · 02.9.6 · Frontend and replay** (02.6.5.9) — [Grouped workspace features](docs/architecture.md#live-workspace-and-offline-replay) and [verified](plan.md#2026-12-29--0296-frontend-and-replay) session selection, event streaming and offline HTML export.
+- [x] **P2 · 02.9.7 · Tests** — [Grouped suites by subsystem](tests/README.md), split the [web tests](tests/web/) and [verified](plan.md#2026-12-29--0297-tests) all 419 existing cases.
+- [x] **P2 · 02.9.8 · Documentation** (02.6.5.10) — Separate [current guides](docs/README.md#current-system) from historical lessons and update the [repository map](docs/architecture.md#repository-map). [Verified](plan.md#2026-12-29--0298-documentation) links, examples, resume and replay.
+- [x] **P2 · 02.9.9 · Compatibility** — Retired 51 temporary modules after checking consumers and [replacement imports](docs/python-imports.md). [Verified](plan.md#2026-12-29--0299-compatibility) shared exports, CLI help, offline results and cross-build replay and resume for all four topologies.
+
 ## 02.8 · Single Agent Memory Migration
 
 The [02.8 migration](plan.md#2026-12-29--028-single-agent-memory-migration) is complete. See [where to run the experiments](docs/agent-memory-lab.md) for commands, lesson numbers and database boundaries. Existing chat and debate databases stay in place.
@@ -8,7 +22,7 @@ The [02.8 migration](plan.md#2026-12-29--028-single-agent-memory-migration) is c
 - [x] **02.8.2 · Standalone project** — [Verified](plan.md#2026-12-29--0282-standalone-project) the local sibling `agent-memory-lab` from source and as an installed wheel. All 165 offline tests passed in both modes. Run `PYTHONPATH=src python3 -m agent_memory_lab memory-demo` from that checkout to replay M03.
 - [x] **02.8.3 · Agent runtime** — [Verified](plan.md#2026-12-29--0283-agent-runtime) independent speaker history, corpus tools and round commits without chat memory. All 36 scripted debate requests matched the tag.
 - [x] **02.8.4 · CLI and dependency cleanup** — [Verified](plan.md#2026-12-29--0284-cli-and-dependency-cleanup) the standalone wheel, all command registrations and debate recall with resume. Use `symposion chat --window-size K` for recent turns and `agent-memory-lab chat` for named sessions and semantic recall.
-- [x] **02.8.5 · Regression checks** — [Verified](plan.md#2026-12-29--0285-regression-checks) 13 scripted configurations and 17 cross-version continuations, isolation, retrieval, rollback, belief versions and the four Inspector views. [Session tests](tests/test_debate_sessions.py) now compare uninterrupted and resumed recall under two budgets.
+- [x] **02.8.5 · Regression checks** — [Verified](plan.md#2026-12-29--0285-regression-checks) 13 scripted configurations and 17 cross-version continuations, isolation, retrieval, rollback, belief versions and the four Inspector views. [Session tests](tests/cli/test_debate_sessions.py) now compare uninterrupted and resumed recall under two budgets.
 - [x] **02.8.6 · Documentation and handoff** — [Verified](plan.md#2026-12-29--0286-documentation-and-handoff) the [repository map](docs/architecture.md#repository-map), [CLI](docs/cli-reference.md#choose-a-command), [lessons](docs/README.md) and offline examples. The lab tracks the open chat experiments.
 
 ## 02.6.5 · Architecture Cleanup
@@ -20,11 +34,8 @@ P0, 02.7 MAS Memory and 02.UI.1–9 are implemented. The [memory pilot](docs/eva
 - [x] **P0 · 02.6.5.3** Separated request building and recovery from turn execution. Verified offline request parity and retry limits.
 - [x] **P0 · 02.6.5.4** Verified [synchronous round commits](docs/45-shared-orchestration-runtime.md) and rollback for private histories and message delivery.
 - [x] **P0 · 02.6.5.5** Grouped the original chat memory modules and verified legacy imports, SQLite sessions and vector caching before [02.8 moved them to the lab](docs/agent-memory-lab.md#command-and-source-map).
-- [ ] **P1 · 02.6.5.6** Split tool implementations by capability.
-- [ ] **P1 · 02.6.5.7** Group evaluation modules and consolidate experiment contracts.
-- [ ] **P1 · 02.6.5.8** Separate CLI adapters and demos. See [teaching examples](#separate-teaching-examples-from-the-agent-package).
-- [ ] **P1 · 02.6.5.9** Isolate the replay UI and test offline export.
-- [ ] **P2 · 02.6.5.10** Recheck repository paths and lesson links after the P1 moves. The 02.8.6 handoff covers the current layout.
+
+The [02.9 checklist](#029--mas-architecture-refactoring) records completion of 02.6.5.6–10.
 
 ## Phase 01 closeout and MAS handoff
 
@@ -106,7 +117,7 @@ P0, 02.7 MAS Memory and 02.UI.1–9 are implemented. The [memory pilot](docs/eva
 ## Live debate workspace
 
 - [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
-  - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
+  - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](docs/api.md#runtime-events) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
   - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
   - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
   - [x] **02.UI.4 · Live Debate & Session Management** — [Launch, watch and resume](docs/user-guide.md#browser-workspace) sessions with explicit live consent and committed round snapshots.
@@ -127,24 +138,24 @@ Fresh runs stay isolated by default. Explicit resume restores committed state. S
 
 - [x] **02.7.1 · Ownership and access** — Define authorship, visibility, writers and retention for private history, peer interpretations, beliefs, shared agreements, unresolved issues and user views.
 - [x] **02.7.2 · SQLite persistence and resume** — Scope private turns, memories and vector caches by user, debate and agent. Commit private turns and public round state in one transaction. Restore only committed rounds and matching private histories on explicit resume.
-  - [x] **02.7.2.1** SQLite schema and [debate catalog](src/symposion/mas/storage.py).
-  - [x] **02.7.2.2** Serialize and validate [debate state](src/symposion/mas/serialization.py).
-  - [x] **02.7.2.3** Commit [atomic round checkpoints](src/symposion/mas/checkpoint.py) across all four topologies.
-  - [x] **02.7.2.4** Restore [runtime state](src/symposion/mas/restoration.py) from committed rounds with explicit resume.
+  - [x] **02.7.2.1** SQLite schema and [debate catalog](src/symposion/mas/persistence/storage.py).
+  - [x] **02.7.2.2** Serialize and validate [debate state](src/symposion/mas/persistence/serialization.py).
+  - [x] **02.7.2.3** Commit [atomic round checkpoints](src/symposion/mas/persistence/checkpoint.py) across all four topologies.
+  - [x] **02.7.2.4** Restore [runtime state](src/symposion/mas/persistence/restoration.py) from committed rounds with explicit resume.
   - [x] **02.7.2.5** Integrate CLI resume and restart tests.
 - [x] **02.7.3 · Extraction and updates** — Preserve speaker, source message and round. Track attribution, endorsement, revision and withdrawal. Exclude private judgments and incomplete rounds from shared conclusions.
-  - [x] **02.7.3.1 · Memory Schema & Provenance** — [Memory records](src/symposion/mas/memory.py) reuse Ownership and resolve each argument reference within its authorized source message. [Tests](tests/test_debate_memory.py) cover attribution, round boundaries and visibility.
-  - [x] **02.7.3.2 · Private Memory Extraction** — [Extract](src/symposion/mas/private_memory.py) active beliefs and private readings without extra model calls. [Tests](tests/test_private_memory.py) cover provenance, attribution, withdrawal and isolation. Resume rebuilds the view from committed turns.
-  - [x] **02.7.3.3 · Memory Versioning & Updates** — [Version](src/symposion/mas/belief_versions.py) each commitment under its original belief ID. Link changes to the previous version and peer focus. [Tests](tests/test_belief_versions.py) cover retention, withdrawal, isolation, failed commits and resume.
-  - [x] **02.7.3.4 · Shared Memory & Agreement Validation** — [Derive](src/symposion/mas/shared_memory.py) issues from published questions and agreements from unanimous, exact endorsements in one round. [Tests](tests/test_shared_memory.py) cover access, partial rounds, legacy checkpoints and resume.
-  - [x] **02.7.3.5 · Transactional Memory Integration** — [Store](src/symposion/mas/memory_checkpoint.py) new records in the round transaction. [Tests](tests/test_memory_checkpoint.py) cover atomic rollback, validated replay and legacy rounds.
+  - [x] **02.7.3.1 · Memory Schema & Provenance** — [Memory records](src/symposion/mas/memory/records.py) reuse Ownership and resolve each argument reference within its authorized source message. [Tests](tests/mas/memory/test_debate_memory.py) cover attribution, round boundaries and visibility.
+  - [x] **02.7.3.2 · Private Memory Extraction** — [Extract](src/symposion/mas/memory/private.py) active beliefs and private readings without extra model calls. [Tests](tests/mas/memory/test_private_memory.py) cover provenance, attribution, withdrawal and isolation. Resume rebuilds the view from committed turns.
+  - [x] **02.7.3.3 · Memory Versioning & Updates** — [Version](src/symposion/mas/memory/belief_versions.py) each commitment under its original belief ID. Link changes to the previous version and peer focus. [Tests](tests/mas/memory/test_belief_versions.py) cover retention, withdrawal, isolation, failed commits and resume.
+  - [x] **02.7.3.4 · Shared Memory & Agreement Validation** — [Derive](src/symposion/mas/memory/shared.py) issues from published questions and agreements from unanimous, exact endorsements in one round. [Tests](tests/mas/memory/test_shared_memory.py) cover access, partial rounds, legacy checkpoints and resume.
+  - [x] **02.7.3.5 · Transactional Memory Integration** — [Store](src/symposion/mas/persistence/memory_checkpoint.py) new records in the round transaction. [Tests](tests/mas/persistence/test_memory_checkpoint.py) cover atomic rollback, validated replay and legacy rounds.
 - [x] **02.7.4 · Retrieval and context** — Apply identity and topology visibility rules before ranking. Include authorized memories reconstructed from legacy rounds. Inject only authorized memories into AgentContext and check Inbox boundaries.
   - [x] **02.7.4.1 · Retrieval Scope & Query** — Limit candidates to the speaker's committed view and form the query from visible material.
-  - [x] **02.7.4.2 · Memory Selection & Ranking** — [Select](src/symposion/mas/ranking.py) attributed history separately from active beliefs. Use source links, topical overlap and publication rounds. Return no history when evidence is weak.
-  - [x] **02.7.4.3 · Context Budget & Injection** — [Limit the speaker's request](src/symposion/mas/context_budget.py) to recent rounds plus complete, attributed memories on demand. [Request tests](tests/test_context_budget.py) cover attribution, budget limits, corrections and evidence boundaries.
-  - [x] **02.7.4.4 · Runtime Integration & Regression Tests** — [Run the three modes](docs/cli-reference.md#debate-memory) through the shared CLI and API runner. [Tests](tests/test_debate_context.py) check actual requests, correction, progress assessment and restart parity for four topologies.
+  - [x] **02.7.4.2 · Memory Selection & Ranking** — [Select](src/symposion/mas/memory/ranking.py) attributed history separately from active beliefs. Use source links, topical overlap and publication rounds. Return no history when evidence is weak.
+  - [x] **02.7.4.3 · Context Budget & Injection** — [Limit the speaker's request](src/symposion/mas/memory/context_budget.py) to recent rounds plus complete, attributed memories on demand. [Request tests](tests/mas/memory/test_context_budget.py) cover attribution, budget limits, corrections and evidence boundaries.
+  - [x] **02.7.4.4 · Runtime Integration & Regression Tests** — [Run the three modes](docs/cli-reference.md#debate-memory) through the shared CLI and API runner. [Tests](tests/mas/memory/test_debate_context.py) check actual requests, correction, progress assessment and restart parity for four topologies.
 - [x] **02.7.5 · Memory Isolation & Evaluation** — Verify access first, then evaluate retrieval, continuity and cost.
-  - [x] **02.7.5.1 · Memory Isolation Evaluation** — [Check isolation offline](docs/cli-reference.md#memory-isolation-evaluation) across users, debates, agents, topologies, committed rounds and restarts. [Fault injection tests](tests/test_memory_isolation.py) verify detection of leaks and missing controls.
+  - [x] **02.7.5.1 · Memory Isolation Evaluation** — [Check isolation offline](docs/cli-reference.md#memory-isolation-evaluation) across users, debates, agents, topologies, committed rounds and restarts. [Fault injection tests](tests/evaluation/memory/test_memory_isolation.py) verify detection of leaks and missing controls.
   - [x] **02.7.5.2 · Retrieval Dataset & Evaluation** — [Measure retrieval and packing](docs/evaluation.md#debate-memory-retrieval) on 16 synthetic probes. Trace misses by stage and check current beliefs, authorization, attribution and no-hit controls.
   - [x] **02.7.5.3 · Fixed Debate Prefix & Ablation** — [Compare three answer contexts](docs/evaluation.md#fixed-debate-prefix-and-memory-ablation) on four frozen speaker turns. Recorded 11 valid answers in 12 trials and verified that resume skips all recorded trials.
   - [x] **02.7.5.4 · Memory-aware Blind Judge** — [Grade each answer](docs/evaluation.md#memory-aware-blind-judge) against the same authorized history. The first pilot graded 7 of 11 candidates. Separate current and source references in new requests and retain all attempts.
@@ -176,7 +187,7 @@ See the [evaluation guide](docs/07-retrieval-evaluation.md) for grading criteria
 
 ## Separate teaching examples from the agent package
 
-- [ ] Move the scripted agent, LLM policy, retrieval and multi-turn examples into `examples/`. Remove the dependency of `agent/policy.py` on the hardcoded fixtures in `agent/demo.py`. Update CLI entry points, tests and lesson links, and verify that the examples and live commands still work.
+- [x] Superseded by [02.9.5](plan.md#2026-12-29--0295-cli-and-demo-removal). Model-backed exercises remain available with explicit consent. Offline checks use tests, saved transcripts and evaluation commands. Historical scripted debates can be inspected without new model calls.
 
 ## Phase 01 chat experiments transferred to Agent Memory Lab
 

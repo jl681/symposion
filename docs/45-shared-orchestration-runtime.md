@@ -42,21 +42,21 @@ flowchart TD
 
 当所有发言者都成功且候选消息通过校验后，_commit_round 向每个私有 Session 追加一次 Turn，把需要投递的消息加入 completed，再推进 next_round。即使无人接收消息，独立发言和自我质疑也会提交私有历史。若追加中断，运行时会恢复各自的历史长度、已发布消息和轮次编号，并阻止继续执行。
 
-每个 Session 只负责内存中的发言历史。对于命名辩论，[_commit_round](../src/symposion/mas/runtime.py) 还要在发布前通过 [RoundCheckpoint](../src/symposion/mas/checkpoint.py) 把本轮发言、投递记录、协调状态和派生记忆写入同一个 SQLite 事务。写入失败时撤销本轮追加。[重启恢复](../src/symposion/mas/restoration.py) 从上次成功提交的位置继续。
+每个 Session 只负责内存中的发言历史。对于命名辩论，[_commit_round](../src/symposion/mas/runtime.py) 还要在发布前通过 [RoundCheckpoint](../src/symposion/mas/persistence/checkpoint.py) 把本轮发言、投递记录、协调状态和派生记忆写入同一个 SQLite 事务。写入失败时撤销本轮追加。[重启恢复](../src/symposion/mas/persistence/restoration.py) 从上次成功提交的位置继续。
 
 ## 哪些决定仍由拓扑负责
 
 | 入口 | 调度策略 |
 | --- | --- |
-| [independent](../src/symposion/mas/independent.py) | 只收集开场，不设置收件人，返回各自的回答 |
-| [centralized](../src/symposion/mas/centralized.py) | 开场只交给 Chair。主持成功后将两份任务交给第二轮，回答直接返回用户 |
-| [hybrid](../src/symposion/mas/hybrid.py) | 开场交给 Chair 和对方，第二轮结合主持任务与同行完整论证 |
-| [decentralized](../src/symposion/mas/decentralized.py) | 指定对方为收件人。选择固定阶段或自主回应，在完整轮次后提交立场并按配置判断是否停止 |
+| [independent](../src/symposion/mas/topology/independent.py) | 默认只收集开场，无收件人。`--matched-rounds` 增加一轮私有自我质疑 |
+| [centralized](../src/symposion/mas/topology/centralized.py) | 开场只交给 Chair。主持成功后将两份任务交给第二轮，回答直接返回用户 |
+| [hybrid](../src/symposion/mas/topology/hybrid.py) | 开场交给 Chair 和对方，第二轮结合主持任务与同行完整论证 |
+| [decentralized](../src/symposion/mas/topology/decentralized.py) | 指定对方为收件人。选择固定阶段或自主回应。按配置生成候选立场和停止决定，与本轮一起提交 |
 
 ## 如何验证
 
-阅读 [Runtime 测试](../tests/test_orchestration_runtime.py)，重点对照第二轮失败时的 batch.messages 与 runtime.completed。再看 [Chair 测试](../tests/test_centralized.py) 中被篡改的第二份任务，观察它为什么可以在任何回应请求发出前阻止整批投递。
+阅读 [Runtime 测试](../tests/mas/test_orchestration_runtime.py)，重点对照第二轮失败时的 batch.messages 与 runtime.completed。再看 [Chair 测试](../tests/mas/topology/test_centralized.py) 中被篡改的第二份任务，观察它为什么可以在任何回应请求发出前阻止整批投递。
 
 ```sh
-PYTHONPATH=src python -m unittest tests.test_orchestration_runtime tests.test_centralized
+PYTHONPATH=src python -m unittest tests.mas.test_orchestration_runtime tests.mas.topology.test_centralized
 ```

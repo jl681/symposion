@@ -1,6 +1,6 @@
 # 02.6.3.1 · Cost Analysis
 
-[配对质量](52-quality-improvement.md) · [成本分析实现](../src/symposion/evaluation/topology_costs.py) · [测试](../tests/test_topology_costs.py)
+[配对质量](52-quality-improvement.md) · [成本分析实现](../src/symposion/evaluation/topology/costs.py) · [测试](../tests/evaluation/topology/test_topology_costs.py)
 
 ## 一场讨论需要多少 tokens？
 
@@ -54,11 +54,11 @@ Hybrid 比 Centralized 每场多用 15,611 tokens。按未舍入值拆分，开�
 
 Centralized 在这个子集中用量最低，三项平均分都下降。Hybrid 的原著支持和逻辑均分持平。开场满分比例不同，T02 没有完整对照，且 Judge 有已知归属偏差。保留逐维变化，暂不把三项合并为单位 token 收益。
 
-完整对照的单场用量介于 59,291 和 98,655 之间，中位数 82,973。若以 80,000 作为参考线，12 场中有 7 场超过它。实际设置上限后模型和调度器可以调整行为，历史超线次数不能预测失败次数。02.6.3.4 需预先说明预算和超限策略。
+完整对照的单场用量介于 59,291 和 98,655 之间，中位数 82,973。若以 80,000 作为参考线，12 场中有 7 场超过它。历史超线次数不能预测新一批运行的失败次数。后续[同预算实验](56-equal-budget.md)在固定开场的通信消融上分别比较了历史回放和逐次扣减。
 
 ## 复现与读数
 
-只需辩论记录即可复算成本。追加配套的盲评数据与评分目录，可核对 transcript 摘要并关联质量。全程离线，无需 API Key。
+只需辩论记录即可复算成本。追加[同一批次](evaluation.md#recorded-batches-and-new-runs)的盲评数据与评分目录，可核对 transcript 摘要并关联质量。全程离线，无需 API Key。
 
 ```sh
 symposion evaluate topology-costs --run runs/topology-01

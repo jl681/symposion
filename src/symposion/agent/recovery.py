@@ -3,9 +3,8 @@
 import json
 import sys
 
-from symposion.agent.tool_registry import InvalidGraph, single_step_answer
-from symposion.models.tool_schema import tool
-from symposion.agent.turn_request import STRUCTURED_GUIDANCE, uses_structured_answer
+from symposion.agent.tools import InvalidGraph, single_step_answer, uses_structured_answer
+from symposion.agent.turn_request import STRUCTURED_GUIDANCE
 
 
 def _answer_tools(request):
@@ -112,7 +111,7 @@ def correction_request(request, exc, state, registry, *, debate_turn, policy, re
             decision_registry = single_step_answer(
                 registry, state, params["target_refs"], statement=statement)
             spec = decision_registry.named("answer")
-            answer_tools = [tool(spec.name, spec.description, spec.properties(state))]
+            answer_tools = [spec.schema(state)]
             system = dict(system, content=system["content"].replace(STRUCTURED_GUIDANCE, ""))
             feedback = _graph_feedback(exc, state, statement)
         else:

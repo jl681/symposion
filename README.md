@@ -11,17 +11,16 @@ See whether the speaker defends it, revises it, or lets it go.
 
 ## Can a virtuous person be happy despite lifelong pain?
 
-In the built-in **Virtue and happiness** example, Epictetus asks whether pain can
-take away our ability to choose well. Epicurus presses a different question.
-We might admire someone's courage and still want their pain to end. What does
-that courage alone tell us about their happiness?
-
-Open the example and follow the exchange into round two. Where would you
-challenge either speaker's reasoning?
+Epictetus might ask whether pain can take away our ability to choose well.
+Epicurus might ask how much room pain leaves for pleasure. Put the question
+to both speakers and see which passages they use to support their answers.
 
 ## Quick start
 
-Try the examples and run a scripted debate locally **without an API key**.
+You can review saved sessions locally without an API key. Creating a debate
+or continuing an interrupted one sends requests to your model provider and
+can incur charges.
+
 From the repository root, use Python 3.10+, Node.js 22.12+ and npm.
 
 ```bash
@@ -35,19 +34,24 @@ symposion serve
 
 Open [the workspace](http://127.0.0.1:8000/) in your browser.
 
-- **Read an example** — Select **Virtue and happiness** in the sidebar to explore the discussion above.
-- **Run a debate** — Choose **New debate**, give it a name, select **Hybrid** and start a **Scripted preview**. The preview uses a fixed question and bundled excerpts.
-- **Ask your own question** — [Configure a model and import the texts](docs/configuration.md), then restart with `symposion serve --allow-live`. Live requests can incur provider charges.
+The library starts empty on a fresh installation. To create the first debate,
+[configure a model and import the texts](docs/configuration.md), then
+restart with `symposion serve --allow-live`. Choose **New debate**, enter a
+name and question, select **Hybrid** and confirm the provider charge.
 
-Prefer the terminal? Start with `symposion debate --metrics` or see the [CLI reference](docs/cli-reference.md).
+Prefer the terminal? Use `symposion debate --live --session happiness --topology hybrid --metrics`
+after setup. See the [CLI reference](docs/cli-reference.md) for replay and resume.
+
+To try the passage search without a key, run `symposion search opinion`.
+To compare recorded experiments, [export an HTML replay](docs/evaluation.md#debate-replay-ui).
 
 ## Follow the argument
 
-In the Hybrid preview, open **Arguments** and select a speaker in round two.
+In a saved Hybrid debate, open **Arguments** and select a speaker in round two.
 Click the **Inference** to see how a premise supports the thesis. Follow
 **Chair focus** to find the claim that prompted the response.
 
-![A scripted Hybrid debate showing a premise, inference and thesis alongside the chair's assignments to both speakers](docs/images/arguments.png)
+![An archived Hybrid debate showing a premise, inference and thesis alongside the chair's assignments to both speakers](docs/images/arguments.png)
 
 | To explore | Open |
 | --- | --- |
@@ -78,7 +82,7 @@ from its last completed round.
 ## Explore further
 
 - **Use Symposion** — [Workspace guide](docs/user-guide.md) · [CLI](docs/cli-reference.md) · [Model setup](docs/configuration.md)
-- **Build on it** — [Architecture](docs/architecture.md) · [API and event streaming](docs/api.md) · [Execution walkthrough](docs/46-debate-execution-walkthrough.md)
+- **Build on it** — [Repository map](docs/architecture.md#repository-map) · [API and event streaming](docs/api.md) · [Execution walkthrough](docs/46-debate-execution-walkthrough.md) · [Tests](tests/README.md)
 - **Study the experiments** — [Research design](docs/mas-experiment.md) · [Evaluation and replay](docs/evaluation.md) · [Learning notes in Chinese](docs/README.md)
 - **Study single-agent memory** — [Agent Memory Lab](docs/agent-memory-lab.md) continues the named Mill chats and semantic recall experiments. Debate memory and replay stay in Symposion.
 - **Follow development** — [Roadmap](plan.md) · [Deferred work](TODO.md)

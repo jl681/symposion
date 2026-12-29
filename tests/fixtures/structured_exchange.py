@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from symposion.knowledge.corpus import Corpus
-from symposion.mas.independent import Participant
+from symposion.mas.runtime import Participant
 from symposion.paths import PACKAGE
 
 

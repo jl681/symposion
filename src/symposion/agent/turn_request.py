@@ -8,8 +8,7 @@ from symposion.agent.execution import available_actions
 from symposion.agent.intent import TaskIntent, check_goal
 from symposion.domain.profile import MILL_PROFILE
 from symposion.agent.state import State
-from symposion.agent.tool_registry import tools_for
-from symposion.models.tool_schema import tool
+from symposion.agent.tools import tools_for, uses_structured_answer
 from symposion.domain.turn import Turn
 
 STEPS = 6
@@ -51,11 +50,6 @@ the text to your conclusion. Ask one focused question about a disputed assumptio
 If the text is insufficient, identify the gap. Never assume a predetermined verdict."""
 
 
-def uses_structured_answer(registry):
-    spec = registry.named("answer")
-    return spec is not None and spec.action is StructuredAnswer
-
-
 def response_policy(agent_context, inbox):
     if agent_context is not None:
         if inbox:
@@ -75,8 +69,7 @@ def _step_tools(state, remaining, registry, *, agentic, structured):
             allowed.add(Read)
         if state.read_ids:
             allowed.add(StructuredAnswer if structured else Answer)
-    tools = [tool(spec.name, spec.description, spec.properties(state))
-             for spec in registry if spec.action in allowed]
+    tools = [spec.schema(state) for spec in registry if spec.action in allowed]
     if not tools:
         raise RuntimeError("Insufficient steps to obtain corpus evidence")
     return tools

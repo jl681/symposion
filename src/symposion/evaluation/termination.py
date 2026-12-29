@@ -7,8 +7,8 @@ from dataclasses import asdict
 from itertools import groupby
 from pathlib import Path
 
-from symposion.mas.messages import DebateMessage, build_inbox
-from symposion.mas.termination import RoundDecision, TerminationPolicy, _parse
+from symposion.mas.communication.messages import DebateMessage, build_inbox
+from symposion.mas.deliberation.termination import RoundDecision, TerminationPolicy, _parse
 from symposion.models.client import ModelClient, add_model_options
 
 

@@ -1,18 +1,18 @@
-"""Scripted debate prefixes shared by answer generation and grading tests."""
+"""Local debate prefixes shared by answer generation and grading tests."""
 
 import json
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from symposion.evaluation.debate_prefix import freeze
-from symposion.mas.context_budget import ContextBudget
-from symposion.mas.decentralized import run_decentralized
-from symposion.mas.runner import structured_exchange_demo
-from symposion.mas.transcript import exchange_row
+from symposion.evaluation.memory.prefix import freeze
+from symposion.mas.memory.context_budget import ContextBudget
+from symposion.mas.persistence.transcript import exchange_row
+from symposion.mas.topology.decentralized import run_decentralized
 from symposion.models.client import ModelClient
 from tests.fixtures.arguments import entry
 from tests.fixtures.debates import structured_call
+from tests.fixtures.model import local_model
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
 
 
@@ -50,8 +50,7 @@ class DebateMemoryTestCase(StructuredExchangeTestCase):
     def source(self, beliefs):
         question = "Does pain restrict choice?"
         options = dict(structured=True, peer_understanding=True, dialogue_acts=True, belief_revision=beliefs)
-        events = run_decentralized(question, self.roster, self.client, script_factory=structured_exchange_demo,
-                                   **options)
+        events = run_decentralized(question, self.roster, local_model(), **options)
         return [exchange_row(event, question=question, provider="deepseek", live=False, matched_rounds=False,
                              **options) for event in events]
 

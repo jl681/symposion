@@ -42,7 +42,7 @@ flowchart LR
     R --> P[Passage with source]
 ~~~
 
-search 默认最多返回 5 条，按第一个匹配词截取预览。read 通过 ID 直接取完整段落，未知 ID 抛出 KeyError。当前接口允许直接 read。等接入 Agent 后，是否读过才能引用将由 Runtime 验证。
+`symposion search` 默认最多返回 5 条，按第一个匹配词截取预览。`symposion read` 允许直接指定 ID 取完整段落。ID 不存在时，CLI 将 `Corpus.read` 抛出的 `KeyError` 显示为 `Unknown passage`。[Agent 的 Read 工具](../src/symposion/agent/tools/read.py) 在可检索语料库中只接受本轮已发现且未读的 ID。
 
 ### 如何读懂 BM25
 
@@ -66,7 +66,7 @@ symposion search "opinion opinion"
 symposion search "幸福"
 ~~~
 
-最后一条返回空列表。英文分词器无法直接处理中文，也不做翻译、词形还原或同义词扩展。若将来用户用中文提问，先让 Policy 生成英文检索词是一种可测试的方案。
+最后一条返回空列表。英文分词器无法直接处理中文，也不做翻译、词形还原或同义词扩展。因此 [run 和 chat 的提示](../src/symposion/agent/turn_request.py) 要求模型即使遇到中文问题也用英文关键词搜索。
 
 ### 自测
 
@@ -79,7 +79,7 @@ symposion search "幸福"
 
 </details>
 
-运行 `python3 -m unittest -v` 查看[检索测试](../tests/test_retrieval.py)。下一节再把这两个接口变成 Agent 的动作。
+运行 `python3 -m unittest -v tests.knowledge.test_retrieval` 查看[检索测试](../tests/knowledge/test_retrieval.py)。下一节再把这两个接口变成 Agent 的动作。
 
 ## 深入阅读
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialLimits, memoryHint, memoryOptions } from '../src/memory.ts'
+import { initialLimits, memoryHint, memoryOptions } from '../src/memory/memory.ts'
 
 test('launch sends only the limits supported by the selected memory mode', () => {
   assert.deepEqual(memoryOptions('recall', initialLimits),

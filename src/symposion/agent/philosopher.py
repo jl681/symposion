@@ -4,7 +4,7 @@ from dataclasses import InitVar, dataclass, field
 
 from symposion.agent.session import Session
 from symposion.domain.profile import AgentProfile
-from symposion.agent.tool_registry import ToolRegistry
+from symposion.agent.tools import ToolRegistry
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient
 
@@ -31,8 +31,8 @@ class PhilosopherAgent:
         session = Session(profile=self.profile, agentic=True, registry=registry, window_size=self.window_size)
         object.__setattr__(self, "session", session)
 
-    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, script=None, inbox=(),
+    def ask(self, question: str, *, trace=False, metrics=False, task_intent=None, inbox=(),
             agent_context=None):
         return self.session.ask(question, self.corpus, self.model, trace=trace,
-                                metrics=metrics, task_intent=task_intent, script=script, inbox=inbox,
+                                metrics=metrics, task_intent=task_intent, inbox=inbox,
                                 agent_context=agent_context)

@@ -8,11 +8,11 @@ acts-01 中四次回应都选择了 distinguish。假如爱比克泰德原先就
 
 ## 从阅读到提交
 
-1. [初始化](../src/symposion/mas/beliefs.py)从双方成功开场的非 textual 主张和假设建立各自的快照。假设保留条件身份。排除一般前提、问题和推论，减少把转述当作己方承诺的机会。角色仍可能被模型标错。
+1. [初始化](../src/symposion/mas/deliberation/beliefs.py)从双方成功开场的非 textual 主张和假设建立各自的快照。假设保留条件身份。排除一般前提、问题和推论，减少把转述当作己方承诺的机会。角色仍可能被模型标错。
 2. read_peer 选定对方的一个焦点。revise_belief 读取问题、己方快照、对方论证图和私有复述。模型选一个有效 ID、操作、公开句子和私有理由。程序从复述绑定触发消息和节点。这个关联记录考察了什么，不能证明因果。
-3. [select_act](../src/symposion/mas/acts.py) 与回答共享提案。收窄或替换可以选择 revise，也能通过 distinguish 解释新界限。选择 clarify 行为是在问对方，修订操作 clarify 是在澄清己方。
-4. [回答校验](../src/symposion/agent/dialogue.py)要求变动句子在本轮非问题、非 textual 节点中完整出现，空白规范化后比较。论证图仍须连到结论，引用须本轮读过。提案格式错误和回答错误各最多修正一次。回答修正沿用原提案。
-5. [轮次提交](../src/symposion/mas/decentralized.py)等双方成功后一起更新。任一方失败，本轮两条 beliefs_after 均为 null，保留尝试记录，停止辩论。只有公开消息进入 inbox。私有指对同伴不可见，操作者仍可在日志中看到。状态不跨辩论，不回写 profile、原著或聊天数据库。
+3. [select_act](../src/symposion/mas/deliberation/acts.py) 与回答共享提案。收窄或替换可以选择 revise，也能通过 distinguish 解释新界限。选择 clarify 行为是在问对方，修订操作 clarify 是在澄清己方。
+4. [DebateResponse.validate](../src/symposion/mas/communication/response.py)要求变动句子在本轮非问题、非 textual 节点中完整出现，空白规范化后比较。论证图仍须连到结论，引用须本轮读过。提案格式错误和回答错误各最多修正一次。回答修正沿用原提案。
+5. [共享运行时](../src/symposion/mas/runtime.py) 等双方成功后一起更新立场。任一方失败，本轮两条 `beliefs_after` 均为 null，保留尝试记录，停止辩论。私有状态对同伴不可见，操作者仍可在日志中查看。[命名辩论](cli-reference.md#named-debate-sessions)会保存立场快照和[修订历史](../src/symposion/mas/memory/belief_versions.py)，只供同场恢复与检查，不改写角色设定或原著。
 
 | 操作 | 判断标准 | 提交结果 |
 |---|---|---|
@@ -24,7 +24,7 @@ acts-01 中四次回应都选择了 distinguish。假如爱比克泰德原先就
 
 ## 如何复核
 
-在 [02.3.3](37-dialogue-act-selection.md) 命令上增加 `--belief-revision` 并更换 transcript 路径。离线预览固定 retain，模拟模型测试覆盖五种操作。两人三轮通常多四次模型调用，重试增加成本，全部撤回后跳过修订请求。metrics.belief_revision 已计入本轮总量。
+在 [02.3.3](37-dialogue-act-selection.md) 命令上增加 `--belief-revision` 并更换 transcript 路径。模拟模型测试覆盖五种操作。两人三轮通常多四次模型调用，重试增加成本，全部撤回后跳过修订请求。metrics.belief_revision 已计入本轮总量。
 
 以 1-epictetus/t1 为例，在 JSONL 中从 result.revision.before 找到旧句，根据 trigger_message 和 trigger_ref 读对方原论证，再看 statement、reason 和 beliefs_after。用更新后的 source_message 和 source_ref 核对公开节点。下一轮该作者的 before 应等于上轮提交的快照。
 

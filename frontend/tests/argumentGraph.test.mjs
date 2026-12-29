@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beliefTimelines, locateClaim, locateMemorySource, sharedEntries, supportRows } from '../src/argumentGraph.ts'
+import { supportRows } from '../src/arguments/argumentGraph.ts'
+import { beliefTimelines, locateClaim, locateMemorySource, sharedEntries } from '../src/memory/sources.ts'
 
 const graph = {
   nodes: ['t1', 'a1', 'p1', 'p2', 'q1'].map(id => ({id})),

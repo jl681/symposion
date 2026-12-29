@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { duration, issue, sum, timeline } from '../src/usage.ts'
+import { duration, issue, sum, timeline } from '../src/metrics/usage.ts'
 
 test('usage counts only stage totals and preserves unknown counters independently', () => {
   const rows = [

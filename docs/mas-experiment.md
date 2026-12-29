@@ -1,6 +1,13 @@
 # Proposed multi-agent experiment
 
-[Project overview](../README.md)
+[Project overview](../README.md) · [Current debate architecture](multi-agent-architecture.md) · [Implemented experiments](evaluation.md#topology-experiments)
+
+**Original proposal.** The design below predates the working debate runtime.
+The [topology pilot](48-topology-evaluation.md) compares two authors over two
+rounds. In Centralized and Hybrid, the Chair assigns challenges after the
+openings. The [blind judge](51-blind-judge.md) grades saved responses separately.
+The three-author fixture, final Chair review, reader branching and LangGraph port
+below are proposed exercises. New debate turns require a model.
 
 ## First experiment
 

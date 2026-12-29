@@ -4,7 +4,7 @@
 
 ## 目标由哪些信息组成
 
-[State](../src/symposion/agent/state.py) 中的 question 保留用户原话。调用方可以另行提供 [TaskIntent](../src/symposion/agent/intent.py)。当前没有独立的模型分类器。
+[State](../src/symposion/agent/state.py) 中的 question 保留用户原话。调用方可以另行提供 [TaskIntent](../src/symposion/agent/intent.py)。当前没有独立的模型分类器。下例使用 Python 接口定义目标，普通 `symposion chat` 没有传入 `TaskIntent` 的命令行选项。
 
 ```python
 from symposion.agent.intent import TaskIntent
@@ -32,11 +32,7 @@ intent = TaskIntent.from_dict({
 
 ## 离线观察证据缺口
 
-在 Symposion 根目录执行[示例](../examples/task_intent.py)。两次都用相同的 Search、Read 和 Answer，只改变是否有近期历史。
-
-```sh
-PYTHONPATH=src .venv/bin/python -S examples/task_intent.py
-```
+在 Symposion 根目录运行 `python3 -m unittest -v tests.agent.test_task_intent`。对照缺失历史和未读原文两种情况。
 
 | 观察时点 | pending 待满足条件 | evidence_gaps 证据缺口 |
 | --- | --- | --- |
@@ -52,4 +48,4 @@ PYTHONPATH=src .venv/bin/python -S examples/task_intent.py
 - evidence_gaps 记录缺少的输入。即使缺少近期历史，当前检查也不会阻止提交答案。
 - 两项为空只能说明观察到所需步骤和材料。示例使用占位答案，恰好说明这项检查无法判断用户观点是否相关、回答是否真的完成了比较。
 
-[单元测试](../tests/test_task_intent.py) 覆盖字段校验、目标保护、证据缺口、调用计数和跨轮隔离。
+[单元测试](../tests/agent/test_task_intent.py) 覆盖字段校验、目标保护、证据缺口、调用计数和跨轮隔离。

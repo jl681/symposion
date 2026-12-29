@@ -4,12 +4,18 @@ from tempfile import TemporaryDirectory
 
 from symposion import paths
 
+from tests import CHECKOUT
+
 
 class PathTests(unittest.TestCase):
-    def test_source_checkout_root_and_bundled_data(self):
-        self.assertTrue((paths.ROOT / "pyproject.toml").is_file())
-        self.assertEqual((paths.ROOT / "src" / "symposion").resolve(), paths.PACKAGE)
+    def test_workspace_root_and_bundled_data(self):
+        if paths.PACKAGE == (CHECKOUT / "src" / "symposion").resolve():
+            self.assertEqual(paths.ROOT, CHECKOUT)
+            self.assertTrue((paths.ROOT / "pyproject.toml").is_file())
+        else:
+            self.assertEqual(paths.ROOT, Path.cwd())
         self.assertEqual(paths.DATA, paths.PACKAGE / "data" / "mill")
+        self.assertTrue(any(paths.DATA.glob("*.jsonl")))
 
     def test_find_root_ignores_installed_package_in_project_venv(self):
         with TemporaryDirectory() as tmp:

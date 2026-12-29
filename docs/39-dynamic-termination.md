@@ -4,15 +4,15 @@
 
 ## 谁决定继续
 
-[Orchestrator](../src/symposion/mas/decentralized.py) 先收齐双方消息并提交本轮快照。任一发言失败都触发 agent_failure，保留尝试记录。启用动态终止需要 dialogue acts，立场修订可独立打开。
+[去中心化调度器](../src/symposion/mas/topology/decentralized.py) 把终止策略交给 [共享运行时](../src/symposion/mas/runtime.py)。任一发言失败会触发 `agent_failure`，保留尝试记录并跳过本轮评估。动态终止和立场修订均要求开启对话行为选择，二者可分别启用。
 
-[Progress Evaluator](../src/symposion/mas/termination.py) 在可评估的每个轮次调用一次模型。它读取用户问题、全部已提交的公开论证图、回应关系、行为标签与上次有效的评估（前轮失败时为空）。双方的私有复述、选择理由和立场快照留在各自的流程里。评估结果只供调度使用。
+双方成功后，[TerminationPolicy.check](../src/symposion/mas/deliberation/termination.py) 先检查轮次上下限。需要评估时调用一次模型，输入包括原问题、此前已提交的公开图、本轮两份候选公开图、回应关系、行为标签和上一轮评估（无效时为空）。私有复述、选择理由和立场快照不会发送给评估器。运行时把停止决定和本轮记录一起提交。
 
 | 检查顺序 | Python 的决定 |
 |---|---|
 | 达到 max_rounds | 直接结束，取本轮最后一位有问题节点的发言者的第一个问题作为备选追问 |
 | 尚未达到 min_rounds | 继续 |
-| 评估失败、引用无效或报告新增论据 | 继续，打断连续计数 |
+| 评估失败、引用无效、报告新增论据或变化不确定 | 继续，打断连续计数 |
 | consensus | 本轮结束 |
 | needs_user_input | 连续两次判断需要用户输入且无新论据，每次引用当前双方与更早的问题，第二次还要引用上轮已选中的问题 |
 | stable_disagreement 或 no_progress | 同一状态连续两次且都没有新增论据才结束 |
@@ -22,17 +22,21 @@
 
 ## 复现实验
 
+以下命令运行一次真实辩论，发言和进度评估均会产生模型请求和费用。
+
 ```bash
-symposion debate --topology decentralized --structured-arguments \
+symposion debate --live --topology decentralized --structured-arguments \
   --peer-understanding --dialogue-acts --belief-revision \
-  --dynamic-termination --min-rounds 2 --max-rounds 5 --metrics
+  --dynamic-termination --min-rounds 2 --max-rounds 5 --metrics --transcript runs/termination-02.jsonl
 ```
 
-离线脚本固定第 2 轮 continue，第 3 轮首次 needs_user_input，第 4 轮确认后停止。真实评估加上 `--live --provider deepseek --model deepseek-flash --transcript runs/termination-02.jsonl` 和题目。每轮最后一行 JSONL 的 termination 保存模型判断 assessment、实际停止原因 stop_reason、追问、错误及独立 metrics。每轮评估成本只加一次。
+使用新的输出路径。每轮最后一行 JSONL 的 termination 保存模型判断 assessment、实际停止原因 stop_reason、追问、错误及独立 metrics。每轮评估成本只加一次。
 
-先复核 supporting_refs 是否真正讨论同一条件，再对比 new_arguments 与双方的新推论。程序可以校验引用存在及所属轮次，语义相关性依赖模型。记录误停与多跑的轮次，尤其检查有新反例的重复追问。预算结束时展示的是公开原问题，可能仍以对方哲学家为提问对象。
+先复核 `supporting_refs` 是否真正讨论同一条件，再对比 `changes` 与双方的新推论。旧版记录可查 `new_arguments`。程序可以校验引用存在及所属轮次，语义相关性依赖模型。达到轮数上限时展示的问题来自当轮公开图，可能仍以对方哲学家为提问对象。
 
 ## 独立回放
+
+下面使用历史记录名 `runs/termination-01.jsonl`。如只运行了上面的命令，请改用自己生成的 `runs/termination-02.jsonl`。第一条命令仅检查记录，第二条会重新调用评估模型并产生费用。
 
 ```bash
 symposion evaluate termination --replay runs/termination-01.jsonl
@@ -47,7 +51,7 @@ symposion evaluate termination --replay runs/termination-01.jsonl \
 
 ## Progress Assessment Schema v2
 
-工具 schema 把 changes.ref 限定为本轮图的节点和推论，把 question_refs 限定为已提交的问题节点。运行时仍会复核。出现明确新理由时 policy_reason 为 new_arguments。只有不确定项与重述、澄清时记为 uncertain，保守继续并中断连续确认。
+工具 schema 把 changes.ref 限定为本轮图的节点和推论，把 question_refs 限定为可见公开图中的问题节点。运行时仍会复核。出现明确新理由时 policy_reason 为 new_arguments。只有不确定项与重述、澄清时记为 uncertain，保守继续并中断连续确认。
 
 termination-replay-02 第二轮的理由说「没有实质新增论证」，旧模型却把两处澄清写进 new_arguments，打断了连续确认。现在模型给出双方的关系 relation 和逐条变化 changes，每条包含 kind、当前消息的节点或推论 ref、简短说明 summary。Python 根据变化推导 status，执行轮次与确认规则。旧回放沿用原来的非空列表判断。
 

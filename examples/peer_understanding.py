@@ -5,9 +5,9 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from symposion.mas.argument import Argument, ArgumentNode, Inference
-from symposion.mas.messages import DebateMessage, MessageKind
-from symposion.mas.understanding import read_peer
+from symposion.domain.argument import Argument, ArgumentNode, Inference
+from symposion.mas.communication.messages import DebateMessage, MessageKind
+from symposion.mas.deliberation.understanding import read_peer
 from symposion.models.client import ModelClient, add_model_options
 
 
@@ -41,18 +41,17 @@ def replay(path):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--trace", action="store_true")
-    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--live", action="store_true", required=True, help="Send the selected inputs to the model API")
     parser.add_argument("--replay", type=Path)
     add_model_options(parser)
     args = parser.parse_args()
-    client = ModelClient.configure(args.provider, args.model, live=args.live)
+    client = ModelClient.configure(args.provider, args.model, live=True)
     for label, question, target in replay(args.replay) if args.replay else cases():
         print(label, target.body, sep="\n")
-        if args.live:
-            try:
-                result = read_peer(client, target.recipient_ids[0], question, target, trace=args.trace)
-            except (ValueError, OSError) as exc:
-                parser.error(f"{label}: {exc}")
-            print(json.dumps(asdict(result), ensure_ascii=False, indent=2))
+        try:
+            result = read_peer(client, target.recipient_ids[0], question, target, trace=args.trace)
+        except (ValueError, OSError) as exc:
+            parser.error(f"{label}: {exc}")
+        print(json.dumps(asdict(result), ensure_ascii=False, indent=2))

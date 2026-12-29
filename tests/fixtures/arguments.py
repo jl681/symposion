@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from symposion.mas.argument import Argument, ArgumentNode, Inference
+from symposion.domain.argument import Argument, ArgumentNode, Inference
 
 
 def valid_argument(citations=("mill_p1",)):

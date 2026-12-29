@@ -1,4 +1,4 @@
-"""Execute validated actions against a fixture or a searchable corpus."""
+"""Execute validated actions against supplied passages or a searchable corpus."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -7,7 +7,7 @@ from symposion.domain.turn import Answer
 from symposion.agent.execution import available_actions, plan
 from symposion.agent.state import Observation, State
 from symposion.agent.intent import TaskIntent
-from symposion.agent.tool_registry import DEFAULT_TOOLS, InvalidRetrieval, ToolContext
+from symposion.agent.tools import DEFAULT_TOOLS, InvalidRetrieval, ToolContext
 from symposion.knowledge.corpus import Corpus
 
 

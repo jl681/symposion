@@ -1,7 +1,7 @@
 """Decide tool eligibility and batching before any handlers run."""
 
 from symposion.agent.actions import ActionBatch
-from symposion.agent.tool_registry import DEFAULT_TOOLS
+from symposion.agent.tools import DEFAULT_TOOLS
 
 
 def available_actions(state, remaining, registry=DEFAULT_TOOLS):

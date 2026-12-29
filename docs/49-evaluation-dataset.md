@@ -1,6 +1,6 @@
 # 02.6.2.1 · Evaluation Dataset Builder
 
-[前一节](48-topology-evaluation.md) · [实现](../src/symposion/evaluation/topology_dataset.py) · [测试](../tests/test_topology_dataset.py)
+[前一节](48-topology-evaluation.md) · [实现](../src/symposion/evaluation/topology/dataset.py) · [测试](../tests/evaluation/topology/test_topology_dataset.py)
 
 ## 为什么把一场辩论拆成两种样本
 
@@ -10,7 +10,7 @@
 
 ## 离线构建
 
-输入为一次已记录全部排期的 topology 评测目录。允许场内有失败记录。默认按 `data/processed/classics` 查找原文，使用自定义语料时提供与评测相同的 `--directory`。每次选择一个新输出目录。
+输入为一次已记录全部排期的 topology 评测目录。允许场内有失败记录。默认按 `data/processed/classics` 查找原文，使用自定义语料时提供与评测相同的 `--directory`。每次选择一个新输出目录。示例读取[历史批次](evaluation.md#recorded-batches-and-new-runs)，复跑时将 `--run` 换成上一节的输出目录。
 
 ```sh
 symposion evaluate topology-dataset \
@@ -19,6 +19,8 @@ symposion evaluate topology-dataset \
 ```
 
 程序按 config.json 的排期读取 transcript，核对语料文件摘要，解析 Argument 并检查本轮 citations 与节点引用是否一致。摘录必须对应另一位作者开场中的原句。缺失整场、记录截断、来源不匹配或引文无法定位时，构建会报错。所有记录通过后才发布目录。
+
+下一节的 `--dataset` 使用这里生成的目录。下表是原批次的记录数，新的模型输出可能改变成功发言和交互样本的数量。
 
 ## 输出
 

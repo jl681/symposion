@@ -7,9 +7,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from symposion.cli import main
-from symposion.evaluation import topology_judge
-from symposion.evaluation.topology import TOPOLOGIES
-from symposion.evaluation.topology_dataset import build_dataset
+from symposion.evaluation.shared.judge import configuration
+from symposion.evaluation.topology.dataset import build_dataset
+from symposion.evaluation.topology.judge import schedule
+from symposion.evaluation.topology.pilot import TOPOLOGIES
 from symposion.knowledge.corpus import Corpus
 from symposion.models.client import ModelClient
 from symposion.paths import PACKAGE
@@ -83,7 +84,7 @@ class TopologyTestCase(unittest.TestCase):
             self.build_pilot()
         dataset, judge = self.out.parent / "dataset", self.out.parent / "judge"
         build_dataset(self.out, self.root, dataset)
-        jobs = topology_judge.schedule(dataset)
+        jobs = schedule(dataset)
         index = [json.loads(line) for line in (dataset / "index.jsonl").read_text().splitlines()]
         metadata = {r["sample_id"]: r for r in index}
         attempts = []
@@ -103,6 +104,6 @@ class TopologyTestCase(unittest.TestCase):
         error = dict(attempts[0], error_type="validation", error="Rejected")
         error.pop("grades")
         judge.mkdir()
-        (judge / "config.json").write_text(json.dumps(topology_judge.configuration(self.client, jobs)))
+        (judge / "config.json").write_text(json.dumps(configuration(self.client, jobs)))
         (judge / "results.json").write_text(json.dumps([error, *attempts]))
         return dataset, judge

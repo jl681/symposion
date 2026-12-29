@@ -1,10 +1,12 @@
-# Mill corpus
+# Corpus data
+
+## Mill corpus
 
 Track the source catalog in `src/symposion/data/manifest.json` and the three teaching passages in
 `src/symposion/data/mill/*.jsonl`. Each passage includes a Project Gutenberg source URL.
-The offline demo and BM25 examples rely on this fixed sample.
+The `search` and `read` commands use this sample by default. Mill `run` and `chat` prefer `data/processed/mill/` and fall back to the sample. A live debate with Mill expects the processed corpus by default.
 
-## Rebuild the live corpus
+### Rebuild the live corpus
 
 From the repository root, run `symposion ingest --download` once. This caches
 originals in `data/raw/mill/` and creates `data/processed/mill/` with passages,
@@ -24,3 +26,7 @@ Use `symposion import-classics --download` to cache the two MIT Internet Classic
 Archive translations in `data/raw/classics/`. Each directory under
 `data/processed/classics/` contains sections 1–20 and an edition manifest.
 Use a fresh `--output` directory to rebuild. See the [source guide](../docs/31-philosopher-corpora.md).
+
+## Select a corpus
+
+For `search`, `read`, `run` and `chat`, `--directory` points to a single directory of JSONL passages. For `debate`, it points to a root with one folder per agent ID. Without an override, [the debate runner](../src/symposion/mas/runner.py) resolves each speaker's directory separately. A debate pairing Mill with Epicurus can use the defaults after both imports.

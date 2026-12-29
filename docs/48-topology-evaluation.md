@@ -1,6 +1,6 @@
 # 02.6.1 · Topology Evaluation
 
-[项目计划](../plan.md) · [同轮次对照](47-hybrid-debate.md) · [实验设计](mas-experiment.md)
+[项目计划](../plan.md) · [同轮次对照](47-hybrid-debate.md) · [最初的实验设想](mas-experiment.md)
 
 ## 一场实验里什么会变化
 
@@ -25,7 +25,7 @@
 symposion evaluate topology --repeat 2
 ```
 
-真实运行需要已导入的 classics 语料和配置好的模型。为每批结果选择一个空目录。只跑一道题时可追加 `--probes T01`。
+真实运行需要[导入两位作者的语料](31-philosopher-corpora.md)并[配置模型](configuration.md)。下方命令会消耗 API 额度。为每批结果选择一个空目录。只跑一道题时可追加 `--probes T01`。
 
 ```sh
 symposion evaluate topology --live --provider deepseek --model deepseek-flash \
@@ -50,11 +50,13 @@ symposion evaluate topology --live --provider deepseek --model deepseek-flash \
 - **llm_calls、input_tokens、output_tokens、llm_ms** 汇总全部调用，含失败和修正。chair 字段是其中的主持开销。llm_ms 累计模型请求耗时。某次用量缺失时，对应总量显示 null。
 - 比较成本时同时查看完成率。提前失败的一场可能只执行开场。不同组的时间和用量合计只有在核对场数及失败情况后才可解释。
 
-[批量运行器](../src/symposion/evaluation/topology.py)复用各拓扑的运行函数。它与 debate 命令共用 [transcript 格式](../src/symposion/mas/transcript.py)。02.6.2 评估论证和提问质量，02.6.3 用固定开场或固定总预算进一步检验消息可见性的影响。
+[批量运行器](../src/symposion/evaluation/topology/pilot.py)复用各拓扑的运行函数。它与 debate 命令共用 [transcript 格式](../src/symposion/mas/persistence/transcript.py)。02.6.2 评估论证和提问质量，02.6.3 用固定开场或固定总预算进一步检验消息可见性的影响。
 
 ## 2026-12-23 首批结果
 
-本地批次 `runs/topology-01` 使用 DeepSeek Flash，每题重复两次。24 场共调用模型 517 次，输入 1,376,298 tokens，输出 139,733 tokens，API 请求错误为零。所有 76 份成功的论证图均可重新解析，引用 ID 均能在相应语料中定位。
+本地批次 `runs/topology-01` 使用 DeepSeek Flash，每题重复两次。Git 不包含这些历史记录。按上方命令复跑时，后续章节的 `--run` 应指向自己的 `runs/topology-pilot`，详见[批次目录对照](evaluation.md#recorded-batches-and-new-runs)。
+
+24 场共调用模型 517 次，输入 1,376,298 tokens，输出 139,733 tokens，API 请求错误为零。所有 76 份成功的论证图均可重新解析，引用 ID 均能在相应语料中定位。
 
 | 拓扑 | 整场完成 | 双方成功开场后的完成数 | 首次结构通过 | 修正成功 | 完整对照每场平均 tokens |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -63,7 +65,7 @@ symposion evaluate topology --live --provider deepseek --model deepseek-flash \
 | Centralized | 4/6 | 4/4 | 9/18 | 9/9 | 71,284 |
 | Hybrid | 5/6 | 5/5 | 9/21 | 12/12 | 86,895 |
 
-最后一列只取四组都完成的 T01 第一次、T03 两次，按输入加输出计算，含 Chair 和修正。每组只有三场，开场内容也不同。这批样本适合定位成本和失败来源，拓扑对论证质量的影响仍待盲评。
+最后一列只取四组都完成的 T01 第一次、T03 两次，按输入加输出计算，含 Chair 和修正。每组只有三场，开场内容也不同。这批样本适合定位成本和失败来源。后续的[盲评](51-blind-judge.md)和[配对分析](52-quality-improvement.md)另行检验论证质量。
 
 - **T01 完成 7/8 场，T02 完成 1/8 场，T03 完成 8/8 场**。T02 的六次开场失败都出在 Epicurus，五次取证步数不足，一次重复检索。手动查询其语料时，BM25 搜索 justice 返回空，just unjust 能找到第 17 节。历史记录只有动作名，实际用词和失败原因之间的联系还需要单独验证。
 - **首次通过 37/78**。开场为 22/42，第二轮为 15/36。41 次修正中，10 次把问题当结论，6 次把问题当前提。39 次修正成功。两次最终失败都在第二遍 Independent 自我质疑，T01 的 Epicurus 和 T02 的 Epictetus 在修正后填写了应为空的 target_refs。

@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
-from symposion.mas.beliefs import Operation
+from symposion.mas.deliberation.beliefs import Operation
 
 
 EventName = Literal[

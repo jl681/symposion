@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { traceSummary } from '../src/retrieval.ts'
+import { traceSummary } from '../src/memory/retrieval.ts'
 
 const trace = { status: 'recorded', round_id: 3, memory: 'recall', window_size: 1, candidates: [] }
 

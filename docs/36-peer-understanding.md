@@ -15,7 +15,7 @@ flowchart LR
     D --> F[Public DebateMessage]
 ```
 
-[PeerReading](../src/symposion/mas/understanding.py) 中的 reader_id、sender_id、message_id 来自运行时。模型选择一个 focus_ref，复述 thesis 和 reason，保留 qualifications，并用 uncertainty 标明不确定之处。发送者身份只说明消息来源，不能证明发送者认可消息里转述的每个命题。
+[PeerReading](../src/symposion/mas/deliberation/understanding.py) 中的 reader_id、sender_id、message_id 来自运行时。模型选择一个 focus_ref，复述 thesis 和 reason，保留 qualifications，并用 uncertainty 标明不确定之处。发送者身份只说明消息来源，不能证明发送者认可消息里转述的每个命题。
 
 [回答阶段](../src/symposion/agent/dialogue.py) 每一步复用这份阅读记录和原图。最终 target_refs 必须恰好等于选中的一个 ID。选错焦点会限制后续回答，这是单焦点实验的代价。阅读输出不合法时，丢弃整次输出并用相同论证重试一次；仍失败时，该发言失败，同轮另一方仍可执行，下一轮停止。回答阶段仍有一次修正机会。
 
@@ -23,7 +23,7 @@ flowchart LR
 
 ## 先做两个小实验
 
-在已安装项目的环境运行。去掉 --live 只打印输入图，不请求模型。
+在已安装项目的环境运行。两条命令都会发起模型请求，可能产生费用。
 
 ```bash
 python examples/peer_understanding.py --live
@@ -43,7 +43,7 @@ symposion debate --topology decentralized --structured-arguments \
   "如果一个人拥有完美的德性，却终身承受痛苦，他仍然可以是幸福的吗？"
 ```
 
-对照组去掉 --peer-understanding，并为 transcript 换一个新路径。离线流程预览可运行 `symposion debate --topology decentralized --structured-arguments --peer-understanding`，仅复制示例节点，不测语义。
+对照组去掉 --peer-understanding，并为 transcript 换一个新路径。
 
 完整三轮通常新增四次阅读请求，每次阅读最多额外重试一次。调用数量异常或生成未正常结束时，检查 stderr 中的 finish_reason 与 tool_calls。可用 --trace 查看请求。网络错误不触发阅读重试。result.metrics.peer_understanding 是总计中阅读调用的分项，不要重复相加。valid 仅说明记录通过结构检查。对照实验同时改变了调用次数和允许回应的目标数，不能单独归因于理解步骤。
 

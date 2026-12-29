@@ -6,7 +6,7 @@
 
 Epictetus asks whether suffering can take away a person’s capacity to choose. Epicurus asks what happens to pleasure while pain persists. To bring those arguments into contact, Symposion must decide **who sees which claim**, **who chooses the point of disagreement** and **when a response becomes visible**.
 
-This walkthrough follows a recorded two-round **hybrid** debate. The same speakers and books can also run under three other communication rules.
+This walkthrough follows a recorded two-round **Hybrid** debate. The example is a local run. For a new debate, follow the [model and corpus setup](configuration.md) and select Hybrid in the workspace or [specify it on the CLI](cli-reference.md#debate-options). The terminal defaults to Independent.
 
 ## 1. System overview
 
@@ -37,9 +37,9 @@ In the recorded *hybrid-01* trial, the runtime ran Epictetus first. Epicurus sti
 
 ![Two independent openings commit together. The Chair assigns Epicurus’s p1 to Epictetus and Epictetus’s t1 to Epicurus. The speakers respond from separate inboxes.](diagrams/hybrid-exchange.svg)
 
-**Round 1.** Each speaker published a structured argument. Its nodes identify the thesis, premises, assumptions and questions. Inferences connect supporting nodes to conclusions. A node ID is local to its message, so the Chair must name both the opening and the node.
+**Round 1.** Each speaker published a structured argument. Its nodes identify the thesis, premises, assumptions and questions. Inferences connect supporting nodes to conclusions.
 
-**Between rounds.** The Chair received the original question and both opening graphs. One model call produced two assignments. The following summaries translate the recorded claims into English.
+**Between rounds.** The Chair received the original question and both opening graphs. In one model call it selected a peer node and a challenge for each speaker. A node ID is local to one message, so the [runtime](../src/symposion/mas/topology/centralized.py) paired each node with its opening message ID. The following summaries translate the recorded claims into English.
 
 | Respondent | Peer claim selected by the Chair | Assigned challenge |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ The [decentralized exchange](33-message-protocol.md) supports three optional pri
 2. **Belief revision.** When enabled, the speaker compares that reading with its own thesis and assumptions. It may propose retaining, clarifying, narrowing, retracting or replacing a claim.
 3. **Dialogue act.** The speaker chooses how to respond, for example by objecting, asking for evidence or conceding a point. Its public response can carry that act. The private reading and proposed revision stay separate.
 
-**When does the debate stop?** With dynamic termination enabled, the runtime makes a separate model call to assess the public arguments once both speakers have responded. By default, assessment starts in round 2 and the debate ends by round 5. New arguments or uncertainty keep the exchange open within that budget. The runtime can stop on consensus. Stable disagreement, repetition or a shared blocking question require confirmation across assessments.
+**When does the debate stop?** With dynamic termination enabled, the [progress check](../src/symposion/mas/deliberation/termination.py) runs after both speakers have responded and before the round commits. By default the evaluator can assess the public arguments in rounds 2–4. Round 5 is a hard stop with no evaluator call. New arguments or uncertainty keep the exchange open within that budget. The runtime can stop on consensus. Stable disagreement, repetition or a shared blocking question require confirmation across assessments.
 
 ## 6. What survives a failed round?
 

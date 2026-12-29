@@ -7,15 +7,15 @@ from pathlib import Path
 
 from symposion.agent.philosopher import validate_corpus
 from symposion.knowledge.corpus import Corpus
-from symposion.mas.belief_versions import BeliefVersion
-from symposion.mas.checkpoint import RoundCheckpoint
-from symposion.mas.context_budget import budget_from_config, memory_options
-from symposion.mas.debate_sessions import validate_config
-from symposion.mas.restoration import private_history, private_snapshot, shared_snapshot
-from symposion.mas.retrieval_trace import RetrievalTrace
-from symposion.mas.runner import PROFILES, corpus_path, execute_debate
+from symposion.mas.config import PROFILES, DebateConfig
+from symposion.mas.memory.belief_versions import BeliefVersion
+from symposion.mas.memory.context_budget import budget_from_config, memory_options
+from symposion.mas.memory.retrieval_trace import RetrievalTrace
+from symposion.mas.persistence.checkpoint import RoundCheckpoint
+from symposion.mas.persistence.restoration import private_history, private_snapshot, shared_snapshot
+from symposion.mas.persistence.storage import StoredParticipant
+from symposion.mas.runner import corpus_path, run_configured
 from symposion.mas.runtime import Participant
-from symposion.mas.storage import StoredParticipant
 from symposion.models.client import ModelClient
 
 
@@ -104,26 +104,26 @@ def prepare(store, request, saved=None):
     """Only server configuration and stored sessions can supply filesystem paths."""
     resume = saved is not None
     if resume:
-        config = validate_config(saved.config)
+        config = DebateConfig.from_saved(saved)
         roster = saved.participants
     else:
-        config = request.model_dump(exclude={"name", "question", "topology", "agents"})
-        config.update(memory_options(budget_from_config(config)))
-        roster = tuple(StoredParticipant(PROFILES[key], str(corpus_path(key, request.live)))
-                       for key in request.agents)
-    client = ModelClient.configure(config["provider"], config["model"], live=config["live"])
+        config = request.debate_config
+        roster = tuple(StoredParticipant(PROFILES[key], str(corpus_path(key, config.live)))
+                       for key in config.agents)
+    if not config.live:
+        raise ValueError("Archived scripted sessions are read-only")
+    client = ModelClient.configure(config.provider, config.model, live=True)
     participants = tuple(Participant(p.profile, Corpus(Path(p.corpus_id))) for p in roster)
     for p in participants:
         validate_corpus(p.profile, p.corpus)
     if not resume:
-        config["model"] = client.model
-        validate_config(config)
-        saved = store.create(request.name, request.question, request.topology, roster, config=config)
+        saved = store.create(request.name, config.question, config.topology, roster,
+                             config=config.options(client.model))
     checkpoint = RoundCheckpoint(store, saved.name)
 
     def execute(observe):
-        return execute_debate(saved.question, participants, client, saved.topology, config,
-                              checkpoint=checkpoint, resume=resume, on_event=observe)
+        return run_configured(config, participants, client, checkpoint=checkpoint,
+                              resume=resume, on_event=observe)
 
     return saved, execute
 

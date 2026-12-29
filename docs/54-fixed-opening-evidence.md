@@ -1,6 +1,6 @@
 # 02.6.3.2 · Fixed Opening & Evidence
 
-[成本分析](53-topology-costs.md) · [固定输入](../src/symposion/evaluation/topology_fixed.py) · [调度](../src/symposion/mas/runtime.py) · [测试](../tests/test_topology_fixed.py)
+[成本分析](53-topology-costs.md) · [固定输入](../src/symposion/evaluation/topology/fixed.py) · [调度](../src/symposion/mas/runtime.py) · [测试](../tests/evaluation/topology/test_topology_fixed.py)
 
 ## 为什么要固定两项输入
 
@@ -34,7 +34,7 @@
 
 ## 复现
 
-生成固定输入和预览均可离线完成。输出目录需为新目录。已有 runs/topology-fixed-01 时直接执行第二条。
+生成固定输入和预览均可离线完成。将 `--run` 指向[自主检索基线](48-topology-evaluation.md)，选择新输出目录。已有 `runs/topology-fixed-01` 时直接执行第二条。两步都要能读取原批次对应的语料，自定义路径用 `--directory` 指定。
 
 ```sh
 symposion evaluate topology-freeze \
@@ -60,5 +60,5 @@ symposion evaluate topology \
 - **完成率**。开场来自历史成功样本，replayed_turns 单列，attempted_turns 和 answered 仅统计新发言。固定组的完成率以已有完整开场为条件。不能从中推断 T02 的开场检索已经改善。
 - **成本**。复用开场的本轮调用与 token 用量为零。topology-costs 单列 source_openings_excluded，6 组选中开场的历史用量为 68 次调用、145,313 tokens。新请求中再次传递历史和原文的输入开销仍照常统计。
 - **盲评**。同题同次同作者的开场在四组中共享一个样本 ID 和一次评分。所有第二轮均成功时，96 条发言记录对应 12 份开场、48 份回应和 48 份交互，共 108 个评分任务。保留每场的索引和配对关系。
-- **验证范围**。使用上述 6 组真实开场和模拟模型输出，核对了 24 场中的 48 份作者请求与 12 份主持请求及续跑。没有对新回答进行真实生成或盲评。
-- **剩余变量**。Centralized 和 Hybrid 仍分别请求 Chair，第二轮任务要求也存在差别。02.6.3.3 将控制指派与回应要求，再分别比较全文可见性和指派策略。
+- **验证范围**。本节使用上述 6 组真实开场和模拟模型输出，核对了 24 场中的 48 份作者请求与 12 份主持请求及续跑。这里的核对只覆盖执行流程。
+- **剩余变量**。Centralized 和 Hybrid 仍分别请求 Chair，第二轮任务要求也存在差别。后续[通信消融](55-communication-ablation.md)统一了指派与回应要求，并对真实生成的回应做了盲评。

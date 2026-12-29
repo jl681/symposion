@@ -38,13 +38,7 @@ flowchart LR
 
 ## 运行和检查
 
-脚本预览只演示数据流，两方都会选择预设的 clarify，不调用模型。
-
-```bash
-symposion debate --topology decentralized --structured-arguments --peer-understanding --dialogue-acts
-```
-
-真实实验使用新文件名，避免覆盖已有记录。
+以下命令会产生 API 请求和费用。真实实验使用新文件名，避免覆盖已有记录。
 
 ```bash
 symposion debate --agents epictetus epicurus --topology decentralized \
@@ -67,8 +61,8 @@ symposion debate --agents epictetus epicurus --topology decentralized \
 
 ## 代码入口
 
-- [acts.py](../src/symposion/mas/acts.py) 定义候选行为、选择请求和校验。
-- [runtime.py](../src/symposion/mas/runtime.py) 的 run_stage 顺序执行阅读、选择和回答，并分项计量。
-- [dialogue.py](../src/symposion/agent/dialogue.py) 将所选行为对应的指令交给工具决策循环。
-- [decentralized.py](../src/symposion/mas/decentralized.py) 与 [messages.py](../src/symposion/mas/messages.py) 负责轮次、公开标签和目标校验。
-- [测试](../tests/test_dialogue_acts.py) 演示不同选择、私有边界、失败与回放。
+- [acts.py](../src/symposion/mas/deliberation/acts.py) 定义候选行为、选择请求和校验。
+- [runtime.py](../src/symposion/mas/runtime.py) 的 `_execute_stage` 顺序执行阅读、可选的立场修订、行为选择和回答，并分项计量。
+- [DebateResponse](../src/symposion/mas/communication/response.py) 将所选行为对应的指令交给 [build_request](../src/symposion/agent/turn_request.py)。
+- [decentralized.py](../src/symposion/mas/topology/decentralized.py) 与 [messages.py](../src/symposion/mas/communication/messages.py) 负责轮次、公开标签和目标校验。
+- [测试](../tests/mas/deliberation/test_dialogue_acts.py) 演示不同选择、私有边界、失败与回放。
