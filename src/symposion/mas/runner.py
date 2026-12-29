@@ -93,7 +93,11 @@ def structured_exchange_demo(kind, inbox, *, focus=None):
                           "The cited passage provides the stated textual support."),
             ),
         )
-        return StructuredAnswer("", "", "", argument.passage_ids, argument, refs)
+        # Both scripted speakers endorse the clarification in their first direct response.
+        # Repeating the same wording in a later round carries no fresh endorsement.
+        endorse = kind is MessageKind.RESPONSE and target is not None and target.round_id == 1
+        return StructuredAnswer("", "", "", argument.passage_ids, argument, refs,
+                                endorsed_refs=("t1",) if endorse else ())
     return decide
 
 

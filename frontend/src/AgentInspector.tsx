@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, ChevronDown, LockKeyhole, Search, Send, Wrench } from 'lucide-react'
+import { BookOpen, ChevronDown, History, ListFilter, LockKeyhole, Search, Send, Users, Wrench } from 'lucide-react'
 import { request, sourceLabel, title, type Answer, type Debate } from './model'
 import type { Progress } from './useDebate'
 import { Portrait } from './Portrait'
 import { MemoryInspector } from './MemoryInspector'
+import { SharedMemory } from './SharedMemory'
+import { BeliefHistory } from './BeliefHistory'
 import type { ClaimLocation } from './argumentGraph'
 import './inspector.css'
 
-export interface Selection { agent: string; round?: number; memory?: boolean }
+export interface Selection { agent: string; round?: number; memory?: 'shared' | 'private' | 'retrieval' | 'evolution' }
 type Diagnostics = Record<string, Record<string, string>>
 export interface Trace {
   tools: string[]
@@ -100,14 +102,32 @@ export function AgentInspector({ debate, selection, select, events, enabled, sho
   debate: Debate; selection: Selection; select: (s: Selection) => void; events: Progress[]; enabled: boolean
 }) {
   const { agent, round, memory } = selection
+  const shared = memory === 'shared'
+  const speaker = agent === 'chair' ? debate.agents[0] : agent
+  const readers = shared && (debate.topology === 'centralized' || debate.topology === 'hybrid')
+    ? [...debate.agents, 'chair'] : debate.agents
   const latest = memory ? debate.rounds.length : Math.max(debate.rounds.length, events[0]?.round_id ?? 0, 1)
   const number = round ?? latest
   const record = debate.rounds.find(r => r.round_id === number)
   const answer = record?.answers.find(a => a.agent_id === agent)
   const path = '/' + encodeURIComponent(debate.debate_id) + '/rounds/' + number + '/agents/' + encodeURIComponent(agent)
   const controls = <>
-    <h4>{memory ? 'Memory owner' : 'Speaker'}</h4>
-    <div className="speakers">{debate.agents.map(id =>
+    {memory && <div className="memory-scope" role="group" aria-label="Memory scope">
+      <button aria-pressed={shared} onClick={() => select({...selection, memory: 'shared'})}>
+        <Users size={14}/>Shared
+      </button>
+      <button aria-pressed={memory === 'private'} onClick={() => select({agent: speaker, round, memory: 'private'})}>
+        <LockKeyhole size={13}/>Private
+      </button>
+      <button aria-pressed={memory === 'retrieval'} onClick={() => select({agent: speaker, round, memory: 'retrieval'})}>
+        <ListFilter size={14}/>Retrieval
+      </button>
+      <button aria-pressed={memory === 'evolution'} onClick={() => select({agent: speaker, round, memory: 'evolution'})}>
+        <History size={14}/>Evolution
+      </button>
+    </div>}
+    <h4>{shared ? 'Visible to' : memory === 'private' ? 'Memory owner' : 'Speaker'}</h4>
+    <div className="speakers">{readers.map(id =>
       <button key={id} aria-pressed={id === agent} onClick={() => select({...selection, agent: id})}>
         <Portrait id={id} size={32}/>{title(id)}
       </button>)}</div>
@@ -119,11 +139,18 @@ export function AgentInspector({ debate, selection, select, events, enabled, sho
   </>
   if (memory) return <div className="agent-view">
     {controls}
-    {!answer ? <p role="status">Memory appears after the round commits.</p>
-      : !enabled ? <div className="private"><h4><LockKeyhole size={13}/>Private memory</h4>
+    {!record ? <p role="status">Memory appears after the round commits.</p>
+      : shared ? <SharedMemory key={path} path={path} debate={debate} reader={agent} through={number} showSource={showSource}/>
+      : memory === 'evolution' ? debate.tracks_beliefs
+        ? <BeliefHistory key={path} path={path} enabled={enabled} agent={agent} round={number}
+            rounds={debate.rounds} showSource={showSource} compact/>
+        : <p className="memory-note">This debate did not track beliefs. Choose Decentralized and enable Belief revision
+            when starting a debate to follow changes to each speaker’s claims.</p>
+      : !enabled ? <div className="private"><h4><LockKeyhole size={13}/>{memory === 'retrieval' ? 'Retrieval trace' : 'Private memory'}</h4>
           <p>Start the local server with <code>--allow-diagnostics</code> to inspect private records.</p>
         </div>
-      : <MemoryInspector key={path} path={path} debate={debate} agent={agent} through={number} showSource={showSource}/>}
+      : <MemoryInspector key={path + memory} path={path} retrieval={memory === 'retrieval'}
+          debate={debate} agent={agent} through={number} showSource={showSource}/>}
   </div>
 
   const progress = events.filter(e => e.agent_id === agent && e.round_id === number)

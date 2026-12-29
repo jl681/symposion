@@ -99,10 +99,11 @@ export function Inspector({ debate, close, go, selection, select, events, enable
     <div className="bar"><strong>Inspector</strong><button aria-label="Close inspector" onClick={close}><PanelRightClose size={18}/></button></div>
     {debate.created_at && <div className="inspect-tabs">
       <button aria-pressed={!selection} onClick={() => select()}>Overview</button>
-      <button aria-pressed={!!selection && !selection.memory} onClick={() => select({...speaker, memory: false})}>Agent</button>
-      <button aria-pressed={!!selection?.memory} onClick={() => select({...speaker, memory: true})}>Memory</button>
+      <button aria-pressed={!!selection && !selection.memory} onClick={() =>
+        select({agent: speaker.agent === 'chair' ? debate.agents[0] : speaker.agent, round: speaker.round})}>Agent</button>
+      <button aria-pressed={!!selection?.memory} onClick={() => select({...speaker, memory: selection?.memory ?? 'shared'})}>Memory</button>
     </div>}
-    {selection ? <div className="inspect-content" key={[selection.agent, selection.round, !!selection.memory].join('-')}>
+    {selection ? <div className="inspect-content" key={[selection.agent, selection.round, selection.memory].join('-')}>
       <AgentInspector debate={debate} selection={selection} select={select} events={events} enabled={enabled} showSource={showSource}/>
     </div> : <div className="inspect-content">
       <Topology key={debate.debate_id} debate={debate} events={events} go={go}/>

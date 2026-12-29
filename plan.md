@@ -2,7 +2,7 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**当前主线** 02.UI.9 Memory Visualization。02.UI.9.1 [记忆配置](docs/user-guide.md#memory-configuration)和 02.UI.9.2 [记忆检查器](docs/user-guide.md#memory-inspector)已完成，下一步是 02.UI.9.3 Shared Memory。02.6.4 回放、02.UI.1–8 实时工作台与 02.7 MAS Memory 已完成。[记忆评测](docs/evaluation.md#debate-memory-cost-and-effectiveness)补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
+**当前主线** 02.UI.9 Memory Visualization 已完成。02.UI.9.1 [记忆配置](docs/user-guide.md#memory-configuration)、02.UI.9.2 [记忆检查器](docs/user-guide.md#memory-inspector)、02.UI.9.3 [共享记忆](docs/user-guide.md#shared-memory)、02.UI.9.4 [检索追踪](docs/user-guide.md#retrieval-trace)和 02.UI.9.5 [记忆演化](docs/user-guide.md#memory-evolution)已覆盖配置、存储、使用与版本变化。02.6.4 回放、02.UI.1–8 实时工作台与 02.7 MAS Memory 已完成。[记忆评测](docs/evaluation.md#debate-memory-cost-and-effectiveness)补评后有 8/11 条有效评分，仅 2 组具备三种策略的完整评分，保留全历史默认值。P03 评分失败和扩大复测列入支线。02.6.2.5 人工校准可选。02.3.5.6 的语义验收转入 02.6.2。02.2 的固定三轮流程保留为对照组。勾选表示该条交付已完成。父项下仍有未完成的子项时保持未勾选。原有工程细节参见 [TODO.md](TODO.md)，教学材料参见 [docs/README.md](docs/README.md)。
 
 ## 主线
 
@@ -157,7 +157,7 @@
     - [ ] **02.6.5.8 · CLI and demos** — Separate command adapters, packaged demos and standalone examples. Verify installed commands and offline examples.
     - [ ] **02.6.5.9 · UI** — Isolate presentation from analysis. Verify run selection and offline HTML export.
   - [ ] **P2 · 02.6.5.10 · Documentation** — Refresh the repository map and lesson navigation. Check local links after moves.
-- [ ] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
+- [x] **02.UI · Live Debate Workspace** — Inspect live debates and saved rounds alongside offline evaluation replay.
   - [x] **02.UI.1 · Runtime Event Protocol** — [Observe](examples/runtime_events.py) all four topologies with versioned metadata. Publish routing references after commit and omit private content.
   - [x] **02.UI.2 · FastAPI & Live Event Streaming** — [Serve](docs/api.md#local-debate-api-and-live-streaming) local sessions, committed snapshots and resumable SSE. Verify concurrent readers and owner isolation.
   - [x] **02.UI.3 · Frontend Foundation & Layout** — [Browse](docs/user-guide.md#browser-workspace) saved sessions, inspect committed arguments and sources, and navigate rounds on desktop and mobile.
@@ -166,12 +166,12 @@
   - [x] **02.UI.6 · Interactive Topology Visualization** — [Explore](docs/user-guide.md#interactive-topology) committed deliveries by round and participant. Trace chair assignments and peer responses back to their sources.
   - [x] **02.UI.7 · Argument Graph & Belief Evolution** — [Trace](docs/user-guide.md#argument-graph-and-belief-evolution) structured claims, warrants and citations. Reveal private commitments through a selected round with separate consent.
   - [x] **02.UI.8 · Metrics & Execution Timeline** — Compare [committed usage](docs/user-guide.md#metrics-and-execution-timeline) across rounds and inspect timing, retries and failures in the latest run.
-  - [ ] **02.UI.9 · Memory Visualization** — Let a presenter follow a speaker's memory from configuration to evidence use in the existing workspace.
+  - [x] **02.UI.9 · Memory Visualization** — Let a presenter follow a speaker's memory from configuration to evidence use in the existing workspace.
     - [x] **02.UI.9.1 · Memory Configuration** — [Choose a mode](docs/user-guide.md#memory-configuration) at launch and explain which earlier rounds are eligible. Show the saved mode in the Inspector and on resume. Keep private limits and retrieved records out of public summaries.
     - [x] **02.UI.9.2 · Memory Inspector** — A belief timeline omits peer readings. [Inspect](docs/user-guide.md#memory-inspector) one owner's active claims and interpretations through a committed round after separate confirmation. Open each public source or focus in Arguments.
-    - [ ] **02.UI.9.3 · Shared Memory** — Distinguish validated agreements from unresolved issues. Link each to the public contributions that support it.
-    - [ ] **02.UI.9.4 · Retrieval Trace** — A saved mode cannot tell us what entered a request. Show eligible candidates, ranking, exclusions, budget and injected records for one answer. Mark missing traces explicitly.
-    - [ ] **02.UI.9.5 · Memory Evolution** — Trace retained, revised and withdrawn claims across committed rounds. Preserve source and trigger links and respect the selected round on replay.
+    - [x] **02.UI.9.3 · Shared Memory** — [Inspect](docs/user-guide.md#shared-memory) agreements and published questions visible to a speaker or Chair through a committed round. Trace every endorsement and question to its public argument.
+    - [x] **02.UI.9.4 · Retrieval Trace** — A saved mode cannot tell us what entered a request. [Inspect](docs/user-guide.md#retrieval-trace) candidate ranks, exclusions, budget and optional memory for a committed answer. Label scripted previews and missing traces explicitly.
+    - [x] **02.UI.9.5 · Memory Evolution** — [Trace](docs/user-guide.md#memory-evolution) retained, revised and withdrawn claims across committed rounds. Preserve source and trigger links and respect the selected round on replay.
 
 - [x] **02.7 · MAS Memory** — 支持用户返回讨论，同时保持新实验默认相互独立。
   - [x] **02.7.1 · 记忆归属与权限** — 区分个人历史、对同行的理解、私有立场、讨论共识与争点、用户观点。定义作者、可见范围、更新者和生命周期。
@@ -733,3 +733,24 @@
 - **Previous plan and decision** — 02.UI.9.1 showed the configured history mode. 02.UI.9.2 adds a separately confirmed snapshot for one owner through one committed round. Reuse 02.7.3 extraction and 02.7.4 visibility rules, verify the saved projection, and link each claim or reading focus to its message-local argument. Keep shared records, actual injection and version history in 02.UI.9.3–5 respectively.
 - **Verification criteria** — Check owner and round isolation, confirmation, redaction, retention, narrowing, withdrawal, legacy replay, and source navigation. Changing the selected speaker or cutoff must hide revealed records.
 - **Verification** — 479 Python tests, 12 Node tests and the production build passed. Local scripted browser checks covered desktop and mobile, changing speaker and round, and navigation from a reading to the peer premise. No live model calls were made.
+
+### 2026-12-29 · 02.UI.9.3 Shared Memory
+
+- **Evidence** — 02.UI.9.2 exposed private interpretations and beliefs. The scripted responses repeated a clarification without endorsing it. The 02.7.3.4 extractor preserves questions by origin and records explicit unanimous claims per round. It does not decide when a question is resolved.
+- **Previous plan and decision** — Extend Inspector → Memory with a default Shared view alongside the gated Private view. Apply the existing source visibility rules to each reader, including the Chair where present. Group identical questions only within one round and retain every source link. New scripted direct responses explicitly endorse the clarification in round 2 only. Existing records and live generation remain unchanged. Actual prompt use stays in 02.UI.9.4 and version history in 02.UI.9.5.
+- **Verification criteria** — Check all four topologies, isolation between sessions, missing or inconsistent records, committed cutoffs and legacy replay. Verify that the scripted agreement has both links, repeated wording in round 3 adds no endorsement, and each link opens the correct public node.
+- **Verification** — 481 Python tests, 14 Node tests and the production build passed. Desktop and phone-sized browser checks covered reader selection, the Chair's two sources, earlier cutoffs, and navigation to the public argument. All checks used local data without provider calls.
+
+### 2026-12-29 · 02.UI.9.4 Retrieval Trace
+
+- **Evidence** — 02.UI.9.2–3 show memory after a round. Existing turns saved the mode and aggregate character counts without a candidate list. In the scripted round 3 example the two highest matches already appear in the window. A reading saved in round 2 qualifies because its source is in round 1.
+- **Previous plan and decision** — Capture decisions in the 02.7.4 packer and commit them with each private turn. Resolve display text against the speaker's authorized earlier records on explicit confirmation. Preserve ranking and budget behavior, distinguish scripted packing from live injection and leave earlier unrecorded selections unknown. Version changes remain in 02.UI.9.5.
+- **Verification criteria** — Compare decisions with the model request and its retry, account for every visible candidate and serialized character, and check denial, redaction, incomplete rounds, mixed legacy resume and public source navigation.
+- **Verification** — 485 Python tests, 16 Node tests and the production build passed. Local desktop and phone-sized browser checks covered the scripted trace. The desktop check also covered switching speakers and rounds, opening the original premise and reducing the limit from 2,048 to 100 characters. The 380-character reading no longer fit. Model request tests used a local stand-in. No paid calls were made.
+
+### 2026-12-29 · 02.UI.9.5 Memory Evolution
+
+- **Evidence** — The active snapshot in 02.UI.9.2 drops superseded and withdrawn claims. The 02.UI.7 timeline read decisions directly from saved turns. A speaker can retain a claim in several rounds, so counting decisions overstates the number of versions.
+- **Previous plan and decision** — Complete 02.UI.9 by sharing one timeline between Arguments and Inspector → Memory → Evolution. Verify the selected speaker's committed history with the 02.7.3.3 version rules and 02.7.3.5 checkpoint records. Link each decision to the effective publication and the peer trigger when present. Keep the saved format, scripted retention and full-history default unchanged.
+- **Verification criteria** — Retention preserves the version and source. Changes advance the version. Withdrawal preserves the earlier wording in history only. Respect the selected round, require separate confirmation, reject inconsistent records and preserve the chain after resume.
+- **Verification** — 487 Python tests, 18 Node tests, 389 memory isolation checks and the production build passed. Tests covered interruption, resume and mixed checkpoint formats. Desktop checks used temporary scripted revisions to verify narrowing, withdrawal, earlier cutoffs and both argument links. A phone-sized browser verified the default retention preview and navigation to the peer premise. No model calls were made.

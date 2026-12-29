@@ -25,6 +25,7 @@ from symposion.mas.private_memory import extract_private_memories
 from symposion.mas.retrieval import (
     RetrievalScope, build_scope, current_private, visible_private, visible_shared,
 )
+from symposion.mas.retrieval_trace import PackingDecision, RetrievalTrace
 from symposion.mas.shared_memory import extract_shared_memories
 from symposion.mas.messages import (
     AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
@@ -348,7 +349,8 @@ class OrchestrationRuntime:
                            self._shared_memories, reading=reading)
 
     def answer_context(self, agent_id: str, context: AgentContext, *, budget: ContextBudget,
-                       reading: PeerReading | None = None, revision: Revision | None = None) -> AgentContext:
+                       reading: PeerReading | None = None, revision: Revision | None = None,
+                       decisions: list[PackingDecision] | None = None) -> AgentContext:
         """Prepare one speaker request from the full delivery, leaving the round intact."""
         if context.answer_view is not None:
             raise ValueError("Expected the original stage context")
@@ -363,7 +365,8 @@ class OrchestrationRuntime:
         if revision is not None and (reading is None or
                 (revision.trigger_message, revision.trigger_ref) != (reading.message_id, reading.focus_ref)):
             raise ValueError("Revision does not match the current peer focus")
-        view = AnswerView(context, budget, reading, revision, pack_memory(scope, budget, revision))
+        packed = pack_memory(scope, budget, revision, decisions=decisions)
+        view = AnswerView(context, budget, reading, revision, packed)
         return replace(context, answer_view=view)
 
     def _check_routes(self, recipients, assignments):
@@ -449,8 +452,8 @@ class OrchestrationRuntime:
             raise RuntimeError("Round commits require in-memory sessions without extraction")
         self.failed = True
         staged = []
-        prepare_answer = (partial(self.answer_context, budget=self.context_budget)
-                          if self.context_budget is not None else None)
+        # Stage traces beside the private turns, outside metrics, events and transcripts.
+        traces = {}
         for (agent, actions), context in zip(self.agents, contexts):
             key = context.agent_id
             self.events.emit("agent.started", agent_id=key, stage=stage)
@@ -458,12 +461,18 @@ class OrchestrationRuntime:
                 if self.fixed and self.next_round == 1:
                     result, turn = _replay_opening(agent, self.fixed[key])
                 else:
+                    decisions = [] if self.checkpoint is not None and not controlled else None
+                    prepare_answer = (partial(self.answer_context, budget=self.context_budget, decisions=decisions)
+                                      if self.context_budget is not None else None)
+                    script = script_for(context) if script_for else None
                     result, turn = _execute_stage(
                         agent, actions, context, trace=self.trace, commit=False, events=self.events,
-                        prepare_answer=prepare_answer,
-                        script=script_for(context) if script_for else None,
+                        prepare_answer=prepare_answer, script=script,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)
+                    if decisions is not None:
+                        traces[key] = RetrievalTrace(self.debate_id, key, context.round_id,
+                                                     script is not None, tuple(decisions))
             except Exception as exc:
                 reason = type(exc).__name__
                 print(f"{stage} | {key} failed: {reason}", file=sys.stderr)
@@ -502,13 +511,13 @@ class OrchestrationRuntime:
                 self.events.emit("assessment.failed" if decision.error else "assessment.completed")
                 batch = replace(batch, termination=decision)
                 final = final or bool(decision.stop_reason)
-            self._commit_round(turns, batch, beliefs, chair_plan, final)
+            self._commit_round(turns, batch, beliefs, chair_plan, final, traces)
             self.events.committed(batch, assignments, final)
         else:
             self._round_failed(stage, "agent_failure")
         return batch
 
-    def _commit_round(self, turns, batch, beliefs, chair_plan, final):
+    def _commit_round(self, turns, batch, beliefs, chair_plan, final, traces):
         """Roll back local appends if any speaker or the durable commit fails."""
         previous = self.completed
         round_id = self.next_round
@@ -524,7 +533,7 @@ class OrchestrationRuntime:
                 agent.session.commit_turn(turn, agent.model, trace=self.trace)
             if self.checkpoint is not None:
                 self.checkpoint.commit(batch, published, beliefs, chair_plan, final,
-                                       self.corpus_fingerprints, self.exchange_options, private + shared)
+                                       self.corpus_fingerprints, self.exchange_options, private + shared, traces)
             self.completed = published
             self._private_memories = memories
             self._shared_memories = shared_history

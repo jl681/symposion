@@ -10,7 +10,7 @@ from symposion.mas.ownership import RecordKind
 from symposion.mas.ranking import select_memories
 from symposion.mas.runtime import OrchestrationRuntime
 from symposion.mas.storage import DebateStore, StoredParticipant
-from symposion.web.sessions import inspect_memory
+from symposion.web.sessions import belief_history, inspect_memory, inspect_shared_memory
 from tests.fixtures.debates import choose, structured_turn, summary
 from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
@@ -214,9 +214,24 @@ class MemoryCheckpointTests(StructuredExchangeTestCase):
         self.advance(resumed, resumed.restored[0])
         replayed = self.start(resume=True)
         self.assertEqual([v.version for v in replayed.belief_history_for("epictetus")], [1, 2])
+        store = replayed.checkpoint.store
+        history = belief_history(store, replayed.debate_id, 2, "epictetus")
+        self.assertEqual([(e["round_id"], e["operation"], e["version"]) for e in history],
+                         [(1, "opening", 1), (2, "narrow", 2)])
+        self.assertEqual(belief_history(store, replayed.debate_id, 1, "epictetus"), history[:1])
+        self.assertEqual((history[1]["previous"], history[1]["claim"]), ("Choice matters.", "Only while lucid."))
+        self.assertEqual((history[1]["source_message"], history[1]["trigger_message"], history[1]["trigger_ref"]),
+                         ("2-epictetus", "1-epicurus", "p1"))
+        self.assertNotIn("Private", json.dumps(history))
+        retained = belief_history(store, replayed.debate_id, 2, "epicurus")[-1]
+        self.assertEqual((retained["operation"], retained["version"], retained["source_message"]),
+                         ("retain", 1, "1-epicurus"))
         for n, claim in ((1, "Choice matters."), (2, "Only while lucid.")):
             view = inspect_memory(replayed.checkpoint.store, replayed.debate_id, n, "epictetus")
             self.assertEqual([r["claim"] for r in view["records"] if r["kind"] == "belief"], [claim])
+            shared = inspect_shared_memory(replayed.checkpoint.store, replayed.debate_id, n, "epictetus")
+            by_round = [r for r in shared["records"] if r["round_id"] == n and r["kind"] == "agreement"]
+            self.assertEqual([r["text"] for r in by_round], [claim])
         self.assertEqual([r["round_id"] for r in self.rows(replayed).values()], [2] * 6)
 
     def test_same_name_and_local_ids_do_not_leak_across_users_or_chair_routes(self):
@@ -228,10 +243,15 @@ class MemoryCheckpointTests(StructuredExchangeTestCase):
             agreement, = [m for m in shared if m.ownership.kind is RecordKind.AGREEMENT]
             self.assertEqual(agreement.text, f"Claim by {user}")
             self.assertEqual(agreement.ownership.user_id, user)
+            chair = inspect_shared_memory(restored.checkpoint.store, restored.debate_id, 1, "chair")
+            self.assertEqual([r["text"] for r in chair["records"] if r["kind"] == "agreement"],
+                             [f"Claim by {user}"])
             self.assertEqual(restored.private_memories_for("chair"), ())
             self.assertEqual(restored.private_memories_for("user"), ())
             for actor in restored.ids:
                 issue, = restored.shared_memories_for(actor)
+                view = inspect_shared_memory(restored.checkpoint.store, restored.debate_id, 1, actor)
+                self.assertEqual([r["kind"] for r in view["records"]], ["issue"])
                 self.assertEqual(issue.ownership.source_ids, (f"1-{actor}",))
                 self.assertEqual(restored.private_memories_for(actor)[0].text, f"Claim by {user}")
                 view = inspect_memory(restored.checkpoint.store, restored.debate_id, 1, actor)

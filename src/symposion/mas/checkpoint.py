@@ -41,7 +41,7 @@ class RoundCheckpoint:
             return restore_rounds(db, debate, runtime)
 
     def commit(self, batch, published, previous_beliefs, chair_plan, final, fingerprints, options,
-               memories):
+               memories, traces):
         debate = self.debate
         ids = tuple(p.profile.agent_id for p in debate.participants)
         if (not batch.complete or tuple(r.agent_id for r in batch.results) != ids
@@ -67,7 +67,7 @@ class RoundCheckpoint:
         for result in batch.results:
             actor = result.agent_id
             after = batch.beliefs_after[actor] if batch.beliefs_after is not None else None
-            payload = dumps(PrivateTurn(debate.question, result, after))
+            payload = dumps(PrivateTurn(debate.question, result, after, traces.get(actor)))
             loads(payload, PrivateTurn, messages=published if public else (),
                   previous_beliefs=previous_beliefs.get(actor) if previous_beliefs else None)
             turns.append((debate.debate_id, n, actor, payload))

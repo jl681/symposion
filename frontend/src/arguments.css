@@ -22,20 +22,31 @@
 .questions { padding: 12px 0 }
 .questions button { padding: 7px 12px }
 .claim { padding: 9px 0 4px }
-.claim h4,.beliefs h4 { color: var(--green) }
+.claim h4 { color: var(--green) }
 .claim p,.claim blockquote,.beliefs li p { font: 400 17px/1.6 var(--serif) }
 .claim summary { gap: 8px; color: var(--green); font-size: 13px; font-weight: 550; padding: 6px 0 }
 .claim blockquote { margin: 10px 0; padding-left: 15px; border-left: 2px solid #abbeaf; white-space: pre-line }
 .claim h5 { margin: 12px 0 0 }
 .claim-links button,.beliefs button { font-size: 13px; line-height: 1.6; color: var(--green); font-weight: 550; text-align: left }
 .beliefs button:hover,.claim-links button:hover { text-decoration: underline }
-.beliefs h4 { margin: 22px 0 14px }
-.beliefs ol { list-style: none; margin: 0 0 0 6px; padding-left: 19px; border-left: 1px solid #c7d8cd }
+.belief-scope { color: var(--muted); font-size: 13px; margin: 8px 0 12px }
+.argument-view .beliefs details { padding: 14px 0; border-top: 1px solid var(--line) }
+.beliefs summary { font-size: 14px; color: var(--green); font-weight: 600 }
+.beliefs small { margin-left: auto; font-weight: 550 }
+.beliefs summary svg:last-child { margin-left: 2px }
+.beliefs ol { list-style: none; margin: 16px 0 0 6px; padding-left: 16px; border-left: 1px solid #c7d8cd }
 .beliefs li { position: relative; padding-bottom: 20px }
-.beliefs li::before { content: ''; position: absolute; left: -24px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--green) }
-.beliefs li p { margin: 7px 0 }
-.beliefs .prior { color: var(--muted); font-size: 15px }
-.beliefs small { margin-left: 10px; color: #914726 }
+.beliefs li:last-child { padding-bottom: 0 }
+.beliefs li::before { content: ''; position: absolute; left: -21px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--green) }
+.beliefs [data-operation=retain]::before { background: white; border: 1px solid var(--green) }
+.beliefs [data-operation=retract]::before { background: #914726 }
+.beliefs .withdrawn,.beliefs [data-operation=retract] strong { color: #914726 }
+.beliefs li span { margin-left: 8px; color: var(--muted); font-size: 12px }
+.beliefs li p { margin: 6px 0; color: var(--ink); white-space: pre-line }
+.beliefs.memory-view li p { font-size: 15px; line-height: 1.45 }
+.beliefs li p.retained { font: inherit; font-size: 13px; color: var(--muted) }
+.beliefs.memory-view .claim-links { gap: 4px 12px }
+.beliefs.memory-view .claim-links button { font-size: 12px }
 .beliefs code { display: inline }
 @media(max-width: 600px) {
   .graph-picker select { margin: 0; width: 100% }

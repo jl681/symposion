@@ -1,6 +1,8 @@
 """Check speaker requests at the shared runner boundary, including SQLite restarts."""
 
 import json
+from contextlib import closing
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -9,6 +11,7 @@ from symposion.mas.checkpoint import RoundCheckpoint
 from symposion.mas.ranking import select_memories
 from symposion.mas.runner import execute_debate
 from symposion.mas.storage import DebateStore, StoredParticipant
+from symposion.web.sessions import inspect_retrieval
 from tests.fixtures.debates import choose, structured_call, structured_turn, summary
 from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
@@ -111,6 +114,30 @@ class DebateContextTests(StructuredExchangeTestCase):
         self.assertEqual(changed, [21, 22, 23, 24, 28, 29, 30])
         self.assertEqual(payload(requests[23]), payload(requests[24]))
 
+    def test_trace_matches_the_answer_and_retry_without_exposing_the_reading_reason(self):
+        topology = "decentralized"
+        config = self.options(topology, memory="recall", memory_top_k=1)
+        roster = tuple(StoredParticipant(p.profile, p.profile.agent_id) for p in self.roster)
+        saved = self.store.create("trace", "Pain?", topology, roster, config=config)
+        results, requests = self.execute(topology, config, self.calls(topology),
+                                         checkpoint=RoundCheckpoint(self.store, saved.name))
+        with patch("symposion.mas.context_budget.select_memories", side_effect=AssertionError):
+            report = inspect_retrieval(self.store, saved.debate_id, 3, "epictetus")
+        self.assertTrue(report["recall_ran"])
+        self.assertFalse(report["scripted"])
+        item, = (r for r in report["candidates"] if r["outcome"] == "included")
+        self.assertEqual(item["kind"], "peer_reading")
+        for call in requests[21:25]:
+            memory = payload(call)["debate_memory"]
+            self.assertEqual(item["chars"], len(json.dumps(memory, ensure_ascii=False)))
+            self.assertEqual(item["chars"], report["memory_chars"])
+            self.assertIn(item["text"], memory[0]["text"])
+            self.assertIn("Pain reading 2 by epictetus", memory[0]["text"])
+            self.assertEqual(item["sources"][0]["message_id"], memory[0]["sources"][0]["message_id"])
+        self.assertNotIn("Pain reading", str(report))
+        self.assertNotIn("retrieval_trace", str(asdict(results[-2])))
+        self.assertNotIn("focus_overlap", str(self.events))
+
     def test_progress_assessment_retains_full_public_history_only(self):
         topology = "decentralized"
         options = self.options(topology, memory="recall")
@@ -149,6 +176,12 @@ class DebateContextTests(StructuredExchangeTestCase):
                     with self.assertRaisesRegex(RuntimeError, "Stopped after commit"):
                         self.execute(topology, config, self.calls(topology), checkpoint=checkpoint)
                 prefix = [call.args[0] for call in self.client.complete.call_args_list]
+                # Simulate a session saved before the Inspector captured retrieval decisions.
+                debate_id = checkpoint.debate.debate_id
+                with closing(self.store._connect()) as db, db:
+                    db.execute("""UPDATE debate_turns
+                                  SET payload=json_remove(payload, '$.payload.retrieval_trace')
+                                  WHERE debate_id=?""", (debate_id,))
                 checkpoint = RoundCheckpoint(self.store, topology)
                 with self.assertRaisesRegex(ValueError, "Context budget"):
                     self.execute(topology, self.options(topology), [], checkpoint=checkpoint, resume=True)
@@ -158,6 +191,11 @@ class DebateContextTests(StructuredExchangeTestCase):
                 self.assertEqual(prefix + suffix, uninterrupted)
                 self.assertEqual(self.store.load(topology).status, "completed")
                 self.execute(topology, config, [], checkpoint=RoundCheckpoint(self.store, topology), resume=True)
+                old = inspect_retrieval(self.store, debate_id, stop, "epictetus")
+                self.assertEqual(old["status"], "missing")
+                new = inspect_retrieval(self.store, debate_id, stop + 1, "epictetus")
+                self.assertEqual(new["status"], "recorded")
+                self.assertEqual(new["recall_ran"], topology == "decentralized")
 
                 if topology == "decentralized":
                     self.assertIn("debate_memory", payload(suffix[-1]))

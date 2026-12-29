@@ -11,7 +11,8 @@ from symposion.mas.belief_versions import BeliefVersion
 from symposion.mas.checkpoint import RoundCheckpoint
 from symposion.mas.context_budget import budget_from_config, memory_options
 from symposion.mas.debate_sessions import validate_config
-from symposion.mas.restoration import private_snapshot
+from symposion.mas.restoration import private_history, private_snapshot, shared_snapshot
+from symposion.mas.retrieval_trace import RetrievalTrace
 from symposion.mas.runner import PROFILES, corpus_path, execute_debate
 from symposion.mas.runtime import Participant
 from symposion.mas.storage import StoredParticipant
@@ -167,6 +168,19 @@ def inspect_turn(store, debate_id, round_id, agent_id, *, private=False):
     return dict(tools=result["metrics"].get("actions", []), passages=passages)
 
 
+def inspect_shared_memory(store, debate_id, round_id, reader):
+    """Expose only public claims and their message-local origins for this reader."""
+    with closing(store._connect()) as db:
+        db.execute("BEGIN")
+        debate = _owned(store, db, debate_id)
+        records = shared_snapshot(db, debate, reader, round_id)
+    return dict(reader_id=reader, through_round=round_id, records=[
+        dict(kind=r.ownership.kind.value, round_id=r.ownership.round_id, text=r.text,
+             sources=[dict(message_id=ref.message_id, ref_id=ref.ref_id) for ref in r.refs])
+        for r in records
+    ])
+
+
 def inspect_memory(store, debate_id, round_id, agent_id):
     """Project active commitments and interpretations without private reasoning."""
     with closing(store._connect()) as db:
@@ -191,45 +205,80 @@ def inspect_memory(store, debate_id, round_id, agent_id):
     return dict(owner_id=agent_id, through_round=round_id, records=records)
 
 
-def belief_history(store, debate_id, round_id, agent_id):
-    """Return one speaker's opening commitments and explicit decisions up to a checkpoint."""
+def inspect_retrieval(store, debate_id, round_id, agent_id):
+    """Join recorded decisions to authorized pre-turn records without rerunning ranking."""
     with closing(store._connect()) as db:
         db.execute("BEGIN")
-        _owned(store, db, debate_id)
-        rows = db.execute("""
-            SELECT t.round_id, t.payload
-            FROM debate_turns t JOIN debate_rounds r USING (debate_id, round_id)
-            WHERE t.debate_id=? AND t.agent_id=? AND t.round_id<=?
-            ORDER BY t.round_id
-        """, (debate_id, agent_id, round_id)).fetchall()
-    if len(rows) != round_id:
-        raise LookupError("Unknown contribution")
+        debate = _owned(store, db, debate_id)
+        row = db.execute("""
+            SELECT t.payload FROM debate_turns t JOIN debate_rounds r USING (debate_id, round_id)
+            WHERE t.debate_id=? AND t.round_id=? AND t.agent_id=?
+        """, (debate_id, round_id, agent_id)).fetchone()
+        if row is None or agent_id not in {p.profile.agent_id for p in debate.participants}:
+            raise LookupError("Unknown contribution")
+        turn = json.loads(row["payload"])["payload"]
+        if turn["result"]["agent_id"] != agent_id or turn["question"] != debate.question:
+            raise ValueError("Inconsistent retrieval turn")
+        identity = dict(agent_id=agent_id, round_id=round_id)
+        if turn.get("retrieval_trace") is None:
+            return dict(**identity, status="missing")
+        trace = RetrievalTrace.from_dict(turn["retrieval_trace"])
+        if (trace.debate_id, trace.agent_id, trace.round_id) != (debate_id, agent_id, round_id):
+            raise ValueError("Retrieval belongs to a different contribution")
+
+        budget = budget_from_config(debate.config)
+        options = memory_options(budget)
+        used = sum(d.chars for d in trace.decisions if d.outcome == "included")
+        history = sum(d.rank is not None and d.outcome == "included" for d in trace.decisions)
+        expected = dict(**options, memory_chars=used) if budget else None
+        if (turn["result"]["metrics"].get("context") != expected
+                or budget and (used > budget.max_memory_chars or history > budget.top_k)):
+            raise ValueError("Trace differs from the saved answer budget")
+
+        ran = budget is not None and budget.needs_recall(round_id)
+        visible = {}
+        if ran:
+            for record, reading in private_snapshot(db, debate, agent_id, round_id - 1):
+                # Never render formatted peer notes. They contain a private rationale.
+                visible[record.memory_id] = (record, reading.thesis if reading else record.text)
+            for record in shared_snapshot(db, debate, agent_id, round_id - 1):
+                visible[record.memory_id] = (record, record.text)
+        if {d.memory_id for d in trace.decisions} != visible.keys():
+            raise ValueError("Trace differs from the speaker's visible candidates")
+
+    candidates = []
+    for entry in trace.decisions:
+        record, text = visible[entry.memory_id]
+        candidates.append(dict(
+            kind=record.ownership.kind.value, recorded_round=record.ownership.round_id, text=text,
+            sources=[dict(message_id=r.message_id, ref_id=r.ref_id) for r in record.refs],
+            outcome=entry.outcome, chars=entry.chars, rank=entry.rank, match=entry.match,
+            focus_overlap=entry.focus_overlap, question_overlap=entry.question_overlap))
+    return dict(**identity, status="recorded", scripted=trace.scripted, **options,
+                recall_ran=ran, memory_chars=used, candidates=candidates)
+
+
+def belief_history(store, debate_id, round_id, agent_id):
+    """Expose verified versions and explicit decisions without private rationales."""
+    with closing(store._connect()) as db:
+        db.execute("BEGIN")
+        debate = _owned(store, db, debate_id)
+        events = private_history(db, debate, agent_id, round_id).evolution
+    if events is None:
+        raise LookupError("No belief tracking for this contribution")
 
     timeline = []
-    previous = {}
-    for row in rows:
-        turn = json.loads(row["payload"])["payload"]
-        result = turn["result"]
-        if result["agent_id"] != agent_id or turn["beliefs_after"] is None:
-            raise LookupError("No belief tracking for this contribution")
-        current = {b["id"]: b for b in turn["beliefs_after"]}
-        revision = result["revision"]
-        if row["round_id"] == 1:
-            affected = current.values()
-        elif revision and revision["operation"]:
-            affected = [current[revision["belief_id"]]]
-        else:
-            affected = []
-        for belief in affected:
-            entry = {key: belief[key] for key in
-                     ("id", "claim", "role", "active", "source_message", "source_ref")}
-            entry.update(round_id=row["round_id"], operation="opening")
-            if revision:
-                entry.update(operation=revision["operation"], previous=previous[belief["id"]]["claim"],
-                             trigger_message=revision["trigger_message"], trigger_ref=revision["trigger_ref"])
-                # Retraction preserves the old claim as inactive. Its public withdrawal is separate.
-                if not belief["active"]:
-                    entry["withdrawal"] = revision["statement"]
-            timeline.append(entry)
-        previous = current
+    for event in events:
+        version = event.version
+        belief = version.belief
+        entry = dict(id=belief.id, role=belief.role.value, claim=belief.claim, active=belief.active,
+                     source_message=belief.source_message, source_ref=belief.source_ref,
+                     round_id=event.round_id, version=version.version, operation="opening")
+        if revision := event.revision:
+            previous = next(b for b in revision.before if b.id == belief.id)
+            entry.update(operation=revision.operation.value, previous=previous.claim,
+                         trigger_message=revision.trigger_message, trigger_ref=revision.trigger_ref)
+            if not belief.active:
+                entry["withdrawal"] = version.text
+        timeline.append(entry)
     return timeline

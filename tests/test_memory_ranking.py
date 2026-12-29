@@ -1,7 +1,9 @@
+import json
 import unittest
 from dataclasses import replace
 
 from symposion.mas.context import AgentContext
+from symposion.mas.context_budget import ContextBudget, pack_memory
 from symposion.mas.memory import ArgumentRef, MemoryRecord
 from symposion.mas.messages import DebateMessage
 from symposion.mas.ownership import MemoryAccess, Ownership, RecordKind
@@ -101,3 +103,22 @@ class MemoryRankingTests(unittest.TestCase):
                          ["issue/alpha/q1", "issue/beta/q1"])
         reversed_scope = replace(scope, shared=scope.shared[::-1], sources=scope.sources[::-1])
         self.assertEqual(select_memories(reversed_scope), result)
+
+    def test_trace_follows_deduplication_window_budget_and_history_limit(self):
+        scope = self.scope(issues=("Pain?", "Virtue?", "Pain?", "Unrelated?"),
+                           claims=("Pain and virtue", "Other position"),
+                           reading="Pain limits choice " * 100)
+        budget = ContextBudget(window_size=1, max_memory_chars=500, top_k=1)
+        decisions = []
+        packed = pack_memory(scope, budget, None, decisions=decisions)
+        self.assertEqual(packed, pack_memory(scope, budget, None))
+        self.assertEqual(len(decisions), len(scope.private) + len(scope.shared))
+        self.assertEqual({d.outcome for d in decisions},
+                         {"window", "included", "top_k", "budget", "duplicate", "no_match"})
+        included, = (d for d in decisions if d.outcome == "included")
+        skipped, = (d for d in decisions if d.outcome == "budget")
+        self.assertGreater(skipped.chars, budget.max_memory_chars)
+        self.assertLess(skipped.rank, included.rank)
+        self.assertEqual(included.chars, len(packed))
+        self.assertEqual(json.loads(packed)[0]["kind"], "agreement")
+        self.assertEqual((included.match, included.focus_overlap, included.question_overlap), ("topic", 1, 1))

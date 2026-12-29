@@ -13,6 +13,7 @@ from symposion.mas.messages import (
     AssignmentMessage, DebateMessage, build_inbox, decode_message, validate_target_refs,
 )
 from symposion.mas.runtime import StageResult
+from symposion.mas.retrieval_trace import RetrievalTrace
 from symposion.mas.termination import RELATIONS, RoundDecision, _parse
 from symposion.mas.understanding import PeerReading
 
@@ -22,6 +23,7 @@ class PrivateTurn:
     question: str
     result: StageResult
     beliefs_after: tuple[Belief, ...] | None = None
+    retrieval_trace: RetrievalTrace | None = None
 
     def __post_init__(self):
         if not isinstance(self.question, str) or not self.question.strip():
@@ -166,7 +168,9 @@ def _private(data, messages, previous):
             raise ValueError("Expected an opening for initial beliefs")
         beliefs = initialize(current)
     result = StageResult(actor, answer, raw["error"], raw["metrics"], reading, decision, revision)
-    return PrivateTurn(data["question"], result, beliefs)
+    trace = data.setdefault("retrieval_trace", None)  # Older turns did not capture packing decisions.
+    return PrivateTurn(data["question"], result, beliefs,
+                       RetrievalTrace.from_dict(trace) if trace is not None else None)
 
 
 def _termination(data, messages):

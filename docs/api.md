@@ -70,9 +70,11 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `POST /api/debates` | Create a named session and start execution. HTTP 202 includes `debate_id` and `events_url`. |
 | `GET /api/debates/{id}` | Read a committed snapshot with speaker answers, routing information and per-round metrics. Private readings, revisions and prompts are excluded. |
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}` | Read committed tool names and verified cited passages. |
+| `GET /api/debates/{id}/rounds/{round}/agents/{agent}/shared-memory` | Read agreements and questions visible to the specified reader through a committed round. No diagnostics flag required. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/diagnostics` | Requires `--allow-diagnostics` and JSON `{"confirm":true}` for this contribution. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/beliefs` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` to return that speaker's committed history through this round. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/memory` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for one speaker's active beliefs and peer readings through a committed round. |
+| `POST /api/debates/{id}/rounds/{round}/agents/{agent}/retrieval-trace` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for the optional memory prepared for one committed answer. |
 | `GET /api/debates/{id}/events` | Subscribe to JSON messages over SSE. Disconnecting does not cancel the worker. |
 | `POST /api/debates/{id}/resume` | Send `{}` for an interrupted scripted session. Active or completed runs return 409. |
 
@@ -85,7 +87,20 @@ the configured `memory` mode for this feature. Sessions predating the setting
 report `full`. An unrecognized stored mode displays as null. Limits and recalled
 records stay out of the public responses and event stream.
 
-The [Memory Inspector](user-guide.md#memory-inspector) reads a single SQLite
+The [shared view](user-guide.md#shared-memory) accepts a participant ID or
+`chair` in Centralized and Hybrid sessions. It returns `reader_id`,
+`through_round` and `records`. Each record includes `kind` (`issue` or
+`agreement`), `round_id`, `text` and `sources` with `message_id` and `ref_id`.
+Each published question keeps its own record. Every agreement links all
+endorsing speakers. The reader must have access to every source.
+
+The server reconstructs shared evidence from committed publications in a
+single read transaction, checks the stored projection where available and
+excludes private turns. Unknown readers, debates and uncommitted rounds
+return 404. Inconsistent evidence returns 409. Valid sessions without
+visible shared records return an empty list in `records`.
+
+The [private view](user-guide.md#private-memory) reads a single SQLite
 snapshot. Its response contains `owner_id`, `through_round` and `records`.
 Each record identifies its `kind`, `subject_id`, save round (`round_id`) and
 public focus (`source_message`, `source_ref`). A `belief` includes `role` and
@@ -97,6 +112,39 @@ The endpoint returns an empty list of records for a valid contribution with
 no active beliefs or readings. Disabled access or refused confirmation returns
 403. Unknown sessions, speakers and uncommitted rounds return 404. A mismatch
 between stored memory and the selected speaker's committed history returns 409.
+
+The [evolution view](user-guide.md#memory-evolution) uses `/beliefs`. The
+response is an ordered list of opening commitments and explicit decisions
+through the selected round. Each row contains a stable opening `id`, `role`,
+`round_id`, `operation`, one-based `version`, `claim`, `active`, `source_message`
+and `source_ref`. Subsequent decisions include `previous`, `trigger_message`
+and `trigger_ref`. A `retain` reuses the current version and source. A `retract`
+keeps the former claim inactive and adds the public `withdrawal` text. Other
+changes publish the revised claim. Private reasons are excluded.
+
+The server verifies the same committed prefix as the private view before
+returning any entries. Access and error codes follow that endpoint. A session
+without belief tracking returns 404. Tracking with no eligible claims returns
+an empty list.
+
+The [retrieval trace](user-guide.md#retrieval-trace) returns `agent_id`,
+`round_id` and `status`. A turn with no stored trace returns `missing` with
+no inferred candidates. A `recorded` trace includes `scripted`, `recall_ran`,
+the effective memory settings, `memory_chars` and `candidates`. Scripted
+previews run the packer locally. Only model-backed answers send a request.
+
+Each candidate has a `kind`, `recorded_round`, display `text`, public `sources`,
+`outcome` and `chars`. Ranked history also has a one-based `rank`, `match`
+(`focus`, `message` or `topic`), `focus_overlap` and `question_overlap`.
+Outcomes are `included`, `revision`, `window`, `no_match`, `duplicate`, `top_k`
+or `budget`. Only included items and items that exceeded the remaining
+budget have a nonzero character cost. Only included items contribute to
+`memory_chars`. Peer readings expose just the thesis in this view.
+
+The trace is saved with the private turn. The server checks the recorded
+IDs against the speaker's visible records through the **previous** round
+and the totals against the saved budget and turn metrics. It never re-ranks
+history. Access and error codes follow the private memory endpoint.
 
 Offline runs use the built-in question and excerpts. To enable paid requests,
 start with `symposion serve --allow-live` and explicitly send `"live": true` on

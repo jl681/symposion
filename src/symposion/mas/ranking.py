@@ -51,6 +51,8 @@ class MemorySelection:
     round_id: int
     active_beliefs: tuple[BeliefVersion, ...] = field(repr=False)
     history: tuple[RankedMemory, ...] = field(repr=False)
+    unmatched: tuple[str, ...] = field(default=(), repr=False)
+    duplicates: tuple[str, ...] = field(default=(), repr=False)
 
 
 _READING_LABEL = re.compile(r"^(?:Thesis|Reason|Qualifications|Uncertainty):", re.MULTILINE)
@@ -90,6 +92,7 @@ def select_memories(scope: RetrievalScope, *, top_k: int | None = 3) -> MemorySe
     focus_terms = _terms(query.focus_text)
     question_terms = _terms(query.question) - focus_terms
     hits = []
+    unmatched = []
     for record in (*scope.private, *scope.shared):
         if record.ownership.kind is RecordKind.BELIEF:
             continue
@@ -102,6 +105,7 @@ def select_memories(scope: RetrievalScope, *, top_k: int | None = 3) -> MemorySe
         if focus is not None and focus in record.refs:
             match = Match.FOCUS
         elif not (focused or general):
+            unmatched.append(record.memory_id)
             continue
         elif query.message_id in record.ownership.source_ids:
             match = Match.MESSAGE
@@ -111,9 +115,14 @@ def select_memories(scope: RetrievalScope, *, top_k: int | None = 3) -> MemorySe
         hits.append(RankedMemory(record, origin, match, focused, general))
 
     selected = {}
+    duplicates = []
     for hit in sorted(hits, key=RankedMemory.sort_key):
-        selected.setdefault(hit.duplicate_key(), hit)
+        key = hit.duplicate_key()
+        if key in selected:
+            duplicates.append(hit.record.memory_id)
+            continue
+        selected[key] = hit
         if len(selected) == top_k:
             break
     return MemorySelection(scope.user_id, scope.debate_id, scope.agent_id, scope.round_id,
-                           beliefs, tuple(selected.values()))
+                           beliefs, tuple(selected.values()), tuple(sorted(unmatched)), tuple(duplicates))

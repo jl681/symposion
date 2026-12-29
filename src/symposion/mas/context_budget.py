@@ -8,6 +8,7 @@ from symposion.mas.context import AgentContext
 from symposion.mas.ownership import RecordKind
 from symposion.mas.ranking import RankedMemory, select_memories
 from symposion.mas.retrieval import RetrievalScope
+from symposion.mas.retrieval_trace import PackingDecision
 from symposion.mas.understanding import PeerReading
 
 
@@ -93,40 +94,61 @@ def _history_item(hit: RankedMemory) -> dict:
     return item
 
 
-def pack_memory(scope: RetrievalScope, budget: ContextBudget, revision: Revision | None) -> str:
+def pack_memory(scope: RetrievalScope, budget: ContextBudget, revision: Revision | None, *,
+                decisions: list[PackingDecision] | None = None) -> str:
     """Count the serialized array, including attribution, escaping and separators."""
     if not budget.needs_recall(scope.round_id):
         return ""
     first_visible = scope.round_id - budget.window_size
     selection = select_memories(scope, top_k=None)
-    remaining = budget.max_memory_chars - 2  # array brackets
+    remaining = budget.max_memory_chars
     entries = []
 
-    def include(item: dict) -> bool:
+    def consider(key, item=None, *, skip=None, **ranking):
         nonlocal remaining
-        encoded = json.dumps(item, ensure_ascii=False)
-        cost = len(encoded) + (2 if entries else 0)
-        if cost > remaining:
-            return False
-        entries.append(encoded)
-        remaining -= cost
-        return True
+        cost = 0
+        outcome = skip
+        if outcome is None:
+            encoded = json.dumps(item, ensure_ascii=False)
+            # Charge the first item for the brackets and each later item for ", ".
+            cost = len(encoded) + 2
+            outcome = "budget"
+            if cost <= remaining:
+                entries.append(encoded)
+                remaining -= cost
+                outcome = "included"
+        if decisions is not None:
+            decisions.append(PackingDecision(key, outcome, cost, **ranking))
+        return outcome == "included"
 
     # The existing revision payload includes the pre-decision state and the change.
-    if revision is None:
-        for version in selection.active_beliefs:
-            if version.ownership.round_id >= first_visible:
-                continue
+    for version in selection.active_beliefs:
+        if revision is not None:
+            consider(version.memory_id, skip="revision")
+        elif version.ownership.round_id >= first_visible:
+            consider(version.memory_id, skip="window")
+        else:
             ref, = version.refs
-            include(dict(kind="belief", role=version.belief.role.value, text=version.text,
-                         sources=[dict(speaker=scope.agent_id, round_id=version.ownership.round_id,
-                                       message_id=ref.message_id, ref_id=ref.ref_id)]))
+            source = dict(speaker=scope.agent_id, round_id=version.ownership.round_id,
+                          message_id=ref.message_id, ref_id=ref.ref_id)
+            consider(version.memory_id, dict(kind="belief", role=version.belief.role.value,
+                                             text=version.text, sources=[source]))
 
     accepted = 0
-    for hit in selection.history:
+    for rank, hit in enumerate(selection.history, 1):
         # A reading written last round may describe a much older publication.
-        if hit.source_round < first_visible and include(_history_item(hit)):
+        skip = None
+        if hit.source_round >= first_visible:
+            skip = "window"
+        elif accepted == budget.top_k:
+            skip = "top_k"
+        if consider(hit.record.memory_id, None if skip else _history_item(hit), skip=skip,
+                    rank=rank, match=hit.match.name.lower(), focus_overlap=hit.focus_overlap,
+                    question_overlap=hit.question_overlap):
             accepted += 1
-            if accepted == budget.top_k:
+            if accepted == budget.top_k and decisions is None:
                 break
+    if decisions is not None:
+        decisions.extend(PackingDecision(key, "duplicate") for key in selection.duplicates)
+        decisions.extend(PackingDecision(key, "no_match") for key in selection.unmatched)
     return "[" + ", ".join(entries) + "]" if entries else ""

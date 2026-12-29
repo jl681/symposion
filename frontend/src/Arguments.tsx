@@ -67,8 +67,7 @@ export function Arguments({ debate, diagnostics, location: selected, setLocation
   const task = round.messages.find(m => m.sender_id === 'chair' && m.recipient_ids.includes(agent))?.payload
   const target = task?.source_message ?? sent?.target_message_id
   const refs = task ? [task.source_node] : sent?.target_refs
-  function jump(message: string, ref: string) {
-    const next = locateClaim(rounds, message, ref)
+  function jump(next?: ClaimLocation) {
     if (!next) return
     setLocation(next)
     requestAnimationFrame(() => document.querySelector('.argument-view')?.scrollIntoView({block: 'start'}))
@@ -90,12 +89,12 @@ export function Arguments({ debate, diagnostics, location: selected, setLocation
       </select>
     </div>
     {target && <div className="claim-links">{refs?.map(ref =>
-      <button key={ref} onClick={() => jump(target, ref)}><CornerUpLeft size={14}/>
+      <button key={ref} onClick={() => jump(locateClaim(rounds, target, ref))}><CornerUpLeft size={14}/>
         {task ? 'Chair focus' : title(sent?.act ?? sent?.kind ?? 'Target')} · {target}/{ref}
       </button>)}</div>}
     <Graph key={'graph-' + path} graph={answer.argument!} path={path} focus={location.ref}
       choose={ref => setLocation({...location, ref})}/>
     {debate.tracks_beliefs && <BeliefHistory key={'beliefs-' + path} path={path} enabled={diagnostics}
-      agent={agent} round={location.round} jump={jump}/>}
+      agent={agent} round={location.round} rounds={rounds} showSource={jump}/>}
   </section>
 }

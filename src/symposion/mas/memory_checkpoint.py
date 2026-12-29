@@ -43,10 +43,15 @@ def insert_memories(db, rows):
         raise RuntimeError("Incomplete debate memory write")
 
 
+def verify_memory_rows(rows, expected: list[dict]) -> None:
+    """Compare rows in memory ID order with the projection for the same scope."""
+    if [dict(row) for row in rows] != sorted(expected, key=lambda row: row["memory_id"]):
+        raise ValueError("Stored debate memories differ from committed history")
+
+
 def verify_memories(db, debate_id: str, expected: list[dict]) -> None:
     """Check the entire projection before exposing any restored history to a reader."""
     rows = db.execute("""
         SELECT * FROM debate_memories WHERE debate_id = ? ORDER BY memory_id
     """, (debate_id,))
-    if [dict(row) for row in rows] != sorted(expected, key=lambda row: row["memory_id"]):
-        raise ValueError("Stored debate memories differ from committed history")
+    verify_memory_rows(rows, expected)

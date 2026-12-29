@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, LockKeyhole } from 'lucide-react'
 import { locateMemorySource, type ClaimLocation, type MemorySource } from './argumentGraph'
 import { title, type Debate } from './model'
+import { RetrievalTrace } from './RetrievalTrace'
+import type { RetrievalReport } from './retrieval'
 
 type Memory = MemorySource & (
   | { kind: 'belief'; role: string; claim: string }
@@ -10,11 +12,13 @@ type Memory = MemorySource & (
 
 interface Snapshot { owner_id: string; through_round: number; records: Memory[] }
 
-export function MemoryInspector({ path, debate, agent, through, showSource }: {
-  path: string; debate: Debate; agent: string; through: number; showSource: (location: ClaimLocation) => void
+export function MemoryInspector({ path, debate, agent, through, retrieval, showSource }: {
+  path: string; debate: Debate; agent: string; through: number; retrieval: boolean
+  showSource: (location: ClaimLocation) => void
 }) {
-  // The parent keys this component by debate, committed round and speaker.
-  const [records, setRecords] = useState<Memory[]>()
+  // The parent keys this component by debate, committed round, speaker and view.
+  const [data, setData] = useState<Snapshot | RetrievalReport>()
+  const records = data && 'records' in data ? data.records : undefined
   const [status, setStatus] = useState<'ready' | 'loading' | 'error'>('ready')
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
@@ -24,14 +28,17 @@ export function MemoryInspector({ path, debate, agent, through, showSource }: {
     request.current = controller
     setStatus('loading')
     try {
-      const response = await fetch('/api/debates' + path + '/memory', {
+      const response = await fetch('/api/debates' + path + (retrieval ? '/retrieval-trace' : '/memory'), {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({confirm: true}), signal: controller.signal,
       })
       if (!response.ok) throw new Error()
-      const data: Snapshot = await response.json()
-      if (data.owner_id !== agent || data.through_round !== through) throw new Error()
-      setRecords(data.records)
+      const result: Snapshot | RetrievalReport = await response.json()
+      if (controller.signal.aborted) return
+      if (retrieval) {
+        if (!('status' in result) || result.agent_id !== agent || result.round_id !== through) throw new Error()
+      } else if (!('records' in result) || result.owner_id !== agent || result.through_round !== through) throw new Error()
+      setData(result)
       setStatus('ready')
     } catch {
       if (!controller.signal.aborted) setStatus('error')
@@ -57,16 +64,18 @@ export function MemoryInspector({ path, debate, agent, through, showSource }: {
   const readings = records?.filter(r => r.kind === 'peer_reading').reverse() ?? []
   return <section className="memory-view">
     <div className="memory-heading">
-      <h4><LockKeyhole size={13}/>Private memory</h4>
-      {records && <button onClick={() => setRecords(undefined)}>Hide</button>}
+      <h4><LockKeyhole size={13}/>{retrieval ? 'Retrieval trace' : 'Private memory'}</h4>
+      {data && <button onClick={() => setData(undefined)}>Hide</button>}
     </div>
-    {!records ? <>
-      <p>View {title(agent)}’s active beliefs and readings of other speakers through round {through}.</p>
+    {!data ? <>
+      {retrieval ? <p>Inspect the history, private candidates and budget used to prepare {title(agent)}’s round {through} answer.</p>
+        : <p>View {title(agent)}’s active beliefs and readings of other speakers through round {through}.</p>}
       <button className="memory-reveal" onClick={reveal} disabled={status === 'loading'}>
-        {status === 'loading' ? 'Loading…' : 'Reveal private memory'}
+        {status === 'loading' ? 'Loading…' : retrieval ? 'Reveal retrieval trace' : 'Reveal private memory'}
       </button>
       {status === 'error' && <p role="alert">Memory unavailable. Check the saved session and diagnostics permissions.</p>}
-    </> : !records.length ? <p>No active beliefs or peer readings through round {through}.
+    </> : 'status' in data ? <RetrievalTrace trace={data} debate={debate} showSource={showSource}/>
+    : !data.records.length ? <p>No active beliefs or peer readings through round {through}.
       {debate.topology !== 'decentralized' || !debate.tracks_beliefs
         ? ' For a scripted example, choose Decentralized and enable Belief revision.' : ''}</p>
     : <>

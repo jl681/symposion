@@ -73,8 +73,8 @@ class MemoryIsolationTests(unittest.TestCase):
         self.assertTrue(all(r["unauthorized_hits"] == 1 for r in report["failures"]))
 
     def test_swapped_reading_fails_in_real_requests_and_returns_redacted_cli_error(self):
-        def swap(scope, budget, revision):
-            packed = pack_memory(scope, budget, revision)
+        def swap(scope, budget, revision, **options):
+            packed = pack_memory(scope, budget, revision, **options)
             return packed.replace(marker("original", 2, "epictetus", "reading"),
                                   marker("original", 2, "epicurus", "reading"))
 

@@ -1,20 +1,23 @@
 """Rebuild committed debate state from a single SQLite read snapshot."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.mas.belief_versions import BeliefVersion
+from symposion.mas.beliefs import Revision
 from symposion.mas.centralized import ChairResult
 from symposion.mas.context import AgentContext
 from symposion.mas.memory import MemoryRecord
-from symposion.mas.memory_checkpoint import memory_rows, verify_memories
+from symposion.mas.memory_checkpoint import memory_rows, verify_memories, verify_memory_rows
 from symposion.mas.messages import AssignmentMessage, DebateMessage
 from symposion.mas.ownership import MemoryAccess
 from symposion.mas.private_memory import speaker_updates
-from symposion.mas.retrieval import current_private, visible_private
+from symposion.mas.retrieval import current_private, visible_private, visible_shared
 from symposion.mas.runtime import RoundResult, _publication
 from symposion.mas.serialization import PrivateTurn, loads
+from symposion.mas.shared_memory import extract_shared_memories
 from symposion.mas.termination import RoundDecision
 from symposion.mas.understanding import PeerReading
 
@@ -80,7 +83,59 @@ def _messages(db, debate, n, ids, plan):
     return tuple(speakers.get(actor) for actor in ids)
 
 
+def shared_snapshot(db, debate, reader: str, through: int) -> tuple[MemoryRecord, ...]:
+    """Rebuild debate-owned records from publications, without reading any private turns."""
+    ids = tuple(p.profile.agent_id for p in debate.participants)
+    chair = reader == "chair" and debate.topology in ("centralized", "hybrid")
+    if through < 1 or (reader not in ids and not chair):
+        raise LookupError("Unknown memory reader")
+    rounds = db.execute("""
+        SELECT round_id, orchestration_state FROM debate_rounds
+        WHERE debate_id=? AND round_id<=? ORDER BY round_id
+    """, (debate.debate_id, through)).fetchall()
+    if len(rounds) != through:
+        raise LookupError("Unknown committed round")
+
+    published = ()
+    records, expected = [], []
+    for row in rounds:
+        n = row["round_id"]
+        # Chair assignments and unpublished answers cannot contribute shared evidence.
+        if _publishes(debate.topology, n):
+            published += _messages(db, debate, n, ids, None)
+        access = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        updates = extract_shared_memories(access)
+        records.extend(updates)
+        if _coordination_data(row)["version"] == 3:
+            expected.extend(memory_rows(access, updates))
+
+    stored = db.execute("""
+        SELECT * FROM debate_memories WHERE debate_id=? AND kind IN ('agreement', 'issue') AND round_id<=?
+        ORDER BY memory_id
+    """, (debate.debate_id, through))
+    verify_memory_rows(stored, expected)
+    return visible_shared(access, reader, tuple(records))
+
+
+@dataclass(frozen=True)
+class BeliefEvent:
+    round_id: int
+    version: BeliefVersion
+    revision: Revision | None
+
+
+@dataclass(frozen=True)
+class PrivateHistory:
+    current: tuple[tuple[MemoryRecord, PeerReading | None], ...]
+    evolution: tuple[BeliefEvent, ...] | None
+
+
 def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[MemoryRecord, PeerReading | None], ...]:
+    """Expose only active records to the snapshot and retrieval views."""
+    return private_history(db, debate, actor, through).current
+
+
+def private_history(db, debate, actor: str, through: int) -> PrivateHistory:
     """Replay only this speaker's committed prefix, without a live runtime or local corpus."""
     ids = tuple(p.profile.agent_id for p in debate.participants)
     turns = db.execute("""
@@ -94,6 +149,7 @@ def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[Memory
     published = ()
     previous = None
     latest = {}
+    events = []
     records, readings, expected = [], {}, []
     for row in turns:
         n = row["round_id"]
@@ -112,8 +168,14 @@ def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[Memory
         for record in updates:
             if isinstance(record, BeliefVersion):
                 latest[record.belief.id] = record
+                if n == 1:
+                    events.append(BeliefEvent(n, record, None))
             else:
                 readings[record.memory_id] = state.result.reading
+        # An explicit retain has a new peer trigger but reuses the existing version.
+        revision = state.result.revision
+        if revision and revision.operation is not None:
+            events.append(BeliefEvent(n, latest[revision.belief_id], revision))
         if _coordination_data(row)["version"] == 3:
             expected.extend(memory_rows(access, updates))
 
@@ -121,12 +183,12 @@ def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[Memory
         SELECT * FROM debate_memories WHERE debate_id=? AND private_agent_id=? AND round_id<=?
         ORDER BY memory_id
     """, (debate.debate_id, actor, through))
-    if [dict(row) for row in stored] != sorted(expected, key=lambda row: row["memory_id"]):
-        raise ValueError("Private memories differ from committed history")
-    if not records:
-        return ()
-    current = current_private(visible_private(access, actor, tuple(records)))
-    return tuple((r, readings.get(r.memory_id)) for r in current)
+    verify_memory_rows(stored, expected)
+    visible = visible_private(access, actor, tuple(records)) if records else ()
+    if len(visible) != len(records):
+        raise PermissionError("Unexpected private memory owner")
+    current = tuple((r, readings.get(r.memory_id)) for r in current_private(visible))
+    return PrivateHistory(current, tuple(events) if previous is not None else None)
 
 
 def restore_rounds(db, debate, runtime):
