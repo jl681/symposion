@@ -1,6 +1,6 @@
 # Test guide
 
-Run these commands from the repository root after [installing Symposion](../docs/cli-reference.md#quick-start). The Python tests use local fixtures for model calls. The [HTTP fixture](fixtures/live_api.py) binds a temporary loopback port and creates a separate SQLite database for each test.
+Run these commands from the repository root after [installing Symposion](../docs/guides/cli-reference.md#quick-start). The Python tests use local fixtures for model calls. The [HTTP fixture](fixtures/live_api.py) binds a temporary loopback port and creates a separate SQLite database for each test.
 
 | Scope | Command |
 | --- | --- |
@@ -21,7 +21,7 @@ python -I -c 'import symposion; print(symposion.__file__)'
 python -I -m unittest discover -s "$REPO/tests" -t "$REPO"
 ```
 
-The first command should point into the environment's `site-packages`. The tests load their fixtures from the checkout and the bundled passages from the installed package. See [supported imports](../docs/python-imports.md#supported-exports) when updating tests for package moves.
+The first command should point into the environment's `site-packages`. The tests load their fixtures from the checkout and the bundled passages from the installed package. See [supported imports](../docs/archive/python-imports.md#supported-exports) when updating tests for package moves.
 
 ## Where to add a test
 

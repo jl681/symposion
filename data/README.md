@@ -17,7 +17,7 @@ For an existing local download, use `symposion ingest --output data/processed/mi
 to rebuild without replacing the current corpus. Select the new directory with
 `--directory data/processed/mill-v2` when running live retrieval.
 
-See [ingestion notes](../docs/05-ingestion.md) for source formats and checks.
+See [ingestion notes](../docs/single-agent/knowledge-retrieval.md#ingestion) for source formats and checks.
 
 ## Classical texts
 
@@ -25,7 +25,7 @@ Bundled short excerpts live in `src/symposion/data/{epictetus,epicurus}/`.
 Use `symposion import-classics --download` to cache the two MIT Internet Classics
 Archive translations in `data/raw/classics/`. Each directory under
 `data/processed/classics/` contains sections 1–20 and an edition manifest.
-Use a fresh `--output` directory to rebuild. See the [source guide](../docs/31-philosopher-corpora.md).
+Use a fresh `--output` directory to rebuild. See the [source guide](../docs/multi-agent/agent-profile.md#philosopher-corpora).
 
 ## Select a corpus
 

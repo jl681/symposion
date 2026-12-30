@@ -1,0 +1,244 @@
+# CLI reference
+
+[Symposion](../../README.md) · [Documentation](../README.md)
+
+Run commands from the repository root. See [model configuration](configuration.md) before enabling paid requests.
+
+## Quick start
+
+Use Python 3.10+ from the repository root. Search and session listing work
+without credentials. Generating answers with `policy`, `run`, `chat` or `debate`
+requires `--live` and can incur provider charges. Install the [UI extra](../../README.md#quick-start) for the web
+workspace and its API tests.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+symposion search opinion
+symposion debate --list-sessions
+```
+
+Alternatively, install with `uv pip install -e .`. Run `symposion --help`
+or `python -m symposion --help` to list commands. Editable installs resolve
+the local .env and working data relative to the checkout. Wheel installs
+use the current directory for those files.
+
+## Choose a command
+
+| Goal | Commands under `symposion` |
+| --- | --- |
+| Follow a debate or open the browser workspace | [`debate`](#debate-options), [`serve`](user-guide.md#browser-workspace) |
+| Study one speaker | [`policy`](../single-agent/agent-loop.md#exercises), [`run`](../single-agent/knowledge-retrieval.md#exercises), [`chat`](#multi-turn-chat) |
+| Prepare and inspect primary texts | [`ingest`](../single-agent/knowledge-retrieval.md#ingestion), [`import-chapter`, `search`, `read`](../single-agent/knowledge-retrieval.md#corpus-and-search), [`import-classics`](../multi-agent/agent-profile.md#philosopher-corpora) |
+| Review retrieval labels or measure results | [`annotate`](../single-agent/knowledge-retrieval.md#retrieval-evaluation), [`evaluate` and its 15 targets](../research/evaluation.md#evaluation-package-guide), [`ui` for offline replay](../research/evaluation.md#debate-replay-ui) |
+
+The [Agent Memory Lab guide](../archive/agent-memory-lab.md#command-and-source-map) maps the old named chat options and five single-agent evaluations to the separate project.
+
+## Debate options
+
+New CLI and browser debates always use **Decentralized** exchange. After
+[importing the books and configuring the provider](configuration.md#live-debates),
+start with a question.
+
+```bash
+symposion debate --live "Can virtue alone secure happiness?"
+```
+
+Epictetus and Epicurus open with separate structured arguments. In each of
+the next two rounds, both speakers privately read the other's argument,
+consider a belief revision and choose how to respond. These steps use
+additional model calls. Each [speaker](../multi-agent/agent-profile.md#agent-profiles) must cite
+passages read from that author's corpus during the current turn.
+
+| Task | Option |
+| --- | --- |
+| Pick two distinct speakers from `epictetus`, `epicurus` and `mill` | `--agents epictetus mill` |
+| Choose a provider and model | `--provider deepseek --model deepseek-flash` |
+| Save progress in SQLite | `--session NAME` |
+| Limit earlier context | [`--memory window` or `--memory recall`](#debate-memory) |
+| Check progress and stop dynamically | [`--dynamic-termination --min-rounds 2 --max-rounds 5`](../multi-agent/deliberation.md#dynamic-termination) |
+| Show usage and export the debate to a fresh path | `--metrics --transcript runs/exchange.jsonl` |
+
+The opening counts as round one. The transcript and terminal can include
+private decisions. See [corpus directory layout](../../data/README.md#select-a-corpus)
+for custom imports.
+
+### Decentralized exchange
+
+The **Advanced** group in `symposion debate --help` lets you isolate individual
+steps. Each switch below also turns off later steps that depend on it.
+
+| Option | Effect |
+| --- | --- |
+| `--no-belief-revision` | Skip [private commitment updates](../multi-agent/deliberation.md#belief-revision). Keep peer reading and dialogue acts. |
+| `--no-dialogue-acts` | Skip [act selection](../multi-agent/deliberation.md#dialogue-acts) and belief revision. Use fixed objections and replies. |
+| `--no-peer-understanding` | Skip [private readings](../multi-agent/deliberation.md#peer-understanding) and the decisions that depend on them. Keep structured arguments. |
+| `--no-structured-arguments` | Exchange text instead of [argument graphs](../multi-agent/argumentation.md#structured-arguments). |
+| `--matched-rounds` | Use two structured rounds without private deliberation for a fixed comparison. |
+
+Dynamic termination requires dialogue acts. Conflicting settings are rejected
+before generation.
+
+### Comparing topologies
+
+The old `--topology` option has been removed. For the former plain
+Decentralized run use `--no-structured-arguments`. Existing sessions keep
+their original schedule on resume. The [topology evaluation](../research/evaluation.md)
+still compares all four schedules. Preview the matched trials without making
+model calls with `symposion evaluate topology --probes T01`.
+
+### Debate memory
+
+The [speaker's answer context](../architecture/memory.md#what-fits-in-the-answer-context) can use three modes.
+
+| Option | What the speaker receives |
+| --- | --- |
+| `--memory full` (default) | All prior turns and delivered peer messages allowed by the topology. |
+| `--memory window` | The most recent `--window-size N` rounds of each, default 1. |
+| `--memory recall` | The same window plus authorized older records. Defaults are 1 round, `--memory-top-k 3` historical records and `--max-memory-chars 2048` serialized characters. |
+
+This three-round exchange sends model requests for both speakers.
+
+```bash
+symposion debate --live --memory recall --window-size 1 \
+  --memory-top-k 3 --max-memory-chars 2048 --metrics
+```
+
+Read `context.memory_chars` in the window and recall metrics. The example first has older material in round 3. A value of zero means the request contains no extra memory array. The character limit covers that array, including sources. Active beliefs use the same character budget and do not consume history slots. All limits must be positive. Plain exchanges produce no structured records to recall. One- and two-round debates already fit in the smallest window.
+
+Use `--trace` locally to inspect the request. It can contain private interpretations and provisional revisions. Keep trace output private.
+
+### Memory isolation evaluation
+
+Run `symposion evaluate memory-isolation` offline. Add `--output runs/memory-isolation-01` with a new directory to save `summary.json` and `per_check.jsonl`. The evaluator uses bundled passages, fixed model responses and a temporary SQLite database. It sends no provider requests and leaves existing sessions untouched.
+
+The [fixtures](../../src/symposion/evaluation/memory/isolation_cases.py) mark public claims, questions, endorsements, private readings, revision reasons and dialogue goals. The [evaluator](../../src/symposion/evaluation/memory/isolation.py) checks requests at the model boundary, published messages, runtime events and the public session snapshot including metrics. It also replays committed prefixes through candidate filtering and ranking with extra records from a different user, debate or round.
+
+| Scenario | Expected visibility |
+| --- | --- |
+| Independent | Each speaker sees only its own opening during self-critique. |
+| Centralized | The Chair sees both openings. Each speaker gets one peer excerpt. Neither speaker can retrieve the joint agreement without seeing both endorsements. |
+| Hybrid | Both speakers receive the peer graph and their assigned focus. The Chair's rationale stays private. |
+| Decentralized | With a one-round window and four recall slots, round 3 includes the speaker's own older reading, two public questions and one joint agreement. The progress assessor receives public arguments only. |
+| Rollback and resume | A failed round 3 write publishes nothing. After a second user reuses the session name and the first user starts a fresh debate, reopening the original resumes from round 2. |
+
+Exit status 1 means a check failed. Inspect `failures` for the phase, round, actor and surface. `unauthorized_hits` and `missing_controls` count distinct unexpected and missing markers per check. The same marker can appear in several checks. A false `valid` indicates a failed structural check such as an unexpected commit. Reports omit marker text and prompts. These checks detect exact marker exposure in the fixtures. Live paraphrases and answer quality require separate evaluation.
+
+### Debate memory retrieval evaluation
+
+Run the [offline retrieval pilot](../research/evaluation.md#debate-memory-retrieval) to compare ranked history with the evidence in the speaker's first answer request. For the separate Mill chat dataset, use [`agent-memory-lab evaluate memory-retrieval`](../archive/agent-memory-lab.md#try-both-offline).
+
+```sh
+symposion evaluate debate-memory-retrieval --output runs/debate-memory-retrieval-01
+symposion evaluate debate-memory-retrieval --max-memory-chars 400 --output runs/debate-memory-retrieval-400
+symposion evaluate debate-memory-retrieval --probes D09 D10 D13 --top-k 1
+```
+
+The defaults are `--window-size 1 --top-k 3 --max-memory-chars 2048`. Each limit must be positive. Omit `--probes` to run all 16 cases. The command prints a summary and optionally writes `summary.json` and `per_probe.jsonl` to a new directory. It uses no model, embedding service, private session or downloaded corpus.
+
+Exit status 1 flags an integrity failure such as an unauthorized record, an obsolete belief presented as current, a mismatched source or unexpected packing. Inspect the affected probe's `errors`. Ordinary retrieval misses and irrelevant hits are quality measurements and still exit successfully.
+
+### Debate memory ablation
+
+Use [fixed debate prefixes](../research/evaluation.md#fixed-debate-prefix-and-memory-ablation) to compare three versions of the same response. The offline preview checks every request before generation. Use a saved transcript and its matching corpora.
+
+For a live experiment, supply local structured decentralized transcripts with peer readings and dialogue acts. Belief revision is optional. This example uses the two transcripts from the pilot. Substitute your own paths as needed.
+
+```sh
+symposion evaluate debate-memory-ablation \
+  --transcript runs/beliefs-02.jsonl runs/acts-01.jsonl --round 3 \
+  --provider deepseek --model deepseek-flash --output runs/debate-memory-ablation-02
+```
+
+The command prints a free preview. With `--output`, it also freezes a new private directory. Add `--live --resume` to the same command to pay for generation from that preview or continue missing trials. Use `--live` alone with a new directory to freeze and generate in one run. Each source schedules two speakers × three conditions × `--repeat` (default 1). Corrections can add requests. The default window, history slots and recall limit are `--window-size 1 --top-k 3 --max-memory-chars 2048`. Use `--directory` to override the parent folder of the speaker corpora.
+
+Keep the directory private. The manifest includes speaker histories, private readings, decisions, revisions and evidence. Live requests send the selected speaker's view to the configured provider. Each completed trial gets a file, including failures. Resume checks the original inputs, settings, request fingerprints and saved files before sending anything. Exit status 1 reports failed trials even on resume. Check `summary.json` for filenames. The runner preserves failures to avoid selecting only successful answers.
+
+### Debate memory judge
+
+Preview the [memory-aware rubric](../research/evaluation.md#memory-aware-blind-judge) against a finished ablation. Every scheduled trial needs a saved result. Failed generations count toward coverage and receive no score.
+
+```sh
+symposion evaluate debate-memory-judge --run runs/debate-memory-ablation-01
+```
+
+For a paid run, use a new output directory. Start with one sample if you want to inspect the grades.
+
+```sh
+symposion evaluate debate-memory-judge --run runs/debate-memory-ablation-01 \
+  --provider deepseek --judge-model deepseek-v4-pro --live --limit 1 \
+  --output runs/debate-memory-grades
+```
+
+Remove `--limit 1` and add `--resume` to finish. A preview with `--output` also supports `--live --resume`. Each sample gets one request and at most one automatic correction after invalid output. A request error stops the run after checkpointing. Resume skips accepted and exhausted grades. Exit status 1 on a live run indicates exhausted grades. The summary separates generation failures, judge failures and pending samples.
+
+Live grading sends the question, speaker identities, earlier public arguments available to that speaker, selected target, dialogue act, applicable commitments and proposed revision, frozen primary texts and one candidate. The judge receives no condition label, private reading, decision rationale, retrieval selection or metrics. Keep the local sample mapping and results private.
+
+For the original list-format pilot only, `--recover-from runs/debate-memory-judge-01` previews a separate run using paired evidence fields. Supply the same ablation and judge settings. Adding `--live --output NEW_DIRECTORY` authorizes **one additional request per exhausted sample**. Keep `--recover-from` when resuming that directory. Its results carry all earlier attempts forward, so count only the combined directory when totaling costs.
+
+### Debate memory costs
+
+Run the [cost and effectiveness analysis](../research/evaluation.md#debate-memory-cost-and-effectiveness) offline. No API key, source transcript or new generation is needed.
+
+```sh
+symposion evaluate debate-memory-costs \
+  --run runs/debate-memory-ablation-01 \
+  --judge runs/debate-memory-grades \
+  --output runs/debate-memory-costs
+```
+
+- Supply one completed ablation. Omit `--judge` for generation costs alone. A partial judge directory retains pending samples. For recovery, point to the combined directory only.
+- Without `--output`, stdout contains the complete summary. With it, choose a new directory. The command prints a preview and writes `summary.json` and `pairs.jsonl`. Each line groups the three conditions for one block and iteration. It includes usage, status, grade format and scores. It omits prompts, answers and private reasoning.
+- Optional `--rates HIT MISS OUTPUT` and `--judge-rates HIT MISS OUTPUT` specify separate prices per million cache-hit input, cache-miss input and output tokens. Use one currency. Costs stay null when prices or the cache split are unavailable.
+
+## Named debate sessions
+
+Only the first command generates a debate. After it completes, the third command exports its transcript. Listing sessions and replaying a completed one require no API key. Archived scripted sessions are read-only.
+
+```bash
+symposion debate --live --session pain-live
+symposion debate --list-sessions
+symposion debate --resume pain-live --transcript runs/pain-replay.jsonl
+```
+
+Use a fresh name for each new discussion. The default local database is
+`data/sessions/debates.sqlite3`. Pass `--session-db PATH` to select another file
+on each command. The database includes plaintext private histories, public messages,
+model settings and corpus paths. Runs without a session stay in memory.
+
+For a live debate, add `--live` when creating it and when continuing an interrupted
+run, for example `symposion debate --resume pain-live --live`. Resume restores
+the question, participants, corpus locations, topology, model options and memory
+limits. Sessions created before debate memory modes use full history. Changing
+the saved mode or limits requires a new session. Keep the
+same corpus files available. The first incomplete round runs again and can incur
+new API charges. A completed session replays without model calls or credentials.
+Metrics and transcript output include the restored rounds. Choose a new transcript
+path for every export. To compare an experiment directory with scores, use
+[`symposion ui`](../research/evaluation.md#debate-replay-ui). A session name, a JSONL
+transcript and a topology experiment directory are different inputs.
+
+## Multi-turn chat
+
+For an interactive
+conversation about Mill, configure a model and run the following command.
+
+```sh
+symposion chat --live --window-size 3 --metrics
+```
+
+Each turn retrieves fresh corpus evidence. By default each request includes all
+completed turns. With `--window-size 3`, only the last three are sent. Use
+`/history` to inspect all completed turns, `/reset` to clear them and `/exit`
+to quit. Chat history lasts for the current process.
+
+Named chat sessions, structured extraction, semantic recall and conversation
+routing moved to [`agent-memory-lab chat`](../archive/agent-memory-lab.md). Existing
+`data/sessions/chat.sqlite3` files stay in place. [Debate memory](#debate-memory)
+and [debate sessions](#named-debate-sessions) remain available through `symposion debate`.
+
+## Runtime metrics
+
+Use `symposion chat --live --metrics` for per-turn model usage on stderr.
+See [evaluation commands](../research/evaluation.md) for debate quality and cost comparisons.
