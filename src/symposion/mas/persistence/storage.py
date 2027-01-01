@@ -129,6 +129,12 @@ class StoredDebate:
     created_at: str
     participants: tuple[StoredParticipant, ...]
 
+    def memory_access(self, next_round, published) -> MemoryAccess:
+        """Apply the debate's original delivery rules to a committed prefix."""
+        ids = tuple(p.profile.agent_id for p in self.participants)
+        return MemoryAccess(self.user_id, self.debate_id, ids, self.topology, next_round, published,
+                            explicit_targets=self.config.get("explicit_targets", False))
+
 
 class DebateStore:
     """Bind catalog operations to one user. Opening a store never resumes a debate."""

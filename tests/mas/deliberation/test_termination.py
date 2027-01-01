@@ -6,14 +6,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
+from symposion.domain.argument import Argument
 from symposion.domain.profile import EPICTETUS_PROFILE, EPICURUS_PROFILE
 from tests.fixtures.model import debate as run_debate_cli
 from symposion.evaluation.termination import load_rounds, replay
 from symposion.knowledge.corpus import Corpus
+from symposion.mas.communication.messages import DebateMessage
 from symposion.mas.deliberation.termination import TerminationPolicy
 from symposion.mas.runtime import Participant
 from symposion.mas.topology.decentralized import run_decentralized
 from symposion.paths import PACKAGE
+from tests.fixtures.arguments import graph
 from tests.fixtures.debates import choose, structured_turn, summary
 from tests.fixtures.responses import response
 
@@ -27,7 +30,21 @@ def assessment(n, status, new=(), extra=()):
     questions = [f"{n}-epictetus/q1", f"{n}-epicurus/q1"] if relation == "shared_ambiguity" else []
     return response("assess_progress", relation=relation, reason="Public comparison",
                     question_refs=[*questions, *extra], changes=changes,
-                    unresolved_issues=[], question_for_user="What pain?")
+                    unresolved_issues=[], question_for_user="" if relation in ("open", "agreement") else "What pain?")
+
+
+def publication(n, author, peer, *, act=None, user_question=False):
+    data = graph(question=n == 1)
+    if n == 1:
+        data["nodes"][-1]["addressed_to"] = peer
+    if user_question:
+        data["nodes"] += (dict(id="q2", role="question", basis="application",
+                               text="What pain?", citations=[], addressed_to="user"),)
+    argument = Argument.from_dict(data)
+    return DebateMessage(f"{n}-{author}", n, author, (peer,), "response" if act else "opening",
+                         argument.render(), argument=argument, passage_ids=argument.passage_ids,
+                         target_message_id=f"{n-1}-{peer}" if act else None,
+                         target_refs=("q1",) if act else (), act=act)
 
 
 class TerminationTests(unittest.TestCase):
@@ -69,6 +86,44 @@ class TerminationTests(unittest.TestCase):
                          {f"{n}-{a}/q1" for n in (1, 2) for a in ("epictetus", "epicurus")})
         self.assertNotIn("private-clarify", str(request))
         self.assertNotIn("Private assessment", str(request))
+
+    def test_no_follow_up_does_not_end_a_debate_or_revive_an_earlier_user_question(self):
+        a, b = "epictetus", "epicurus"
+        for prior, current in ((False, False), (True, False), (True, True)):
+            with self.subTest(prior=prior, current=current):
+                messages = [publication(1, a, b, user_question=prior), publication(1, b, a),
+                            publication(2, a, b, act="answer_question"),
+                            publication(2, b, a, act="defer", user_question=current)]
+                self.client.complete.return_value = assessment(2, "continue")
+                decision = TerminationPolicy().check(self.client, "Pain?", messages, None)
+                self.assertIsNone(decision.error)
+                self.assertIsNone(decision.stop_reason)
+                self.assertIsNone(decision.question_for_user)
+                self.assertEqual(decision.assessment.question_for_user, "")
+                request = self.client.complete.call_args.args[0]
+                fields = request["tools"][0]["function"]["parameters"]["properties"]
+                self.assertNotIn("shared_ambiguity", fields["relation"]["enum"])
+                self.assertEqual(fields["question_refs"]["maxItems"], 0)
+                self.assertNotIn("enum", fields["question_refs"]["items"])
+                self.assertEqual(json.loads(request["messages"][-1]["content"])["question_refs"], [])
+                limit = TerminationPolicy(max_rounds=2).check(self.client, "Pain?", messages, None)
+                self.assertEqual(limit.question_for_user, "What pain?" if current else None)
+
+    def test_two_current_user_questions_still_require_an_earlier_user_question(self):
+        a, b = "epictetus", "epicurus"
+        messages = [publication(1, a, b), publication(1, b, a),
+                    publication(2, a, b, act="answer_question", user_question=True),
+                    publication(2, b, a, act="defer", user_question=True)]
+        self.client.complete.return_value = assessment(2, "continue")
+        TerminationPolicy().check(self.client, "Pain?", messages, None)
+        fields = self.client.complete.call_args.args[0]["tools"][0]["function"]["parameters"]["properties"]
+        self.assertNotIn("shared_ambiguity", fields["relation"]["enum"])
+        messages[0] = publication(1, a, b, user_question=True)
+        TerminationPolicy().check(self.client, "Pain?", messages, None)
+        fields = self.client.complete.call_args.args[0]["tools"][0]["function"]["parameters"]["properties"]
+        self.assertIn("shared_ambiguity", fields["relation"]["enum"])
+        self.assertEqual(fields["question_refs"]["items"]["enum"],
+                         ["1-epictetus/q2", "2-epictetus/q2", "2-epicurus/q2"])
 
     def test_repeated_question_with_new_argument_continues(self):
         events = self.debate([assessment(2, "continue"),

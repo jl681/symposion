@@ -1,18 +1,20 @@
 """Rebuild committed debate state from a single SQLite read snapshot."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.mas.communication.context import AgentContext
 from symposion.mas.communication.messages import AssignmentMessage, ChairResult, DebateMessage
 from symposion.mas.deliberation.beliefs import Revision
+from symposion.mas.deliberation.targets import TargetSelection
 from symposion.mas.deliberation.termination import RoundDecision
 from symposion.mas.deliberation.understanding import PeerReading
 from symposion.mas.memory.belief_versions import BeliefVersion
-from symposion.mas.memory.ownership import MemoryAccess
+from symposion.mas.memory.discussion import DiscussionState, discussion_state
 from symposion.mas.memory.private import speaker_updates
+from symposion.mas.memory.questions import QuestionThread
 from symposion.mas.memory.records import MemoryRecord
 from symposion.mas.memory.retrieval import current_private, visible_private, visible_shared
 from symposion.mas.memory.shared import extract_shared_memories
@@ -76,6 +78,8 @@ def _messages(db, debate, n, ids, plan):
         else:
             if message.round_id != n or message.sender_id in speakers:
                 raise ValueError("Invalid publication round or duplicate speaker")
+            if message.argument and message.argument.dialogue_only and not debate.config.get("act_responses"):
+                raise ValueError("Unexpected dialogue reply under the recorded response evidence policy")
             speakers[message.sender_id] = message
     if assignments != ({m.id: m for m in plan.messages} if plan else {}):
         raise ValueError("Assignments differ from the chair plan")
@@ -84,8 +88,8 @@ def _messages(db, debate, n, ids, plan):
     return tuple(speakers.get(actor) for actor in ids)
 
 
-def shared_snapshot(db, debate, reader: str, through: int) -> tuple[MemoryRecord, ...]:
-    """Rebuild debate-owned records from publications, without reading any private turns."""
+def _public_rounds(db, debate, reader: str, through: int):
+    """Load complete speaker publications up to the requested committed boundary."""
     ids = tuple(p.profile.agent_id for p in debate.participants)
     chair = reader == "chair" and debate.topology in ("centralized", "hybrid")
     if through < 1 or (reader not in ids and not chair):
@@ -97,14 +101,36 @@ def shared_snapshot(db, debate, reader: str, through: int) -> tuple[MemoryRecord
     if len(rounds) != through:
         raise LookupError("Unknown committed round")
 
-    published = ()
-    records, expected = [], []
+    publications = []
     for row in rounds:
         n = row["round_id"]
         # Chair assignments and unpublished answers cannot contribute shared evidence.
-        if _publishes(debate.topology, n):
-            published += _messages(db, debate, n, ids, None)
-        access = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        messages = _messages(db, debate, n, ids, None) if _publishes(debate.topology, n) else ()
+        publications.append((row, messages))
+    return publications
+
+
+def discussion_snapshot(db, debate, reader: str, through: int) -> DiscussionState:
+    """Reconstruct links from the public log without loading private turns or memory rows."""
+    rounds = _public_rounds(db, debate, reader, through)
+    published = tuple(message for _, messages in rounds for message in messages)
+    access = debate.memory_access(through + 1, published)
+    return discussion_state(access, reader)
+
+
+def question_snapshot(db, debate, reader: str, through: int) -> tuple[QuestionThread, ...]:
+    return discussion_snapshot(db, debate, reader, through).questions
+
+
+def shared_snapshot(db, debate, reader: str, through: int) -> tuple[MemoryRecord, ...]:
+    """Rebuild debate-owned records from publications, without reading any private turns."""
+    rounds = _public_rounds(db, debate, reader, through)
+    published = ()
+    records, expected = [], []
+    for row, messages in rounds:
+        n = row["round_id"]
+        published += messages
+        access = debate.memory_access(n + 1, published)
         updates = extract_shared_memories(access)
         records.extend(updates)
         if _coordination_data(row)["version"] == 3:
@@ -129,6 +155,15 @@ class BeliefEvent:
 class PrivateHistory:
     current: tuple[tuple[MemoryRecord, PeerReading | None], ...]
     evolution: tuple[BeliefEvent, ...] | None
+    target_selection: TargetSelection | None = field(repr=False)
+
+
+def _check_selection(state, access):
+    """Recheck eligibility in the original inbox, before this round was delivered."""
+    if state.target_selection is not None:
+        if not access.explicit_targets:
+            raise ValueError("Unexpected private target selection")
+        state.target_selection.resolve(access, state.result.agent_id)
 
 
 def private_snapshot(db, debate, actor: str, through: int) -> tuple[tuple[MemoryRecord, PeerReading | None], ...]:
@@ -149,6 +184,7 @@ def private_history(db, debate, actor: str, through: int) -> PrivateHistory:
     position = ids.index(actor)
     published = ()
     previous = None
+    selection = None
     latest = {}
     events = []
     records, readings, expected = [], {}, []
@@ -158,11 +194,14 @@ def private_history(db, debate, actor: str, through: int) -> PrivateHistory:
         if not _publishes(debate.topology, n):
             continue
         messages = _messages(db, debate, n, ids, None)
-        published += messages
-        access = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
-        state = loads(row["payload"], PrivateTurn, messages=published, previous_beliefs=previous)
+        state = loads(row["payload"], PrivateTurn, messages=published + messages, previous_beliefs=previous)
         if state.result.agent_id != actor or state.question != debate.question:
             raise ValueError("Inconsistent private turn")
+        _check_selection(state, debate.memory_access(n, published))
+        if n == through:
+            selection = state.target_selection
+        published += messages
+        access = debate.memory_access(n + 1, published)
         previous = state.beliefs_after
         updates = speaker_updates(access, state.result, messages[position], previous, latest)
         records.extend(updates)
@@ -189,7 +228,7 @@ def private_history(db, debate, actor: str, through: int) -> PrivateHistory:
     if len(visible) != len(records):
         raise PermissionError("Unexpected private memory owner")
     current = tuple((r, readings.get(r.memory_id)) for r in current_private(visible))
-    return PrivateHistory(current, tuple(events) if previous is not None else None)
+    return PrivateHistory(current, tuple(events) if previous is not None else None, selection)
 
 
 def restore_rounds(db, debate, runtime):
@@ -222,20 +261,25 @@ def restore_rounds(db, debate, runtime):
         if bool(plan) != (chaired and n == 2):
             raise ValueError("Missing or unexpected chair plan")
         messages = _messages(db, debate, n, ids, plan)
-        access = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n, published)
-        contexts = tuple(AgentContext(debate.question, actor, n, stage,
-                                      access.inbox(actor, plan.messages if plan else ())) for actor in ids)
+        access = debate.memory_access(n, published)
+        contexts = tuple(
+            AgentContext(debate.question, actor, n, stage, access.inbox(actor, plan.messages if plan else ()),
+                         question_peer_id=runtime.question_peers.get(actor),
+                         act_responses=runtime.act_responses and stage == "response",
+                         target_message_id=message.target_message_id if runtime.explicit_targets else None)
+            for actor, message in zip(ids, messages, strict=True))
         public = tuple(m for m in messages if m is not None)
         published += public
         decision = (loads(json.dumps(raw_decision), RoundDecision, messages=published)
                     if raw_decision is not None else None)
-        snapshot = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        snapshot = debate.memory_access(n + 1, published)
         payloads = {r["agent_id"]: r["payload"] for r in db.execute(
             "SELECT agent_id, payload FROM debate_turns WHERE debate_id = ? AND round_id = ?",
             (debate.debate_id, n))}
         if set(payloads) != set(ids):
             raise ValueError("Incomplete private histories")
         results = []
+        selections = {}
         for (agent, _), context, message in zip(runtime.agents, contexts, messages, strict=True):
             actor = context.agent_id
             state = loads(payloads[actor], PrivateTurn, messages=published if public else (),
@@ -245,6 +289,9 @@ def restore_rounds(db, debate, runtime):
                     or result.metrics.get("stage") != stage
                     or isinstance(result.answer, StructuredAnswer) != runtime.structured):
                 raise ValueError("Private turn differs from debate configuration")
+            _check_selection(state, access)
+            if state.target_selection is not None:
+                selections[actor] = state.target_selection
             if message and _publication(context, result, message.recipient_ids, runtime.structured) != message:
                 raise ValueError("Publication differs from private history")
             if context.assignment:
@@ -264,7 +311,8 @@ def restore_rounds(db, debate, runtime):
             results.append(result)
         if beliefs and set(beliefs) != set(ids):
             raise ValueError("Incomplete belief snapshots")
-        batch = RoundResult(contexts, tuple(results), messages, beliefs.copy() or None, decision)
+        batch = RoundResult(contexts, tuple(results), messages, beliefs.copy() or None, decision,
+                            target_selections=selections)
         private, public_records = batch.memory_updates(snapshot, memories)
         # Versions 1 and 2 saved the evidence only. Replay never rewrites old rounds.
         if version == 3:

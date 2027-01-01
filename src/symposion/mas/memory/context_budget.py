@@ -140,6 +140,11 @@ def pack_memory(scope: RetrievalScope, budget: ContextBudget, revision: Revision
         skip = None
         if hit.source_round >= first_visible:
             skip = "window"
+        elif (hit.record.ownership.kind is RecordKind.ISSUE
+              and (hit.record.refs[0].message_id == scope.query.message_id
+                   or hit.record.refs[0] == scope.query.accepted_question)):
+            # The pinned graph already contains this question verbatim.
+            skip = "duplicate"
         elif accepted == budget.top_k:
             skip = "top_k"
         if consider(hit.record.memory_id, None if skip else _history_item(hit), skip=skip,

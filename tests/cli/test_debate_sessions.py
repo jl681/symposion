@@ -61,7 +61,7 @@ class DebateSessionCLI(unittest.TestCase):
         from contextlib import redirect_stdout
         from io import StringIO
 
-        from symposion.web.sessions import prepare
+        from symposion.web.sessions import prepare, snapshot
         from tests.fixtures.model import provider
 
         self.cli("--session", "primary", interrupt_after=1, status=42)
@@ -71,9 +71,26 @@ class DebateSessionCLI(unittest.TestCase):
             _, execute = prepare(store, None, store.load("primary"))
             execute(events.append)
         self.assertEqual([e.round_id for e in events if e.event == "round.committed"], [2, 3])
-        replay = self.cli("--resume", "primary", live=False)
+        transcript = self.db.with_suffix(".jsonl")
+        replay = self.cli("--resume", "primary", "--transcript", transcript, live=False)
         self.assertIn("Saved debate replay (no model calls) | decentralized", replay.stdout)
         self.assertEqual(replay.stdout.count("Private revision | committed"), 4)
+        rounds = snapshot(store, store.load("primary").debate_id)["rounds"]
+        answers = [a for r in rounds for a in r["answers"]]
+        rows = [json.loads(line) for line in transcript.read_text().splitlines()]
+        self.assertEqual(len(rows), 6)
+        for row, answer in zip(rows, answers, strict=True):
+            message = row["message"]
+            self.assertEqual(message["argument"], answer["argument"])
+            question, = (n for n in message["argument"]["nodes"] if n["role"] == "question")
+            expected = "user" if row["round_id"] > 1 else message["recipient_ids"][0]
+            self.assertEqual(question["addressed_to"], expected)
+            self.assertNotIn("user", message["recipient_ids"])
+            if row["round_id"] > 1:
+                self.assertEqual(question["basis"], "dialogue")
+                self.assertIn(f"Question for {expected} > {question['text']}", replay.stdout)
+            else:
+                self.assertIn(f"question/interpretation → {expected}", replay.stdout)
 
     def test_restart_and_export_all_topologies(self):
         for topology in ("independent", "centralized", "hybrid", "decentralized"):
@@ -108,6 +125,45 @@ class DebateSessionCLI(unittest.TestCase):
                 self.assertIn("Saved debate replay", result.stdout)
                 self.assertEqual(replay.read_bytes(), transcript.read_bytes())
                 self.assertEqual(self.memories(topology), committed)
+
+    def test_question_status_matches_saved_prefixes_and_ignores_an_incomplete_replay_round(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+
+        from symposion.cli import main
+        from symposion.evaluation.termination import load_rounds
+        from symposion.mas.config import DEFAULT_AGENTS
+        from symposion.mas.memory.ownership import MemoryAccess
+        from symposion.mas.memory.questions import question_threads
+        from symposion.mas.persistence.restoration import question_snapshot
+        from tests.fixtures.model import provider
+        from tests.fixtures.questions import focus_question
+
+        path = self.db.with_suffix(".jsonl")
+        with provider() as client, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            client.side_effect = lambda request: focus_question(request, follow_up=False)
+            main(["debate", "--session-db", str(self.db), "--session", "questions",
+                  "--live", "--transcript", str(path)])
+        store = DebateStore(self.db, "local")
+        debate = store.load("questions")
+
+        def replay():
+            _, _, rounds = load_rounds(path)
+            for n, (messages, _) in enumerate(rounds, 1):
+                access = MemoryAccess("local", debate.debate_id, DEFAULT_AGENTS, debate.topology, n + 1, messages)
+                yield question_threads(access, "epictetus")
+
+        snapshots = list(replay())
+        self.assertEqual(len(snapshots), 3)
+        with closing(store._connect()) as db:
+            for n, threads in enumerate(snapshots, 1):
+                self.assertEqual(threads, question_snapshot(db, debate, "epictetus", n))
+        self.assertEqual({q.status for q in snapshots[0]}, {"unanswered"})
+        self.assertEqual({q.status for q in snapshots[1]}, {"answered", "responded", "unanswered"})
+        # The first participant's answer in round two is only a draft without its partner.
+        path.write_text("\n".join(path.read_text().splitlines()[:3]) + "\n")
+        with redirect_stderr(StringIO()):
+            self.assertEqual(list(replay()), snapshots[:1])
 
     def test_memory_views_match_uninterrupted_debate_after_round_two_restart(self):
         store = DebateStore(self.db, "local")
@@ -201,9 +257,11 @@ class DebateSessionCLI(unittest.TestCase):
         self.cli("--resume", "old", "--memory", "window", status=2)
         conflict = self.cli("--resume", "old", "--belief-revision", status=2)
         self.assertIn("Saved session conflicts with belief-revision", conflict.stderr)
-        result = self.cli("--resume", "old", "--memory", "full", "--metrics")
+        transcript = self.db.with_suffix(".jsonl")
+        result = self.cli("--resume", "old", "--memory", "full", "--metrics", "--transcript", transcript)
         self.assertNotIn('"context"', result.stderr)
         self.assertIn("Round 3 | reply", result.stdout)
+        self.assertNotIn("addressed_to", transcript.read_text())
 
     def test_live_continuation_requires_explicit_flag(self):
         seed_debate(DebateStore(self.db, "local"), "live", "hybrid", stop_after=1)

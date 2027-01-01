@@ -15,7 +15,7 @@ from symposion.agent.tools import ToolRegistry, tools_for
 from symposion.agent.turn_request import DEBATE_INTENT, build_request
 from symposion.instrumentation import Meter
 from symposion.mas.communication.response import (
-    FULL_HISTORY_NOTE, MEMORY_GUIDANCE, PARTIAL_HISTORY_NOTE,
+    FULL_HISTORY_NOTE, MEMORY_GUIDANCE, PARTIAL_HISTORY_NOTE, TARGET_HISTORY_NOTE,
 )
 from symposion.mas.config import PROFILES
 from symposion.mas.memory.context_budget import budget_from_config
@@ -62,7 +62,8 @@ def _audit(case: Prefix, client):
                 or context["steps_left"] != 1 or memory != expected):
             raise ValueError("Unexpected answer tools, target, decisions, evidence or memory")
         # Only the partial-history notice and guidance for injected items vary.
-        prompt = system["content"].replace(MEMORY_GUIDANCE, "").replace(PARTIAL_HISTORY_NOTE, FULL_HISTORY_NOTE)
+        prompt = system["content"].replace(MEMORY_GUIDANCE, "")
+        prompt = prompt.replace(PARTIAL_HISTORY_NOTE, FULL_HISTORY_NOTE).replace(TARGET_HISTORY_NOTE, FULL_HISTORY_NOTE)
         controls = dict(request, messages=[prompt, context])
         if group == "full":
             reference, own, peer = controls, history, inbox
@@ -72,7 +73,8 @@ def _audit(case: Prefix, client):
                     or [m["id"] for m in peer] != [m.id for m in case.context.peers]):
                 raise ValueError("Incomplete full-history control")
         elif (controls != reference or history != own[-2 * case.budget.window_size:]
-              or inbox != peer[-case.budget.window_size:]):
+              or inbox != [m for m in peer if m["round_id"] >= case.context.round_id - case.budget.window_size
+                           or m["id"] == case.reading.message_id]):
             raise ValueError("Conditions differ outside the allowed memory projection")
         variants[group] = dict(request_sha256=json_digest(request), history_turns=len(history) // 2,
                                inbox_ids=[m["id"] for m in inbox], memory_items=len(memory),
@@ -91,13 +93,19 @@ def _schedule(blocks, repeat):
     return schedule
 
 
+def _policy(blocks):
+    if any(b["prefix"]["context"].get("act_responses") for b in blocks.values()):
+        return "act-or-last-cited-turn-v2"
+    return "previous-speaker-citations-v1"
+
+
 def manifest(cases, client, repeat):
     """Persist speaker-local inputs and request fingerprints. Never serialize a client."""
     if repeat < 1 or not cases:
         raise ValueError("Expected a positive repeat count and at least one prefix")
-    blocks = {f"P{i:02d}": dict(prefix=asdict(case), variants=_audit(case, client))
+    blocks = {f"P{i:02d}": dict(prefix=case.snapshot(), variants=_audit(case, client))
               for i, case in enumerate(cases, 1)}
-    data = dict(policy="previous-speaker-citations-v1", provider=client.provider, model=client.model,
+    data = dict(policy=_policy(blocks), provider=client.provider, model=client.model,
                 blocks=blocks, schedule=_schedule(blocks, repeat))
     return dict(data, sha256=json_digest(data))
 
@@ -172,8 +180,16 @@ def _report(data, rows, live):
 def _saved_trials(output, data):
     """Validate the whole saved run before paying for any missing trials."""
     saved = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-    if saved != json.loads(json.dumps(data)):
-        raise ValueError("Frozen prefix, evidence, schedule or model settings changed")
+    expected = json.loads(json.dumps(data))
+    if saved != expected:
+        # Intermediate previews serialized an absent question addressee as null.
+        # Reconstruct only that encoding and require its exact fingerprint too.
+        for block in expected["blocks"].values():
+            block["prefix"]["context"].setdefault("question_peer_id", None)
+        del expected["sha256"]
+        expected["sha256"] = json_digest(expected)
+        if saved != expected:
+            raise ValueError("Frozen prefix, evidence, schedule or model settings changed")
     cache = {}
     for trial in data["schedule"]:
         result = output / trial["file"]
@@ -181,19 +197,19 @@ def _saved_trials(output, data):
             continue
         row = json.loads(result.read_text(encoding="utf-8"))
         signature = row.pop("sha256")
-        if (signature != json_digest(row) or row["manifest_sha256"] != data["sha256"]
+        if (signature != json_digest(row) or row["manifest_sha256"] != saved["sha256"]
                 or any(row[k] != v for k, v in trial.items())
                 or (row["answer"] is None) == (row["error"] is None)):
             raise ValueError(f"Incompatible result in {result.name}")
         cache[result.name] = row
-    return cache
+    return saved, cache
 
 
 def load_run(directory):
     """Load a finished experiment without reopening transcripts or trusting file paths."""
     data = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     signature = data.pop("sha256")
-    if data["policy"] != "previous-speaker-citations-v1" or signature != json_digest(data):
+    if data["policy"] != _policy(data["blocks"]) or signature != json_digest(data):
         raise ValueError("Invalid ablation manifest or evidence policy")
     data["sha256"] = signature
     blocks = [f"P{i+1:02d}" for i in range(len(data["blocks"]))]
@@ -201,7 +217,7 @@ def load_run(directory):
     if (not blocks or set(blocks) != data["blocks"].keys() or not schedule
             or schedule != _schedule(blocks, len(schedule) // (len(blocks) * len(GROUPS)))):
         raise ValueError("Invalid ablation schedule")
-    rows = _saved_trials(directory, data)
+    _, rows = _saved_trials(directory, data)
     if len(rows) != len(schedule):
         raise ValueError("Incomplete generation. Resume the ablation before judging.")
     return data, rows
@@ -211,7 +227,9 @@ def run(cases, client, output, *, live=False, resume=False, repeat=1):
     if (live and not output) or (resume and not live):
         raise ValueError("Use --output for live runs and --live for resume")
     data = manifest(cases, client, repeat)
-    cache = _saved_trials(output, data) if resume else {}
+    cache = {}
+    if resume:
+        data, cache = _saved_trials(output, data)
     if output and not resume:
         output.mkdir(parents=True, exist_ok=False)
         write_json(output / "manifest.json", data)

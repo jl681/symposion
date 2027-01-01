@@ -33,7 +33,9 @@ export function RetrievalTrace({ trace, debate, showSource }: {
       {item.outcome === 'budget' && <p>Needed {item.chars} characters. Only complete records fit.</p>}
       {item.outcome === 'window' && <p>The source is already in the recent rounds.</p>}
       {item.outcome === 'top_k' && <p>Earlier selections filled all history slots.</p>}
-      {item.outcome === 'duplicate' && <p>A higher match has the same kind, speakers and wording.</p>}
+      {item.outcome === 'duplicate' && <p>{item.rank != null
+        ? 'The selected peer message already contains this question.'
+        : 'A higher match has the same kind, speakers and wording.'}</p>}
       {item.outcome === 'no_match' && <p>No exact focus or matching terms in the focus or question.</p>}
       <div className="memory-links">{item.sources.map(({message_id, ref_id}) => {
         const source = locateClaim(debate.rounds, message_id, ref_id)

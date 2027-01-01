@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, History, ListFilter, LockKeyhole, Search, Send, Users, Wrench } from 'lucide-react'
+import { BookOpen, CornerUpLeft, History, ListFilter, LockKeyhole, Search, Send, Users, Wrench } from 'lucide-react'
 import { request } from '../shared/api'
 import { title } from '../shared/labels'
 import type { Answer, Debate, Progress, ClaimLocation } from '../shared/model'
 import { Portrait } from '../shared/Portrait'
 import { MemoryInspector } from '../memory/MemoryInspector'
+import { responseTargets } from '../memory/sources'
 import { SharedMemory } from '../memory/SharedMemory'
 import { BeliefHistory } from '../memory/BeliefHistory'
 import { Passages, type Trace } from '../shared/Passages'
@@ -40,7 +41,7 @@ function PrivateDetails({ path, enabled }: { path: string; enabled: boolean }) {
           {Object.entries(fields).map(([field, text]) => <p key={field}><b>{title(field)}</b> {text}</p>)}
         </div>)}
       </> : <>
-        <p>Reveal this speaker’s saved peer reading, dialogue decision and revision for this round.</p>
+        <p>Show this speaker’s saved target selection, peer reading, dialogue decision and revision for this round.</p>
         <button disabled={loading} onClick={reveal}>{loading ? 'Loading…' : 'Reveal private diagnostics'}</button>
         {failed && <p role="alert">Diagnostics unavailable. Check server permissions.</p>}
       </>}
@@ -70,8 +71,10 @@ function Contribution({ path, answer, enabled }: { path: string; answer: Answer;
       : !trace ? <p role="status">Loading tools…</p>
       : trace.tools.length ? <ol>{trace.tools.map((name, i) => <Tool key={i} step={i+1} name={name}/>)}</ol>
       : <p>No tool actions recorded.</p>}
-    <h4>Cited evidence · {answer.citations.length}</h4>
-    {!answer.citations.length && <p>No citations in this answer.</p>}
+    {answer.argument?.nodes[0]?.basis === 'dialogue'
+      ? <><h4>Dialogue reply</h4><p>This reply draws on the selected exchange. It makes no new reading request.</p></>
+      : <><h4>Cited evidence · {answer.citations.length}</h4>
+        {!answer.citations.length && <p>No citations in this answer.</p>}</>}
     <Passages ids={answer.citations} trace={trace} failed={failed}/>
     <PrivateDetails path={path} enabled={enabled}/>
   </>
@@ -90,6 +93,7 @@ export function AgentInspector({ debate, selection, select, events, enabled, sho
   const number = round ?? latest
   const record = debate.rounds.find(r => r.round_id === number)
   const answer = record?.answers.find(a => a.agent_id === agent)
+  const targets = record && answer ? responseTargets(debate.rounds, record, agent) : []
   const path = '/' + encodeURIComponent(debate.debate_id) + '/rounds/' + number + '/agents/' + encodeURIComponent(agent)
   const controls = <>
     {memory && <div className="memory-scope" role="group" aria-label="Memory scope">
@@ -140,6 +144,14 @@ export function AgentInspector({ debate, selection, select, events, enabled, sho
   }
   return <div className="agent-view">
     {controls}
+    {targets.length > 0 && <>
+      <h4>Responding to</h4>
+      {targets.map((target, index) => target ?
+        <button className="response-target" key={target.location.ref} onClick={() => showSource(target.location)}>
+          <span><CornerUpLeft size={14}/> {title(target.location.agent)} · Round {target.location.round} · {title(target.role)} {target.location.ref}</span>
+          <span>{target.text}</span>
+        </button> : <p key={index}>Source argument unavailable.</p>)}
+    </>}
     {answer ? <Contribution key={path} path={path} answer={answer} enabled={enabled}/> : <>
       <h4>{debate.active ? 'Live tools' : 'Uncommitted round'}</h4>
       <ol>{Array.from(steps.values()).reverse().map(e =>

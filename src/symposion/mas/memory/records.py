@@ -73,7 +73,7 @@ class MemoryRecord:
             refs = tuple(r.ref_id for r in self.refs if r.message_id == message.id)
             graph = message.argument
             if self.ownership.kind is RecordKind.PEER_READING:
-                validate_target_refs(refs, message)
+                validate_target_refs(refs, message, reader_id=self.ownership.author_id)
             elif self.ownership.kind is RecordKind.BELIEF:
                 if message.sender_id != self.ownership.author_id or graph is None or not any(
                         node.id in refs and node.role is not NodeRole.QUESTION

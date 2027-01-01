@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from symposion.mas.communication.context import AgentContext
 from symposion.mas.deliberation.understanding import PeerReading
 from symposion.mas.memory.belief_versions import BeliefVersion
+from symposion.mas.memory.discussion import discussion_state
 from symposion.mas.memory.ownership import MemoryAccess, RecordKind
 from symposion.mas.memory.records import ArgumentRef, MemoryRecord
 
@@ -17,6 +18,7 @@ class RetrievalQuery:
     focus_ref: str | None = None
     focus_text: str = ""
     challenge: str | None = None
+    accepted_question: ArgumentRef | None = None
 
     @property
     def focus(self) -> ArgumentRef | None:
@@ -81,7 +83,7 @@ def _query(context: AgentContext, reading: PeerReading | None) -> RetrievalQuery
     if not context.peers:
         return RetrievalQuery(question, stage)
 
-    target = context.peers[-1]
+    target = context.target
     graph = target.argument
     if reading is not None:
         reading.check(context.agent_id, target)
@@ -95,7 +97,9 @@ def _query(context: AgentContext, reading: PeerReading | None) -> RetrievalQuery
         step = next(step for step in graph.inferences if step.id == ref)
         premises = [nodes[key] for key in step.premises]
         text = "\n".join([*premises, step.warrant, nodes[step.conclusion]])
-    return RetrievalQuery(question, stage, target.id, ref, text)
+    original = (ArgumentRef(target.target_message_id, target.target_refs[0])
+                if context.accepted_question is not None else None)
+    return RetrievalQuery(question, stage, target.id, ref, text, accepted_question=original)
 
 
 def build_scope(access: MemoryAccess, context: AgentContext, private: tuple[MemoryRecord, ...],
@@ -109,6 +113,10 @@ def build_scope(access: MemoryAccess, context: AgentContext, private: tuple[Memo
         raise ValueError("A chaired response requires an assignment")
     if context.inbox != access.inbox(actor, assignments):
         raise ValueError("Retrieval context differs from the speaker's committed inbox")
+    if context.accepted_question is not None:
+        original = discussion_state(access, actor).original_question(context.target, actor)
+        if original is None or context.accepted_question != original.text:
+            raise ValueError("Acceptance differs from the original question")
 
     query = _query(context, reading)
     history = visible_private(access, actor, private)

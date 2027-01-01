@@ -2,7 +2,7 @@
 
 [学习目录](../README.md) · [当前辩论流程](../architecture/multi-agent.md)
 
-两位哲学家可以接受同一段原文，却不同意它是否足以推出结论。先从这个分歧推导图结构，再用一份提交示例检查节点、推论、引用和失败修正。
+两位哲学家可以接受同一段原文，却不同意它是否足以推出结论。先从这个分歧推导图结构，再用一份提交示例检查节点、推论、引用和失败修正。当前问题节点的受众和回应方式见[问题追踪](../architecture/multi-agent.md#who-should-answer-a-question)。
 
 | 原篇 | 主题 | 自测 |
 | --- | --- | --- |
@@ -133,7 +133,7 @@ ID 只在单条消息内唯一。不同发言都可以有 `a1`，需要结合消
 
 本节沿用 [02.2 的固定三轮文本基线](communication.md#message-protocol)，只增加一层论证图，保留 `opening → objection → reply` 的轮次、目标校验和结束条件。
 
-下面用固定三轮的运行参数复核前面的设计。
+下面用固定三轮的运行参数复核前面的设计。新发言中 `question` 还记录 [`addressed_to`](../architecture/multi-agent.md#who-should-answer-a-question)，旧记录可保留未标注的问题。
 
 ### 生成结构化论证
 
@@ -154,7 +154,7 @@ symposion debate --live --no-peer-understanding --metrics --transcript runs/stru
 
 模型提交节点 ID，推论只提交 premises、conclusion 和 warrant。推论的端点只引用节点，所以程序可以按顺序生成 i1、i2 等推论 ID，跳过已被节点占用的编号。重复节点会让端点产生歧义，仍需模型修正。对方的 target_refs 和已保存的消息 ID 均保持原样。回放使用 Argument.from_dict，只有新提交使用 Argument.from_submission。
 
-例如一条消息的公共 `body` 由结构确定性渲染为：
+早期消息的公共 `body` 由结构确定性渲染。下面保留一个还没有提问对象的历史示例。
 
 ```text
 [t1] thesis/interpretation: Suppressing an opinion is unjustified.
@@ -164,7 +164,9 @@ symposion debate --live --no-peer-understanding --metrics --transcript runs/stru
 [i1] inference [p1], [a1] -> [t1]: Fallibility blocks justified suppression.
 ```
 
-程序在提交前检查结构不变量：ID 唯一且形如 `t1`（避免与含下划线的原著 ID 冲突）；恰好一个 `thesis`；至少一条支持 `thesis` 的推论；无悬空引用、无环；所有非 `question` 节点都通向 `thesis`；`textual` 节点必须有引用；同一节点内的引用不重复，所有节点引用都来自本轮实际读过，至少一个非问题节点带引用。
+程序在提交前检查 ID 是否唯一且形如 `t1`，图是否只有一个 `thesis` 且至少有一条推论支持它。所有非 `question` 节点都要通向 `thesis`，不能有悬空引用或环。需要原著依据的论证至少有一个非问题节点带引用，每个 `textual` 节点都要引用本轮读过的段落，同一节点内的引用不能重复。
+
+对于[简短回应](../architecture/multi-agent.md#which-replies-need-a-new-reading)，运行时生成 `basis=dialogue` 的小图。发言者在 `p1` 复述对方观点，在 `t1` 回应，用 `i1` 说明理由，必要时用 `q1` 提问。这类图不含原著引用，发言者只能明确认可自己的 `t1`。普通论证工具不能提交 `dialogue` 节点。
 
 `StructuredAnswer` 不含自由文本字段，`citations` 由节点引用去重派生。`DebateMessage` 在结构化消息上强制 `body == argument.render()` 且 `passage_ids == argument.passage_ids`，因此无法在结构之外夹带未声明主张。
 
@@ -180,7 +182,7 @@ symposion debate --live --no-peer-understanding --metrics --transcript runs/stru
 
 后续发言通过 `target_refs` 指向目标消息中的前提、假设或推论 ID，例如 `["p1"]` 或 `["i1"]`。程序检查引用确实存在于目标消息的论证图中，且目标对当前接收者可见；无效目标会被要求在同一次修正中重写。`target_message_id` 仍由固定的三轮协议决定，02.3.1 尚未让 Agent 自主选择交流行为。
 
-固定三轮协议不允许仅指向 thesis 或 question，也不接受合法与非法目标混用。模型收到的结构化 Inbox 保留论证图和消息元数据，省略可从图还原的 body、passage_ids。CLI 与 transcript 仍保留完整内容。
+02.3.1 的固定三轮协议不允许仅指向 thesis 或 question，也不接受合法与非法目标混用。当前的[目标校验](../../src/symposion/mas/communication/messages.py)允许单独选择一个发给自己的问题或开放问题，不能把问题和另一个目标混用。模型收到的结构化 Inbox 保留论证图和消息元数据，省略可从图还原的 body、passage_ids。CLI 与 transcript 仍保留完整内容。
 
 ### 如何读指标
 

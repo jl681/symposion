@@ -82,10 +82,13 @@ class MemoryAccess:
     topology: str
     next_round: int
     completed: tuple[DebateMessage, ...]
+    explicit_targets: bool = False
 
     def __post_init__(self):
         if self.topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown memory topology")
+        if type(self.explicit_targets) is not bool or (self.explicit_targets and self.topology != "decentralized"):
+            raise ValueError("Invalid target selection protocol")
         if not all(isinstance(i, str) and i.strip() for i in (self.user_id, self.debate_id)):
             raise ValueError("Expected user and debate IDs")
         if type(self.next_round) is not int or self.next_round < 1:
@@ -114,16 +117,20 @@ class MemoryAccess:
                 actor == "chair" and self.topology in ("centralized", "hybrid")):
             return ()
         return build_inbox(actor, self.completed + tuple(assignments),
-                           round_id=self.next_round, topology=self.topology)
+                           round_id=self.next_round, topology=self.topology, explicit_targets=self.explicit_targets)
+
+    def visible_publications(self, actor: str) -> tuple[DebateMessage, ...]:
+        """A reader sees their own publications and those delivered to them."""
+        if actor == "@runtime":
+            return self.completed
+        delivered = {m.id for m in self.inbox(actor)}
+        return tuple(m for m in self.completed if m.sender_id == actor or m.id in delivered)
 
     def _visible_sources(self, actor, record):
-        delivered = {m.id for m in self.inbox(actor)}
         # A private turn can use its own publication and earlier deliveries.
         # Shared records are assembled after the entire round commits.
-        return {m.id for m in self.completed if m.round_id <= record.round_id
-                and (m.sender_id == actor or
-                     (m.id in delivered and (record.scope is Scope.DEBATE
-                                             or m.round_id < record.round_id)))}
+        return {m.id for m in self.visible_publications(actor) if m.round_id <= record.round_id
+                and (m.sender_id == actor or record.scope is Scope.DEBATE or m.round_id < record.round_id)}
 
     def can_publish(self, actor: str, record: Ownership) -> bool:
         """Authorize metadata only. MemoryRecord verifies the claims and endorsements."""

@@ -4,8 +4,10 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Iterable
 
-from symposion.mas.deliberation.acts import DialogueAct
-from symposion.domain.argument import Argument, NodeRole, is_argument_id
+from symposion.mas.deliberation.acts import (
+    DialogueAct, validate_dialogue_act, validate_dialogue_reply, validate_question_reply,
+)
+from symposion.domain.argument import AddressedQuestion, Argument, NodeRole, is_argument_id
 
 
 class MessageKind(str, Enum):
@@ -21,12 +23,34 @@ def supporting_claims(argument: Argument):
             if node.role in (NodeRole.PREMISE, NodeRole.ASSUMPTION)}
 
 
-def allowed_target_refs(argument: Argument):
-    """Both fixed debate responses address supporting claims or inference steps."""
-    return supporting_claims(argument) | {step.id for step in argument.inferences}
+def allowed_target_refs(argument: Argument, *, reader_id: str | None = None) -> set[str]:
+    """Return graph-local targets. Questions require a known peer reader."""
+    refs = supporting_claims(argument) | {step.id for step in argument.inferences}
+    if reader_id and reader_id not in {"user", "all", "chair"}:
+        refs.update(q.id for q in argument.questions
+                    if isinstance(q, AddressedQuestion) and q.addressed_to in (reader_id, "all"))
+    return refs
 
 
-def validate_target_refs(refs, target: "DebateMessage"):
+def eligible_focus_refs(target: "DebateMessage", reader_id: str) -> set[str]:
+    """An open question never grants access to the message that carries it."""
+    if reader_id not in target.recipient_ids or target.argument is None:
+        raise ValueError("Expected a structured message addressed to the reader")
+    return allowed_target_refs(target.argument, reader_id=reader_id)
+
+
+def validate_questions(argument: Argument, peers, *, required: bool):
+    """Check addressees against the visible peers without extending delivery."""
+    allowed = {"user", "all", *peers} - {"chair"}
+    for question in argument.questions:
+        if isinstance(question, AddressedQuestion):
+            if question.addressed_to not in allowed:
+                raise ValueError("Question addressed_to must name a peer, user or all")
+        elif required:
+            raise ValueError("Each question requires addressed_to")
+
+
+def validate_target_refs(refs, target: "DebateMessage", *, reader_id: str | None = None):
     """Check structured target references against the target message's graph."""
     refs = tuple(refs)
     if not refs:
@@ -37,11 +61,30 @@ def validate_target_refs(refs, target: "DebateMessage"):
         raise ValueError("Duplicate target references")
     if target.argument is None:
         raise ValueError("Target message has no structured argument")
+    eligible = (eligible_focus_refs(target, reader_id) if reader_id is not None
+                else allowed_target_refs(target.argument))
     unknown = [ref for ref in refs if ref not in target.argument.ref_ids]
     if unknown:
         raise ValueError(f"Unknown target reference: {', '.join(unknown)}")
-    if not set(refs) <= allowed_target_refs(target.argument):
+    if not set(refs) <= eligible:
+        if reader_id is not None and any(isinstance(q, AddressedQuestion) for q in target.argument.questions):
+            raise ValueError("Target a premise, assumption, inference or eligible question only")
         raise ValueError("Target a premise, assumption or inference only")
+    if len(refs) > 1 and any(q.id in refs for q in target.argument.questions):
+        raise ValueError("A question must be the only response focus")
+
+
+def validate_response_act(act: DialogueAct, target: "DebateMessage", focus_ref: str,
+                          argument: Argument, *, revision=None):
+    """Check a response against the peer graph once its target has been resolved."""
+    validate_dialogue_act(act, target.argument, focus_ref, revision=revision,
+                          can_accept=target.act == DialogueAct.ANSWER_QUESTION)
+    if argument.dialogue_only:
+        if revision and revision.statement:
+            raise ValueError("A changed belief requires a cited argument")
+        validate_dialogue_reply(act, argument, target.sender_id)
+    if target.argument.is_question(focus_ref):
+        validate_question_reply(act, argument, target.sender_id)
 
 
 @dataclass(frozen=True)
@@ -115,6 +158,11 @@ class DebateMessage(MessageEnvelope):
                 not isinstance(self.target_message_id, str) or not self.target_message_id.strip()):
             raise ValueError("A response must target an earlier message")
         if self.argument is not None:
+            if self.argument.dialogue_only:
+                if self.kind != MessageKind.RESPONSE or len(self.recipient_ids) != 1:
+                    raise ValueError("A dialogue reply requires one direct peer")
+                validate_dialogue_reply(self.act, self.argument, self.recipient_ids[0])
+            validate_questions(self.argument, self.recipient_ids, required=False)
             self.argument.validate_endorsements(self.endorsed_refs)
             if self.body != self.argument.render():
                 raise ValueError("Structured message body must match the rendered argument")
@@ -256,12 +304,14 @@ def _check_chaired(by_id, hybrid):
 
 
 def build_inbox(recipient_id: str, completed: Iterable[Message], *, round_id: int,
-                topology: str = "decentralized") -> tuple[Message, ...]:
+                topology: str = "decentralized", explicit_targets: bool = False) -> tuple[Message, ...]:
     """Project a completed snapshot onto one recipient at the next round boundary."""
     if type(round_id) is not int or round_id < 1:
         raise ValueError("round_id must be a positive integer")
     if topology not in ("decentralized", "centralized", "hybrid"):
         raise ValueError("Unsupported inbox topology")
+    if type(explicit_targets) is not bool or (explicit_targets and topology != "decentralized"):
+        raise ValueError("Invalid target selection protocol")
     messages = tuple(completed)
     if any(not isinstance(m, (DebateMessage, AssignmentMessage)) for m in messages):
         raise ValueError("Expected a debate or assignment message")
@@ -276,27 +326,33 @@ def build_inbox(recipient_id: str, completed: Iterable[Message], *, round_id: in
         if any(not isinstance(m, DebateMessage) or "chair" in m.recipient_ids
                for m in by_id.values()):
             raise ValueError("Decentralized exchange permits only peer messages")
-        _check_peer_targets(recipient_id, visible, by_id)
+        _check_peer_targets(recipient_id, visible, by_id, explicit_targets)
     return visible
 
 
-def _check_peer_targets(recipient_id, visible, by_id):
+def _check_peer_targets(recipient_id, visible, by_id, explicit_targets):
     for message in visible:
         if message.kind == MessageKind.OPENING:
             continue
         target = by_id.get(message.target_message_id)
         expected = (MessageKind.OPENING if message.kind == MessageKind.OBJECTION
                     else MessageKind.OBJECTION)
-        if message.kind is MessageKind.RESPONSE:
-            expected = MessageKind.OPENING if message.round_id == 2 else MessageKind.RESPONSE
-            if target is None or target.round_id != message.round_id - 1:
+        if message.kind is MessageKind.RESPONSE and target is not None:
+            if not explicit_targets and target.round_id != message.round_id - 1:
                 raise ValueError("Expected a response to the previous round")
+            expected = MessageKind.OPENING if target.round_id == 1 else MessageKind.RESPONSE
         if (target is None or target.round_id >= message.round_id or target.kind != expected
                 or message.sender_id not in target.recipient_ids
                 or recipient_id not in (target.sender_id, *target.recipient_ids)):
             raise ValueError("Invalid or inaccessible message target")
         if message.target_refs:
             try:
-                validate_target_refs(message.target_refs, target)
+                validate_target_refs(message.target_refs, target, reader_id=message.sender_id)
             except ValueError as exc:
                 raise ValueError("Invalid or inaccessible message target") from exc
+            if message.act is not None:
+                validate_response_act(message.act, target, message.target_refs[0], message.argument)
+                if message.act == DialogueAct.ACCEPT_ANSWER:
+                    question = by_id.get(target.target_message_id)
+                    if question is None or question.sender_id != message.sender_id:
+                        raise ValueError("Only the original questioner can accept an answer")

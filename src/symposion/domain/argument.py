@@ -9,8 +9,11 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 
+from symposion.domain.profile import is_agent_identifier
+
 ARGUMENT_SCHEMA_VERSION = 1
 LOCAL_ID = re.compile(r"^[a-z][0-9]+$")
+PASSAGE_ID = re.compile(r"(?<![a-zA-Z0-9_])[a-z][a-z0-9_]*_(?:s|p)\d+(?:_[a-z0-9]+)*(?![a-zA-Z0-9_])")
 NODE_FIELDS = ("id", "role", "basis", "text", "citations")
 INFERENCE_FIELDS = ("id", "premises", "conclusion", "warrant")
 
@@ -26,6 +29,7 @@ class ArgumentBasis(str, Enum):
     TEXTUAL = "textual"
     INTERPRETATION = "interpretation"
     APPLICATION = "application"
+    DIALOGUE = "dialogue"
 
 
 def is_argument_id(value):
@@ -92,9 +96,32 @@ class ArgumentNode:
     def from_dict(cls, data):
         if isinstance(data, cls):
             return data
+        if isinstance(data, dict) and set(data) == {*NODE_FIELDS, "addressed_to"}:
+            return AddressedQuestion(**data)
         if not isinstance(data, dict) or set(data) != set(NODE_FIELDS):
             raise ValueError("Invalid argument node fields")
         return cls(**data)
+
+    @classmethod
+    def from_submission(cls, data):
+        # Strict tool schemas require every key. Never persist the placeholder on claims.
+        if isinstance(data, dict) and data.get("addressed_to") == "" and data.get("role") != "question":
+            data = {k: v for k, v in data.items() if k != "addressed_to"}
+        return cls.from_dict(data)
+
+
+@dataclass(frozen=True, kw_only=True)
+class AddressedQuestion(ArgumentNode):
+    """Only addressed questions extend the serialized node shape."""
+
+    addressed_to: str
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.role is not NodeRole.QUESTION:
+            raise ValueError("Only a question can have an addressee")
+        if not is_agent_identifier(self.addressed_to):
+            raise ValueError("Expected a question addressee in addressed_to")
 
 
 @dataclass(frozen=True)
@@ -206,7 +233,17 @@ class Argument:
                 continue
             if not _reaches(graph, node.id, thesis.id):
                 raise ValueError(f"Node {node.id} does not support the thesis")
-        if not any(node.citations for node in nodes if node.role is not NodeRole.QUESTION):
+        if any(n.basis is ArgumentBasis.DIALOGUE for n in nodes):
+            # A short exchange has a single public reason and no primary-source claims.
+            shape = [(n.id, n.role) for n in nodes]
+            if (shape[:2] != [("t1", NodeRole.THESIS), ("p1", NodeRole.PREMISE)]
+                    or shape[2:] not in ([], [("q1", NodeRole.QUESTION)])
+                    or any(n.basis is not ArgumentBasis.DIALOGUE or n.citations for n in nodes)
+                    or any(not isinstance(q, AddressedQuestion) for q in self.questions)
+                    or len(inferences) != 1 or inferences[0].id != "i1"
+                    or PASSAGE_ID.search(self.render())):
+                raise ValueError("Expected a short dialogue reply without passage references")
+        elif not any(node.citations for node in nodes if node.role is not NodeRole.QUESTION):
             raise ValueError("Argument requires at least one citation on a non-question node")
 
     @classmethod
@@ -229,7 +266,9 @@ class Argument:
             raise ValueError("Expected argument with nodes and inferences")
         if not isinstance(data["nodes"], list) or not isinstance(data["inferences"], list):
             raise ValueError("Argument nodes and inferences must be lists")
-        nodes = tuple(ArgumentNode.from_dict(node) for node in data["nodes"])
+        nodes = tuple(ArgumentNode.from_submission(node) for node in data["nodes"])
+        if any(n.basis is ArgumentBasis.DIALOGUE for n in nodes):
+            raise ValueError("Corpus answers cannot submit dialogue nodes")
         occupied = {node.id for node in nodes}
         if len(occupied) != len(nodes):
             raise ValueError("Node IDs must be unique; use a new ID for each intermediate claim")
@@ -246,6 +285,10 @@ class Argument:
         return cls(nodes, tuple(steps))
 
     @property
+    def dialogue_only(self):
+        return self.nodes[0].basis is ArgumentBasis.DIALOGUE
+
+    @property
     def thesis(self):
         return next(node for node in self.nodes if node.role is NodeRole.THESIS)
 
@@ -253,9 +296,14 @@ class Argument:
     def questions(self):
         return tuple(node for node in self.nodes if node.role is NodeRole.QUESTION)
 
+    def is_question(self, ref: str) -> bool:
+        return any(q.id == ref for q in self.questions)
+
     def validate_endorsements(self, refs) -> tuple[str, ...]:
         """An author can endorse only distinct claims in their own graph."""
         refs = _argument_ids(refs, "endorsed_refs")
+        if self.dialogue_only and any(ref != "t1" for ref in refs):
+            raise ValueError("A dialogue reply can endorse only its own response")
         claims = {n.id: n.text for n in self.nodes
                   if n.role is not NodeRole.QUESTION and n.basis is not ArgumentBasis.TEXTUAL}
         if any(ref not in claims for ref in refs):
@@ -290,8 +338,9 @@ class Argument:
         lines = []
         for node in self.nodes:
             cites = f" [{', '.join(node.citations)}]" if node.citations else ""
+            audience = f" → {node.addressed_to}" if isinstance(node, AddressedQuestion) else ""
             lines.append(
-                f"[{node.id}] {node.role.value}/{node.basis.value}{cites}: {node.text}")
+                f"[{node.id}] {node.role.value}/{node.basis.value}{audience}{cites}: {node.text}")
         for inference in self.inferences:
             premises = ", ".join(f"[{premise}]" for premise in inference.premises)
             lines.append(

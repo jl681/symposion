@@ -3,18 +3,20 @@ import { Metrics } from '../metrics/Metrics'
 import { Arguments } from '../arguments/Arguments'
 import type { ClaimLocation, Progress, Answer, Debate, Round } from '../shared/model'
 import { ChartNoAxesColumn, Workflow, ScanEye, BookOpen, ChevronDown, ChevronRight, MessagesSquare, Network, Users } from 'lucide-react'
-import { sourceLabel, title } from '../shared/labels'
+import { nodeLabel, sourceLabel, title } from '../shared/labels'
 import { Portrait } from '../shared/Portrait'
 
 const schools: Record<string, string> = {
   epictetus: 'Stoicism', epicurus: 'Epicureanism', mill: 'Utilitarianism',
 }
 
-function Speech({ answer, inspect, round }: { round: number; answer: Answer; inspect?: () => void }) {
+function Speech({ answer, inspect, round, act }: { round: number; answer: Answer; act?: string | null; inspect?: () => void }) {
   const [expanded, setExpanded] = useState(false)
   const { agent_id: id, argument, citations, interpretation, application, clarification } = answer
   const thesis = argument?.nodes.find(n => n.role === 'thesis')
-  const details = argument?.nodes.filter(n => n !== thesis)
+  const dialogue = thesis?.basis === 'dialogue'
+  const question = dialogue && argument?.nodes.find(n => n.role === 'question')
+  const details = argument?.nodes.filter(n => n !== thesis && n !== question)
   const extra = !!details?.length || !!application || !!clarification
   return <article tabIndex={-1} id={'round-' + round + '-' + id}>
     <Portrait id={id} />
@@ -25,17 +27,19 @@ function Speech({ answer, inspect, round }: { round: number; answer: Answer; ins
         </button>}
       </header>
       <p>{thesis?.text || interpretation}</p>
+      {dialogue && <p>{argument?.inferences[0]?.warrant}</p>}
+      {question && <div className="arguments"><p><b>{nodeLabel(question)}</b>{question.text}</p></div>}
       {expanded && <div className="arguments">
-        {details?.map(n => <p key={n.id}><b>{title(n.role)} · {n.id}</b>{n.text}</p>)}
-        {argument?.inferences.map(i => <p key={i.id}><b>Inference · {i.id}</b>{i.warrant}</p>)}
+        {details?.map(n => <p key={n.id}><b>{nodeLabel(n)} · {n.id}</b>{n.text}</p>)}
+        {!dialogue && argument?.inferences.map(i => <p key={i.id}><b>Inference · {i.id}</b>{i.warrant}</p>)}
         {application && <p>{application}</p>}{clarification && <p>{clarification}</p>}
       </div>}
       <footer>
-        <details><summary><BookOpen size={15} />{citations.length} source{citations.length !== 1 && 's'}<ChevronDown size={13} /></summary>
+        {dialogue ? <span>{title(act || 'dialogue')}</span> : <details><summary><BookOpen size={15} />{citations.length} source{citations.length !== 1 && 's'}<ChevronDown size={13} /></summary>
           {citations.map(c => <code key={c}>{c}</code>)}
-        </details>
+        </details>}
         {extra && <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show less' : 'Full argument'} <ChevronDown size={14} />
+          {expanded ? 'Show less' : dialogue ? 'Peer point' : 'Full argument'} <ChevronDown size={14} />
         </button>}
       </footer>
     </div>
@@ -79,7 +83,9 @@ export function Discussion({ debate, go, events, tab, setTab, diagnostics, activ
     </div> : debate.rounds.map(r =>
       <section id={'round-' + r.round_id} key={r.round_id}>
         <h2><span>Round {String(r.round_id).padStart(2, '0')}</span>{title(r.stage)}</h2>
-        {r.answers.map(a => <Speech round={r.round_id} key={a.agent_id} answer={a} inspect={inspect && (() => inspect(a.agent_id, r.round_id))}/>)}
+        {r.answers.map(a => <Speech round={r.round_id} key={a.agent_id} answer={a}
+          act={r.messages.find(m => m.sender_id === a.agent_id)?.act}
+          inspect={inspect && (() => inspect(a.agent_id, r.round_id))}/>)}
       </section>)}
     {tab === 'discussion' && !debate.rounds.length && <p>{debate.active ? "Answers will appear when the round commits." : "No rounds committed yet."}</p>}
   </>

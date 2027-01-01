@@ -45,7 +45,8 @@ def two_round_rows(openings, plan, replies, *, question, topology, provider, liv
 
 
 def exchange_row(event, *, question, provider, live, structured, matched_rounds,
-                 termination=None, belief_revision=False, dialogue_acts=False, peer_understanding=False):
+                 termination=None, belief_revision=False, dialogue_acts=False, peer_understanding=False,
+                 explicit_targets=False, act_responses=False):
     row = dict(question=question, topology="decentralized", protocol="structured" if structured else "text",
                argument_schema_version=ARGUMENT_SCHEMA_VERSION if structured else None,
                live=live, provider=provider, **asdict(event))
@@ -54,6 +55,10 @@ def exchange_row(event, *, question, provider, live, structured, matched_rounds,
                    id=f"{event.round_id}-{event.result.agent_id}")
     if termination:
         row["termination_policy"] = asdict(termination)
+    if explicit_targets:
+        row["explicit_targets"] = True
+    if act_responses:
+        row["act_responses"] = True
     if event.termination is None:
         row.pop("termination")
     if belief_revision:

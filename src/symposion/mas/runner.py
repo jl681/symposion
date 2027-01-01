@@ -38,6 +38,8 @@ def run_configured(config: DebateConfig, participants, client, *, checkpoint=Non
         return run_decentralized(
             config.question, participants, client,
             structured=config.structured_arguments, matched_rounds=config.matched_rounds,
+            question_addressing=config.question_addressing, explicit_targets=config.explicit_targets,
+            act_responses=config.act_responses,
             peer_understanding=config.peer_understanding, dialogue_acts=config.dialogue_acts,
             belief_revision=config.belief_revision, termination=config.termination, **common)
 

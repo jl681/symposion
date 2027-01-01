@@ -137,7 +137,8 @@ def _display_exchange(args, config, checkpoint, events):
                     event, question=config.question, provider=config.provider, live=config.live,
                     structured=config.structured_arguments, matched_rounds=config.matched_rounds,
                     termination=config.termination, belief_revision=config.belief_revision,
-                    dialogue_acts=config.dialogue_acts, peer_understanding=config.peer_understanding)
+                    dialogue_acts=config.dialogue_acts, peer_understanding=config.peer_understanding,
+                    explicit_targets=config.explicit_targets, act_responses=config.act_responses)
                 print(json.dumps(row, ensure_ascii=False, sort_keys=checkpoint is not None), file=stream)
 
     for event in events:

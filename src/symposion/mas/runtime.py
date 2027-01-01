@@ -1,6 +1,6 @@
 """Schedule synchronous debate rounds over private philosopher sessions."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from http.client import HTTPException
 import sys
@@ -16,10 +16,11 @@ from symposion.domain.turn import Turn
 from symposion.instrumentation import Meter
 from symposion.mas.communication.context import AgentContext
 from symposion.mas.communication.messages import (
-    AssignmentMessage, DebateMessage, MessageKind, validate_target_refs,
+    AssignmentMessage, DebateMessage, MessageKind, validate_questions, validate_response_act, validate_target_refs,
 )
-from symposion.mas.deliberation.acts import ActDecision, select_act
+from symposion.mas.deliberation.acts import ActDecision, DialogueAct, select_act
 from symposion.mas.deliberation.beliefs import Belief, Revision, initialize, propose_revision
+from symposion.mas.deliberation.targets import TargetCandidate, TargetSelection, select_target, target_candidates
 from symposion.mas.deliberation.termination import RoundDecision
 from symposion.mas.deliberation.understanding import PeerReading, read_peer
 from symposion.mas.events import EventSink, RuntimeEvents
@@ -28,8 +29,10 @@ from symposion.mas.memory.belief_versions import BeliefVersion
 from symposion.mas.memory.context_budget import (
     AnswerView, ContextBudget, memory_options, pack_memory,
 )
+from symposion.mas.memory.discussion import DiscussionState, discussion_state
 from symposion.mas.memory.ownership import MemoryAccess
 from symposion.mas.memory.private import extract_private_memories
+from symposion.mas.memory.questions import QuestionThread, question_threads
 from symposion.mas.memory.records import MemoryRecord
 from symposion.mas.memory.retrieval import (
     RetrievalScope, build_scope, current_private, visible_private, visible_shared,
@@ -102,19 +105,22 @@ def prepare_agents(question, participants, client, *, structured=False, events=N
 def run_stage(agent, actions, context: AgentContext, *, trace=False,
               peer_understanding=False, dialogue_acts=False, beliefs=None):
     """Execute and commit a standalone contribution immediately."""
-    result, _ = _execute_stage(
+    result, *_ = _execute_stage(
         agent, actions, context, trace=trace, peer_understanding=peer_understanding,
         dialogue_acts=dialogue_acts, beliefs=beliefs, commit=True)
     return result
 
 
 def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialogue_acts,
-                   beliefs, commit, events=None, prepare_answer=None) -> tuple[StageResult, Turn | None]:
+                   beliefs, commit, events=None, prepare_answer=None,
+                   target_access: MemoryAccess | None = None,
+                   ) -> tuple[StageResult, Turn | None, AgentContext, TargetSelection | None]:
     """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
     question, stage = context.question, context.stage
     context.check(question, key)
-    inbox = context.peers
+    answer_context = context
+    selection_metrics = {}
     meter = Meter(agent.model, agent_id=key, stage=stage)
     actions.clear()
     print(f"{stage.title()} | {key}")
@@ -135,33 +141,51 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
         if events:
             events.emit("decision.rejected", agent_id=key, step=event["step"], code=event["code"])
 
-    reading = reading_meter = decision = act_meter = None
+    choice = reading = reading_meter = decision = act_meter = original = None
     try:
         if context.assignment and peer_understanding:
             raise ValueError("Peer understanding requires a peer message")
-        if peer_understanding and inbox:
+        if target_access is not None:
+            if not peer_understanding or not dialogue_acts:
+                raise ValueError("Explicit targets require peer reading and dialogue acts")
+            choice = select_target(meter, agent.profile, question, target_access,
+                                   trace=trace, metrics=selection_metrics)
+            context = replace(context, target_message_id=choice.target_message_id)
+        target = context.target
+        if peer_understanding and target:
             reading_meter = Meter(meter, agent_id=key, stage="peer_understanding")
-            reading = read_peer(reading_meter, key, question, inbox[-1], trace=trace)
+            reading = read_peer(reading_meter, key, question, target, trace=trace)
             if events:
                 events.emit("peer_reading.completed", agent_id=key)
             if dialogue_acts:
                 if beliefs is not None:
                     revision_meter = Meter(meter, agent_id=key, stage="belief_revision")
                     revision = propose_revision(
-                        revision_meter, agent.profile, question, reading, inbox[-1], beliefs,
+                        revision_meter, agent.profile, question, reading, target, beliefs,
                         trace=trace)
                 act_meter = Meter(meter, agent_id=key, stage="dialogue_act")
-                decision = select_act(act_meter, agent.profile, question, reading, inbox[-1],
+                progress = None
+                if target_access and (reading.focuses_question(target) or target.act == DialogueAct.ANSWER_QUESTION):
+                    discussion = discussion_state(target_access, key)
+                    if reading.focuses_question(target):
+                        progress = discussion.question_progress(target.id, reading.focus_ref)
+                    else:
+                        original = discussion.original_question(target, key)
+                decision = select_act(act_meter, agent.profile, question, reading, target,
                                       agent.session.turns[-1].answer.argument, revision=revision,
+                                      answered_question=original, question_progress=progress,
                                       trace=trace)
                 if events:
                     events.emit("dialogue_act.selected", agent_id=key)
         # Only the answer uses the window. Keep the round's original delivery for commit.
+        answer_context = context
+        if decision and decision.act == DialogueAct.ACCEPT_ANSWER:
+            answer_context = replace(context, accepted_question=original.text)
         if prepare_answer is not None:
-            context = prepare_answer(key, context, reading=reading, revision=revision)
+            answer_context = prepare_answer(key, answer_context, reading=reading, revision=revision)
         turn = agent.session.prepare_turn(
             question, agent.corpus, meter, trace=trace,
-            task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=context,
+            task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=answer_context,
             on_correction=corrected, on_rejection=rejected, reading=reading, decision=decision, revision=revision)
         if commit:
             agent.session.commit_turn(turn)
@@ -172,8 +196,12 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
     elapsed = round((monotonic() - start) * 1000, 2)
     metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy(),
                    correction_count=len(corrections), rejection_count=rejections)
-    if context.answer_view:
-        view = context.answer_view
+    metrics.update(selection_metrics)
+    if context.act_responses and decision:
+        metrics["response_mode"] = ("dialogue" if context.response_policy().dialogue_only(decision, revision)
+                                    else "corpus")
+    if answer_context.answer_view:
+        view = answer_context.answer_view
         metrics["context"] = dict(memory_options(view.budget), memory_chars=len(view.memory_json))
     if context.fixed_passage_ids:
         metrics["fixed_passage_ids"] = list(context.fixed_passage_ids)
@@ -191,7 +219,7 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
         metrics["dialogue_act"] = dict(act_meter.report(), valid=decision is not None)
     if revision_meter is not None:
         metrics["belief_revision"] = dict(revision_meter.report(), valid=revision is not None)
-    return StageResult(key, answer, error, metrics, reading, decision, revision), turn
+    return StageResult(key, answer, error, metrics, reading, decision, revision), turn, context, choice
 
 
 def _replay_opening(agent, turn):
@@ -214,6 +242,8 @@ class RoundResult:
     messages: tuple[DebateMessage | None, ...]
     beliefs_after: dict[str, tuple[Belief, ...]] | None = None
     termination: RoundDecision | None = None
+    # StageResult is also exported in transcripts. Keep private choices separate.
+    target_selections: dict[str, TargetSelection] = field(default_factory=dict, repr=False)
 
     @property
     def complete(self):
@@ -230,12 +260,22 @@ def _publication(context, result, recipient, structured):
     answer = result.answer
     if answer is None or result.error or recipient is None:
         return None
-    target = context.peers[-1] if context.peers else None
+    target = context.target
     if structured:
         if not isinstance(answer, StructuredAnswer):
             raise ValueError("Structured exchange requires a structured answer")
+        if answer.argument.dialogue_only != context.response_policy().dialogue_only(result.decision, result.revision):
+            raise ValueError("Publication differs from the response evidence policy")
+        if context.question_peer_id:
+            validate_questions(answer.argument, (context.question_peer_id,), required=True)
         if target:
-            validate_target_refs(answer.target_refs, target)
+            if result.reading:
+                result.reading.check(context.agent_id, target, target_refs=answer.target_refs)
+                if result.decision:
+                    validate_response_act(result.decision.act, target, result.reading.focus_ref,
+                                          answer.argument, revision=result.revision)
+            else:
+                validate_target_refs(answer.target_refs, target)
         elif answer.target_refs:
             raise ValueError("An opening cannot target another message")
         body = answer.argument.render()
@@ -307,6 +347,18 @@ class OrchestrationRuntime:
                 raise ValueError("Expected a debate ContextBudget")
             exchange_options = dict(exchange_options or {}, context_budget=memory_options(context_budget))
         self.exchange_options = exchange_options
+        self.explicit_targets = (exchange_options or {}).get("explicit_targets", False)
+        if self.explicit_targets and (topology != "decentralized" or not structured or len(self.ids) != 2):
+            raise ValueError("Explicit targets require a direct structured pair")
+        self.question_peers = {}
+        if (exchange_options or {}).get("question_addressing"):
+            if topology != "decentralized" or not structured or len(self.ids) != 2:
+                raise ValueError("Question addressing requires a direct structured pair")
+            a, b = self.ids
+            self.question_peers = {a: b, b: a}
+        self.act_responses = (exchange_options or {}).get("act_responses", False)
+        if self.act_responses and not (self.explicit_targets and self.question_peers):
+            raise ValueError("Act-aware responses require explicit targets and addressed questions")
         self.restored = ()
         self.restored_plan = None
         self.finished = False
@@ -326,11 +378,22 @@ class OrchestrationRuntime:
     def memory_access(self):
         """Expose only the last committed snapshot for this user and debate."""
         return MemoryAccess(self.user_id, self.debate_id, self.ids, self.topology,
-                            self.next_round, self.completed)
+                            self.next_round, self.completed, explicit_targets=self.explicit_targets)
 
     def shared_memories_for(self, reader: str, *, round_id: int | None = None) -> tuple[MemoryRecord, ...]:
         """Return visible public evidence by round, never a claim of lasting consensus."""
         return visible_shared(self.memory_access, reader, self._shared_memories, round_id=round_id)
+
+    def question_threads_for(self, reader: str) -> tuple[QuestionThread, ...]:
+        """Link visible publications at the last successful round boundary."""
+        return question_threads(self.memory_access, reader)
+
+    def discussion_state_for(self, reader: str) -> DiscussionState:
+        return discussion_state(self.memory_access, reader)
+
+    def target_candidates_for(self, reader: str) -> tuple[TargetCandidate, ...]:
+        """Inspect possible peer targets without selecting one or advancing the round."""
+        return target_candidates(self.memory_access, reader)
 
     def private_memories_for(self, reader: str) -> tuple[MemoryRecord, ...]:
         """Return the speaker's current commitments and accumulated peer readings."""
@@ -436,6 +499,8 @@ class OrchestrationRuntime:
             contexts = tuple(
                 AgentContext(self.question, key, self.next_round, stage,
                              access.inbox(key, assignments),
+                             question_peer_id=self.question_peers.get(key),
+                             act_responses=self.act_responses and stage == "response",
                              fixed_passage_ids=self.fixed[key].answer.citations
                              if self.fixed and self.next_round == 2 else (), controlled=controlled)
                 for key in self.ids
@@ -452,6 +517,7 @@ class OrchestrationRuntime:
         staged = []
         # Stage traces beside the private turns, outside metrics, events and transcripts.
         traces = {}
+        selections = {}
         for (agent, actions), context in zip(self.agents, contexts):
             key = context.agent_id
             self.events.emit("agent.started", agent_id=key, stage=stage)
@@ -462,11 +528,14 @@ class OrchestrationRuntime:
                     decisions = [] if self.checkpoint is not None and not controlled else None
                     prepare_answer = (partial(self.answer_context, budget=self.context_budget, decisions=decisions)
                                       if self.context_budget is not None else None)
-                    result, turn = _execute_stage(
+                    result, turn, context, choice = _execute_stage(
                         agent, actions, context, trace=self.trace, commit=False, events=self.events,
+                        target_access=access if self.explicit_targets and stage == "response" else None,
                         prepare_answer=prepare_answer,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)
+                    if choice is not None:
+                        selections[key] = choice
                     if decisions is not None:
                         traces[key] = RetrievalTrace(self.debate_id, key, context.round_id,
                                                      False, tuple(decisions))
@@ -484,8 +553,8 @@ class OrchestrationRuntime:
                              agent_id=key, stage=stage, llm_calls=result.metrics["llm_calls"],
                              input_tokens=result.metrics["input_tokens"],
                              output_tokens=result.metrics["output_tokens"])
-            staged.append((result, turn))
-        results, turns = zip(*staged)
+            staged.append((result, turn, context))
+        results, turns, contexts = zip(*staged)
         messages = tuple(
             _publication(context, result, recipients[context.agent_id] if recipients else None,
                          self.structured)
@@ -493,6 +562,7 @@ class OrchestrationRuntime:
         )
         batch = RoundResult(contexts, results, messages)
         if batch.complete:
+            batch = replace(batch, target_selections=selections)
             if beliefs is not None:
                 updated = {
                     result.agent_id: initialize(message) if self.next_round == 1 else
@@ -522,7 +592,7 @@ class OrchestrationRuntime:
         try:
             published = previous + tuple(m for m in batch.messages if m is not None)
             snapshot = MemoryAccess(self.user_id, self.debate_id, self.ids, self.topology,
-                                    round_id + 1, published)
+                                    round_id + 1, published, explicit_targets=self.explicit_targets)
             private, shared = batch.memory_updates(snapshot, self._private_memories)
             memories = self._private_memories + private
             shared_history = self._shared_memories + shared

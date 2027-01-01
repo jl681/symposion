@@ -3,6 +3,7 @@
 import json
 import math
 from contextlib import closing
+from dataclasses import asdict
 from pathlib import Path
 
 from symposion.agent.philosopher import validate_corpus
@@ -12,7 +13,7 @@ from symposion.mas.memory.belief_versions import BeliefVersion
 from symposion.mas.memory.context_budget import budget_from_config, memory_options
 from symposion.mas.memory.retrieval_trace import RetrievalTrace
 from symposion.mas.persistence.checkpoint import RoundCheckpoint
-from symposion.mas.persistence.restoration import private_history, private_snapshot, shared_snapshot
+from symposion.mas.persistence.restoration import discussion_snapshot, private_history, private_snapshot, shared_snapshot
 from symposion.mas.persistence.storage import StoredParticipant
 from symposion.mas.runner import corpus_path, run_configured
 from symposion.mas.runtime import Participant
@@ -138,24 +139,32 @@ def inspect_turn(store, debate_id, round_id, agent_id, *, private=False):
             FROM debate_turns t JOIN debate_rounds r USING (debate_id, round_id)
             WHERE t.debate_id=? AND t.round_id=? AND t.agent_id=?
         """, (debate_id, round_id, agent_id)).fetchone()
-    if row is None:
-        raise LookupError("Unknown contribution")
-    result = json.loads(row["payload"])["payload"]["result"]
-    if result["agent_id"] != agent_id:
-        raise LookupError("Unknown contribution")
-    if private:
-        fields = {
-            "reading": ("message_id", "focus_ref", "thesis", "qualifications", "uncertainty"),
-            "decision": ("act", "goal"),
-            "revision": ("operation", "belief_id", "statement", "trigger_message", "trigger_ref"),
-        }
-        return {key: {field: result[key][field] for field in names if result[key].get(field)}
-                for key, names in fields.items() if result.get(key)}
+        if row is None:
+            raise LookupError("Unknown contribution")
+        result = json.loads(row["payload"])["payload"]["result"]
+        if result["agent_id"] != agent_id:
+            raise LookupError("Unknown contribution")
+        if private:
+            diagnostics = {}
+            if debate.config.get("explicit_targets"):
+                selection = private_history(db, debate, agent_id, round_id).target_selection
+                if selection is not None:
+                    diagnostics["target_selection"] = dict(target_message_id=selection.target_message_id,
+                                                           reason=selection.reason)
+            fields = {
+                "reading": ("message_id", "focus_ref", "thesis", "qualifications", "uncertainty"),
+                "decision": ("act", "goal"),
+                "revision": ("operation", "belief_id", "statement", "trigger_message", "trigger_ref"),
+            }
+            for key, names in fields.items():
+                if result.get(key):
+                    diagnostics[key] = {field: result[key][field] for field in names if result[key].get(field)}
+            return diagnostics
 
     # Resolve only cited IDs, against a server-selected corpus matching this checkpoint.
     fingerprint = json.loads(row["orchestration_state"]).get("corpora", {}).get(agent_id)
     passages = []
-    if fingerprint and agent_id in PROFILES:
+    if result["answer"]["citations"] and fingerprint and agent_id in PROFILES:
         try:
             corpus = Corpus(corpus_path(agent_id, debate.config["live"]))
             if corpus.fingerprint() == fingerprint:
@@ -166,6 +175,18 @@ def inspect_turn(store, debate_id, round_id, agent_id, *, private=False):
         except (OSError, ValueError, KeyError):
             passages = []
     return dict(tools=result["metrics"].get("actions", []), passages=passages)
+
+
+def inspect_questions(store, debate_id, round_id, reader):
+    """Expose public question and response references within one reader's history."""
+    with closing(store._connect()) as db:
+        db.execute("BEGIN")
+        debate = _owned(store, db, debate_id)
+        state = discussion_snapshot(db, debate, reader, round_id)
+    return dict(reader_id=reader, through_round=round_id,
+                questions=[dict(asdict(t), status=t.status.value, resolution=t.resolution.value)
+                           for t in state.questions],
+                disagreements=[asdict(d) for d in state.disagreements])
 
 
 def inspect_shared_memory(store, debate_id, round_id, reader):

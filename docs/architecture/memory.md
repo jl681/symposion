@@ -263,6 +263,8 @@ The runtime records that sentence with both references. If Epicurus adds “when
 
 Each speaker supplies `endorsed_refs` in the existing structured answer. It selects the speaker's own non-textual claims. `target_refs` identifies the peer's argument under discussion. An `agree` act, a private reading or a termination assessment alone gives no proof of endorsement. Missing markers in older checkpoints count as an empty list.
 
+A questioner can [accept an answer](multi-agent.md#when-is-a-question-resolved) while disagreeing with its conclusion. For example, Epictetus may now understand why Epicurus treats pain as a condition of happiness and still reject that criterion. The runtime derives this resolution from public messages visible to the reader. It preserves the original issue and creates no agreement from acceptance alone.
+
 `shared_memories_for("epictetus", round_id=2)` returns records whose sources Epictetus could see. Without a round filter it returns visible history. A past agreement describes only that round. In a centralized opening, only the Chair and runtime can see both publications, so neither speaker can read the combined agreement. Independent runs publish no messages.
 
 ## Saving a round
@@ -307,6 +309,8 @@ Within each group, more distinct terms shared with the focus come first. Additio
 The baseline compares English words and adjacent pairs of Chinese characters. It ignores common filler words, local IDs and reading field labels. A shared term can be incidental, longer readings can match more terms, and paraphrases may share none. The [tests](../../tests/mas/memory/test_memory_ranking.py) verify selection behavior. The [retrieval pilot](../research/evaluation.md#debate-memory-retrieval) measures selection and packing separately.
 
 ### What fits in the answer context?
+
+The [selected message](multi-agent.md#which-message-gets-a-response) always appears once in the answer inbox. In round 4 with a one-round window, choosing the opening keeps the peer graphs from rounds 1 and 3 and the speaker's own round 3 turn. Round 2 stays outside the window. Recall skips questions already present in the selected graph and can still add a private reading of that graph. Only the optional memory array counts toward the character limit.
 
 In round 3 of `beliefs-02`, a one-round window keeps Epictetus's round 2 answer and the complete round 2 message from Epicurus. The highest-ranked question is already in that message. Epictetus's private reading of the round 1 opening can still help, even though he wrote it in round 2. The [budget](../../src/symposion/mas/memory/context_budget.py) uses the original publication round to make this distinction.
 

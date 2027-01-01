@@ -8,6 +8,7 @@ from symposion.cli import main
 from symposion.evaluation.memory import GROUPS
 from symposion.evaluation.memory import ablation
 from symposion.evaluation.memory.prefix import freeze
+from symposion.evaluation.shared.digest import json_digest
 from symposion.mas.memory.context_budget import ContextBudget
 from symposion.models.client import ModelClient
 from tests.fixtures.debate_memory import DEFAULT, DebateMemoryTestCase
@@ -22,10 +23,64 @@ class DebateMemoryAblationTests(DebateMemoryTestCase):
         report = json.loads((self.output / "summary.json").read_text())
         self.assertEqual((report["planned"], report["recall_changed"]), (12, 2))
         data = json.loads((self.output / "manifest.json").read_text())
+        legacy = data["blocks"]["P01"]["prefix"]
+        self.assertNotIn("target_message_id", legacy["context"])
+        self.assertNotIn("question_peer_id", legacy["context"])
+        self.assertNotIn("own_targets", legacy)
         self.assertNotIn("unused-secret", str(data))
         self.assertEqual([s["group"] for s in data["schedule"][::3]], ["full", "window", "recall", "full"])
         with self.assertRaises(SystemExit):
             main(self.command)
+
+    def test_resume_preserves_the_exact_intermediate_null_address_fingerprint(self):
+        ablation.run(self.cases, self.model, self.output)
+        path = self.output / "manifest.json"
+        saved = json.loads(path.read_text())
+        for block in saved["blocks"].values():
+            block["prefix"]["context"]["question_peer_id"] = None
+        del saved["sha256"]
+        saved["sha256"] = json_digest(saved)
+        path.write_text(json.dumps(saved))
+        with patch.object(ModelClient, "complete", side_effect=self.reply):
+            ablation.run(self.cases, self.model, self.output, live=True, resume=True)
+        manifest, rows = ablation.load_run(self.output)
+        self.assertEqual(manifest, saved)
+        self.assertEqual({row["manifest_sha256"] for row in rows.values()}, {saved["sha256"]})
+        saved["blocks"]["P01"]["prefix"]["context"]["question_peer_id"] = "wrong"
+        del saved["sha256"]
+        saved["sha256"] = json_digest(saved)
+        path.write_text(json.dumps(saved))
+        with patch.object(ModelClient, "complete") as complete, self.assertRaisesRegex(ValueError, "changed"):
+            ablation.run(self.cases, self.model, self.output, live=True, resume=True)
+        complete.assert_not_called()
+
+    def test_cross_round_prefix_and_blind_job_use_the_selected_question(self):
+        from symposion.evaluation.memory.rubric import build_job
+        from symposion.mas.deliberation.termination import TerminationPolicy
+        from symposion.mas.persistence.transcript import exchange_row
+        from symposion.mas.topology.decentralized import run_decentralized
+        from tests.fixtures.questions import revisit_opening
+
+        self.client.complete.side_effect = revisit_opening
+        options = dict(structured=True, peer_understanding=True, dialogue_acts=True, explicit_targets=True,
+                       belief_revision=True, termination=TerminationPolicy(4, 4))
+        events = run_decentralized("Pain?", self.roster, self.client, question_addressing=True, **options)
+        rows = [exchange_row(e, question="Pain?", provider="deepseek", live=False, matched_rounds=False,
+                             **options) for e in events]
+        self.write_rows(rows)
+        case, _ = freeze(self.path, 4, DEFAULT)
+        block = ablation.manifest([case], self.model, 1)["blocks"]["P01"]
+        for group in ("window", "recall"):
+            self.assertEqual(block["variants"][group]["inbox_ids"], ["1-epicurus", "3-epicurus"])
+        prefix = json.loads(json.dumps(block["prefix"]))
+        self.assertEqual(prefix["context"]["question_peer_id"], "epicurus")
+        answer = rows[-2]["result"]["answer"]
+        _, job = build_job(prefix, answer, "test")
+        task = json.loads(job["messages"][-1]["content"])["task"]
+        self.assertEqual(task["target"], "peer1.q1")
+        prefix["own_targets"][-1] = "3-epicurus"
+        with self.assertRaisesRegex(ValueError, "Invalid historical peer target"):
+            build_job(prefix, answer, "test")
 
     def test_both_sides_of_history_change_but_target_decisions_and_evidence_do_not(self):
         for case in self.cases:

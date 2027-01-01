@@ -31,7 +31,7 @@ use the current directory for those files.
 | Follow a debate or open the browser workspace | [`debate`](#debate-options), [`serve`](user-guide.md#browser-workspace) |
 | Study one speaker | [`policy`](../single-agent/agent-loop.md#exercises), [`run`](../single-agent/knowledge-retrieval.md#exercises), [`chat`](#multi-turn-chat) |
 | Prepare and inspect primary texts | [`ingest`](../single-agent/knowledge-retrieval.md#ingestion), [`import-chapter`, `search`, `read`](../single-agent/knowledge-retrieval.md#corpus-and-search), [`import-classics`](../multi-agent/agent-profile.md#philosopher-corpora) |
-| Review retrieval labels or measure results | [`annotate`](../single-agent/knowledge-retrieval.md#retrieval-evaluation), [`evaluate` and its 15 targets](../research/evaluation.md#evaluation-package-guide), [`ui` for offline replay](../research/evaluation.md#debate-replay-ui) |
+| Review retrieval labels or measure results | [`annotate`](../single-agent/knowledge-retrieval.md#retrieval-evaluation), [`evaluate` and its targets](../research/evaluation.md#evaluation-package-guide), [`ui` for offline replay](../research/evaluation.md#debate-replay-ui) |
 
 The [Agent Memory Lab guide](../archive/agent-memory-lab.md#command-and-source-map) maps the old named chat options and five single-agent evaluations to the separate project.
 
@@ -66,19 +66,34 @@ for custom imports.
 
 ### Decentralized exchange
 
+New debates with dialogue acts let each speaker [choose a message](../architecture/multi-agent.md#which-message-gets-a-response) before reading it. With multiple candidates this costs one additional model call and at most one retry. The speaker total already includes `target_selection.llm_calls`. Sessions saved without `explicit_targets` keep the preceding-round rule.
+
 The **Advanced** group in `symposion debate --help` lets you isolate individual
 steps. Each switch below also turns off later steps that depend on it.
 
 | Option | Effect |
 | --- | --- |
 | `--no-belief-revision` | Skip [private commitment updates](../multi-agent/deliberation.md#belief-revision). Keep peer reading and dialogue acts. |
-| `--no-dialogue-acts` | Skip [act selection](../multi-agent/deliberation.md#dialogue-acts) and belief revision. Use fixed objections and replies. |
+| `--no-dialogue-acts` | Skip message selection, [act selection](../multi-agent/deliberation.md#dialogue-acts) and belief revision. Use fixed objections and replies. |
 | `--no-peer-understanding` | Skip [private readings](../multi-agent/deliberation.md#peer-understanding) and the decisions that depend on them. Keep structured arguments. |
 | `--no-structured-arguments` | Exchange text instead of [argument graphs](../multi-agent/argumentation.md#structured-arguments). |
 | `--matched-rounds` | Use two structured rounds without private deliberation for a fixed comparison. |
 
 Dynamic termination requires dialogue acts. Conflicting settings are rejected
 before generation.
+
+### Target selection evaluation
+
+Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.
+
+The following command runs **16 potentially billable choices** with at most one correction per choice. It uses bundled synthetic histories and runs only the selector. No local debate or private memory is sent.
+
+```bash
+symposion evaluate target-selection --live --provider deepseek --model deepseek-flash \
+  --output runs/target-selection-live
+```
+
+Compare `previous_round` with `selection.by_order.chronological` for the normal routing order. `selection.usage` covers both orders, including corrections. Failures count as misses and cause exit status 1. A valid selection that differs from the reference counts as a miss without causing a command error.
 
 ### Comparing topologies
 
@@ -95,7 +110,7 @@ The [speaker's answer context](../architecture/memory.md#what-fits-in-the-answer
 | Option | What the speaker receives |
 | --- | --- |
 | `--memory full` (default) | All prior turns and delivered peer messages allowed by the topology. |
-| `--memory window` | The most recent `--window-size N` rounds of each, default 1. |
+| `--memory window` | The most recent `--window-size N` rounds of each, default 1, plus the selected peer message if older. |
 | `--memory recall` | The same window plus authorized older records. Defaults are 1 round, `--memory-top-k 3` historical records and `--max-memory-chars 2048` serialized characters. |
 
 This three-round exchange sends model requests for both speakers.

@@ -25,6 +25,14 @@ def load_rounds(path):
     if not rows:
         raise ValueError("Empty transcript")
     question = rows[0]["question"]
+    explicit_targets = rows[0].get("explicit_targets", False)
+    if type(explicit_targets) is not bool or any(
+            row.get("explicit_targets", False) is not explicit_targets for row in rows):
+        raise ValueError("Inconsistent target selection protocol")
+    act_responses = rows[0].get("act_responses", False)
+    if (type(act_responses) is not bool or (act_responses and not explicit_targets)
+            or any(row.get("act_responses", False) is not act_responses for row in rows)):
+        raise ValueError("Inconsistent response evidence policy")
     policy = TerminationPolicy(**rows[0].get("termination_policy", {}))
     rounds = []
     roster = None
@@ -52,9 +60,11 @@ def load_rounds(path):
             if (m.round_id != n or not m.argument or set(m.recipient_ids) != authors - {m.sender_id}
                     or (n == 1) != (m.kind == "opening")):
                 raise ValueError(f"Invalid structured message {m.id}")
+            if m.argument.dialogue_only and not act_responses:
+                raise ValueError("Unexpected dialogue reply under the recorded response evidence policy")
         messages.extend(pair)
         for author in authors:
-            build_inbox(author, messages, round_id=n + 1)
+            build_inbox(author, messages, round_id=n + 1, explicit_targets=explicit_targets)
         rounds.append((tuple(messages), recorded))
     if not rounds:
         raise ValueError("No complete rounds to replay")

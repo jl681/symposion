@@ -4,7 +4,6 @@ import json
 from contextlib import closing
 from dataclasses import replace
 
-from symposion.mas.memory.ownership import MemoryAccess
 from symposion.mas.persistence.memory_checkpoint import insert_memories, memory_rows
 from symposion.mas.persistence.serialization import PrivateTurn, dumps, loads
 from symposion.mas.persistence.storage import DebateStore
@@ -59,15 +58,19 @@ class RoundCheckpoint:
                 or any(m.round_id != n or m.sender_id != actor for actor, m in zip(ids, public))
                 or tuple(m for m in published if m.round_id == n) != public):
             raise ValueError("Incomplete round publications")
-        snapshot = MemoryAccess(debate.user_id, debate.debate_id, ids, debate.topology, n + 1, published)
+        snapshot = debate.memory_access(n + 1, published)
         records = memory_rows(snapshot, memories)
 
         # Validate the same representation that restoration will read before taking the lock.
+        selecting = first.stage == "response" and (options or {}).get("explicit_targets")
+        if set(batch.target_selections) != (set(ids) if selecting else set()):
+            raise ValueError("Missing or unexpected target selections")
         turns = []
         for result in batch.results:
             actor = result.agent_id
             after = batch.beliefs_after[actor] if batch.beliefs_after is not None else None
-            payload = dumps(PrivateTurn(debate.question, result, after, traces.get(actor)))
+            payload = dumps(PrivateTurn(debate.question, result, after, traces.get(actor),
+                                        batch.target_selections.get(actor)))
             loads(payload, PrivateTurn, messages=published if public else (),
                   previous_beliefs=previous_beliefs.get(actor) if previous_beliefs else None)
             turns.append((debate.debate_id, n, actor, payload))

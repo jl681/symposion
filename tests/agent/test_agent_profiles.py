@@ -29,7 +29,7 @@ class ProfileTests(unittest.TestCase):
     def test_identity(self):
         with self.assertRaises(FrozenInstanceError):
             MILL_PROFILE.name = "Changed"
-        for key in ("user", "any", "test_agent", " ", "A"):
+        for key in ("user", "all", "any", "test_agent", " ", "A"):
             with self.assertRaises(ValueError):
                 replace(MILL_PROFILE, agent_id=key)
         PhilosopherAgent(MILL_PROFILE, Corpus(), Mock())

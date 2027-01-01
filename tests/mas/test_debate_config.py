@@ -1,7 +1,8 @@
 """Cross-interface contracts for new, saved and resumed debates."""
 
+import json
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from dataclasses import replace
 from importlib.util import find_spec
 from io import StringIO
@@ -26,13 +27,84 @@ class DebateConfigTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         from tests.fixtures.model import provider
         local = provider()
-        local.__enter__()
+        self.calls = local.__enter__()
         self.addCleanup(local.__exit__, None, None, None)
         self.store = DebateStore(Path(tmp.name) / "sessions.db", "local")
 
     def cli(self, *args):
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             main(["debate", "--live", "--session-db", str(self.store.path), *args])
+
+    def test_cli_transcript_preserves_earlier_target_for_progress_replay(self):
+        from symposion.evaluation.termination import load_rounds
+        from tests.fixtures.questions import revisit_opening
+
+        self.calls.side_effect = revisit_opening
+        path = self.store.path.with_suffix(".jsonl")
+        self.cli("--session", "revisit", "--memory", "window", "--no-belief-revision", "--transcript", str(path))
+        _, _, rounds = load_rounds(path)
+        final, _ = rounds[-1]
+        self.assertEqual([m.target_message_id for m in final[-2:]], ["1-epicurus", "1-epictetus"])
+        self.assertNotIn("Private reason", path.read_text())
+
+    def test_windowed_round_three_rollback_resume_and_replay_preserve_the_selected_opening(self):
+        from symposion.evaluation.memory.prefix import freeze
+        from symposion.evaluation.termination import load_rounds
+        from symposion.mas.persistence.restoration import question_snapshot
+        from symposion.paths import PACKAGE
+        from tests.fixtures.questions import revisit_opening
+
+        self.calls.side_effect = revisit_opening
+        path = self.store.path.with_suffix(".jsonl")
+        with closing(self.store._connect()) as db, db:
+            db.execute("""CREATE TRIGGER interrupt_commit BEFORE INSERT ON debate_messages
+                          WHEN NEW.message_id = '3-epicurus'
+                          BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+        with self.assertRaises(SystemExit):
+            self.cli("--session", "retry", "--memory", "window", "--window-size", "1",
+                     "--transcript", str(path))
+        self.assertFalse(path.exists())
+        saved = self.store.load("retry")
+        with closing(self.store._connect()) as db, db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM debate_turns").fetchone()[0], 4)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM debate_messages").fetchone()[0], 4)
+            self.assertFalse(db.execute("SELECT 1 FROM debate_memories WHERE round_id=3").fetchone())
+            db.execute("DROP TRIGGER interrupt_commit")
+
+        self.calls.reset_mock()
+        self.cli("--resume", "retry", "--transcript", str(path))
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(len(rows), 6)
+        metrics = [r["result"]["metrics"] for r in rows[-2:]]
+        self.assertEqual([m["target_selection"]["llm_calls"] for m in metrics], [1, 1])
+        self.assertEqual(sum(m["llm_calls"] for m in metrics), self.calls.call_count)
+        self.assertNotIn("Private reason", path.read_text())
+        self.calls.reset_mock()
+        replay = path.with_name("replay.jsonl")
+        self.cli("--resume", "retry", "--transcript", str(replay))
+        self.assertEqual(replay.read_bytes(), path.read_bytes())
+        _, _, rounds = load_rounds(replay)
+        cases = freeze(replay, 3, ContextBudget(1, 2048), PACKAGE / "data")
+        for message, case in zip(rounds[-1][0][-2:], cases, strict=True):
+            reader, peer = message.sender_id, message.recipient_ids[0]
+            self.assertEqual((message.target_message_id, message.target_refs), (f"1-{peer}", ("q1",)))
+            self.assertEqual(case.context.target.id, message.target_message_id)
+            self.assertFalse(case.history[1].answer.citations)
+            self.assertTrue(case.evidence)
+            self.assertEqual(tuple(p.id for p in case.evidence), case.history[0].answer.citations)
+            with closing(self.store._connect()) as db:
+                threads = question_snapshot(db, saved, reader, 3)
+            links = {t.ref.message_id: t for t in threads if t.sender_id == peer and t.ref.ref_id == "q1"}
+            self.assertEqual([r.round_id for r in links[f"1-{peer}"].responses], [2, 3])
+            self.assertEqual(links[f"1-{peer}"].status, "answered")
+            self.assertEqual(links[f"2-{peer}"].status, "unanswered")
+        self.calls.assert_not_called()
+
+    def test_selection_follows_dialogue_acts_and_is_not_a_launch_switch(self):
+        for options in (dict(dialogue_acts=False), dict(peer_understanding=False), dict(matched_rounds=True)):
+            self.assertFalse(DebateConfig.for_launch(QUESTION, DEFAULT_AGENTS, options).explicit_targets)
+        with self.assertRaisesRegex(ValueError, "Unknown debate options"):
+            DebateConfig.for_launch(QUESTION, DEFAULT_AGENTS, dict(explicit_targets=True))
 
     def test_primary_launch_runs_the_full_decision_sequence_and_commits_memory(self):
         self.cli("--session", "primary")
@@ -67,11 +139,18 @@ class DebateConfigTests(unittest.TestCase):
         matched = self.store.load("matched")
         self.assertTrue(matched.config["structured_arguments"])
         self.assertFalse(matched.config["peer_understanding"])
+        self.assertNotIn("question_addressing", matched.config)
+        self.assertNotIn("explicit_targets", matched.config)
+        self.assertTrue(all("addressed_to" not in n
+                            for r in snapshot(self.store, matched.debate_id)["rounds"]
+                            for a in r["answers"] for n in a["argument"]["nodes"]))
         self.assertEqual(len(snapshot(self.store, matched.debate_id)["rounds"]), 2)
         self.cli("--session", "manual", "--no-structured-arguments")
         manual = DebateConfig.from_saved(self.store.load("manual"))
         self.assertFalse(manual.structured_arguments)
         self.assertFalse(manual.belief_revision)
+        self.assertFalse(manual.question_addressing)
+        self.assertFalse(manual.explicit_targets)
 
     def test_launch_cannot_select_a_topology_or_start_an_obsolete_command(self):
         with patch.object(ModelClient, "configure") as configure:
@@ -90,6 +169,16 @@ class DebateConfigTests(unittest.TestCase):
         self.assertEqual(config.question, "What is pleasure?")
         self.assertEqual(config.agents, ("epicurus", "epictetus"))
         self.assertEqual(config.topology, "decentralized")
+
+    def test_question_addresses_follow_the_selected_pair_even_without_peer_reading(self):
+        self.cli("--session", "pair", "--agents", "mill", "epicurus", "--no-peer-understanding")
+        rounds = snapshot(self.store, self.store.load("pair").debate_id)["rounds"]
+        self.assertEqual([r["stage"] for r in rounds], ["opening", "objection", "reply"])
+        for row in rounds:
+            for answer in row["answers"]:
+                question, = (n for n in answer["argument"]["nodes"] if n["role"] == "question")
+                self.assertEqual({answer["agent_id"], question["addressed_to"]}, {"mill", "epicurus"})
+            self.assertEqual([m["llm_calls"] for m in row["metrics"]], [3, 3])
 
     @unittest.skipUnless(find_spec("fastapi"), "Install the ui extra")
     def test_primary_api_matches_cli_and_respects_disabled_features(self):
@@ -172,14 +261,26 @@ class DebateConfigTests(unittest.TestCase):
         settings = DebateConfig.from_saved(debate)
         self.assertEqual(settings.context_budget, ContextBudget(1, 2048, 3))
         self.assertEqual(settings.termination, TerminationPolicy(2, 5))
-        self.assertEqual(set(debate.config), set(OPTIONS))
+        self.assertEqual(set(debate.config), {*OPTIONS, "question_addressing", "explicit_targets", "act_responses"})
+        self.assertTrue(settings.question_addressing)
+        self.assertTrue(settings.explicit_targets)
+        self.assertTrue(settings.act_responses)
+        self.assertEqual(DebateConfig.resolve(settings.question, settings.agents, settings.topology,
+                                              settings.options(settings.model)), settings)
         self.assertEqual((debate.config["min_rounds"], debate.config["max_rounds"]), (2, 5))
-        legacy = {key: value for key, value in debate.config.items() if key not in MEMORY_OPTIONS}
+        legacy = {key: value for key, value in debate.config.items()
+                  if key not in (*MEMORY_OPTIONS, "question_addressing", "explicit_targets", "act_responses")}
         legacy.update(min_rounds=None, max_rounds=None)
         restored = DebateConfig.from_saved(replace(debate, config=legacy))
         self.assertIsNone(restored.context_budget)
+        self.assertFalse(restored.question_addressing)
+        self.assertFalse(restored.explicit_targets)
+        self.assertFalse(restored.act_responses)
         self.assertEqual(restored.termination, settings.termination)
         for data in (dict(legacy, memory="recall"), dict(debate.config, window_size=None),
+                     dict(debate.config, question_addressing="yes"),
+                     dict(debate.config, explicit_targets=1), dict(debate.config, act_responses=1),
+                     dict(debate.config, explicit_targets=False),
                      dict(debate.config, dialogue_acts=False), dict(debate.config, live=1),
                      dict(debate.config, live=True, model=""), dict(debate.config, unexpected=True)):
             with self.subTest(data=data), self.assertRaises(ValueError):

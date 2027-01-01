@@ -27,5 +27,6 @@ test('new debate hints respect the recent window and optional termination limit'
   assert.match(memoryHint('recall', false, '2'), /covers all/)
   assert.match(memoryHint('recall', true, '3'), /round 5/)
   assert.match(memoryHint('window', true, '4'), /covers all/)
-  assert.match(memoryHint('window', false, '1'), /only recent/)
+  assert.match(memoryHint('window', false, '1'), /recent rounds and the message they choose to answer/)
+  assert.match(memoryHint('recall', false, '1'), /character limit applies to additional recalled records/)
 })

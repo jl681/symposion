@@ -67,6 +67,7 @@ client-selected user IDs, corpus paths, credentials or database paths.
 | `GET /api/debates/{id}` | Read a committed snapshot with speaker answers, routing information and per-round metrics. Private readings, revisions and prompts are excluded. |
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}` | Read committed tool names and verified cited passages. |
 | `GET /api/debates/{id}/rounds/{round}/agents/{agent}/shared-memory` | Read agreements and questions visible to the specified reader through a committed round. No diagnostics flag required. |
+| `GET /api/debates/{id}/rounds/{round}/agents/{agent}/questions` | Follow explicitly addressed questions and their public responses visible to this reader through the selected round. No diagnostics flag required. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/diagnostics` | Requires `--allow-diagnostics` and JSON `{"confirm":true}` for this contribution. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/beliefs` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` to return that speaker's committed history through this round. |
 | `POST /api/debates/{id}/rounds/{round}/agents/{agent}/memory` | Requires `--allow-diagnostics` and a separate `{"confirm":true}` for one speaker's active beliefs and peer readings through a committed round. |
@@ -81,6 +82,12 @@ and belief revision. Setting one of those features to
 `false` also turns off dependent defaults. For example, `"belief_revision":false`
 keeps peer reading and dialogue acts. Contradictory requests fail validation.
 `matched_rounds` uses the two-round comparison without private decisions.
+
+New sessions with dialogue acts automatically use [act-aware replies](../architecture/multi-agent.md#which-replies-need-a-new-reading).
+For a short reply, every argument node has `basis: "dialogue"`, the answer's
+`citations` and the message's `passage_ids` are empty, and the inspector returns
+an empty `passages` list. The message still has one target reference. The
+saved protocol flag `act_responses` is internal. Clients supply no extra setting.
 
 The creation endpoint rejects a `topology` field, including `"decentralized"`,
 with HTTP 422 before starting a session. Remove it from older clients. Session
@@ -109,6 +116,41 @@ single read transaction, checks the stored projection where available and
 excludes private turns. Unknown readers, debates and uncommitted rounds
 return 404. Inconsistent evidence returns 409. Valid sessions without
 visible shared records return an empty list in `records`.
+
+The [question view](../architecture/multi-agent.md#how-do-i-follow-one-question)
+returns `reader_id`, `through_round`, `questions` and `disagreements`. Each question includes
+`ref` (`message_id`, `ref_id`), `sender_id`, `round_id`, `addressed_to`, `text`,
+`status` and `responses`. Each response identifies its `message_id`, `sender_id`,
+`round_id` and public `act` (null when dialogue acts were disabled).
+Both publications must be visible to the reader. The server derives `status`
+from this response list. An empty list yields `unanswered`. Any
+`answer_question` yields `answered`. All other nonempty lists yield
+`responded`, including a reply with a null act. This field measures explicit
+response coverage only. Historical questions without an address still appear
+in shared memory and are omitted from `/questions`.
+
+Each question also carries [discussion evidence](../architecture/multi-agent.md#when-is-a-question-resolved).
+
+- `resolution` is `open`, `disputed` or `resolved`. Only the original questioner can accept an explicit answer.
+- `clarifies` contains the parent question's `message_id` and `ref_id` or is null.
+- `reviews` lists the questioner's reactions in round order. Each entry contains the review's `message_id`, `round_id`, the targeted `answer_id`, its local `focus_ref` and the `act` (`accept_answer`, `object` or `agree`).
+
+Each entry in `disagreements` groups active objections under a `focus`
+(`message_id`, `ref_id`) and lists their `objection_ids`. The boolean
+`persistent` marks groups with objections in at least two distinct rounds.
+These groups can also concern claims outside question threads.
+
+Unknown readers, sessions and uncommitted rounds return 404. Invalid
+publication links return 409.
+
+The [Agent Inspector](user-guide.md#agent-inspector) follows the public
+`target_message_id` and `target_refs` in the session detail response.
+Only the confirmed `/diagnostics` request can return `target_selection`
+with `target_message_id` and `reason` for the requested speaker and round.
+The field is absent for openings and older turns that saved no choice.
+The server checks the original inbox, peer reading and publication together.
+Conflicting records return 409 without the reason. The reasons for peer
+reading, dialogue acts and belief changes remain excluded.
 
 The [private view](user-guide.md#private-memory) reads a single SQLite
 snapshot. Its response contains `owner_id`, `through_round` and `records`.

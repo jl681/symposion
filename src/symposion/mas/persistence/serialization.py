@@ -1,16 +1,18 @@
 """Versioned JSON payloads for private turns, publications and round decisions."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.domain.argument import ARGUMENT_SCHEMA_VERSION, Argument, NodeRole
 from symposion.domain.turn import Answer, Turn
 from symposion.mas.communication.messages import (
-    AssignmentMessage, ChairResult, DebateMessage, build_inbox, decode_message, validate_target_refs,
+    AssignmentMessage, ChairResult, DebateMessage, build_inbox, decode_message, validate_response_act,
+    validate_target_refs,
 )
 from symposion.mas.deliberation.acts import ActDecision, DialogueAct
 from symposion.mas.deliberation.beliefs import Belief, Revision, _proposal, initialize
+from symposion.mas.deliberation.targets import TargetSelection
 from symposion.mas.deliberation.termination import RELATIONS, RoundDecision, _parse
 from symposion.mas.deliberation.understanding import PeerReading
 from symposion.mas.memory.retrieval_trace import RetrievalTrace
@@ -23,12 +25,18 @@ class PrivateTurn:
     result: StageResult
     beliefs_after: tuple[Belief, ...] | None = None
     retrieval_trace: RetrievalTrace | None = None
+    target_selection: TargetSelection | None = field(default=None, repr=False)
 
     def __post_init__(self):
         if not isinstance(self.question, str) or not self.question.strip():
             raise ValueError("Expected a debate question")
         if self.result.error is not None or not isinstance(self.result.answer, Answer):
             raise ValueError("Only completed turns can be checkpointed")
+        if self.target_selection is not None:
+            reading = self.result.reading
+            if (reading is None or self.result.decision is None
+                    or self.target_selection.target_message_id != reading.message_id):
+                raise ValueError("Target selection differs from peer reading")
 
     @property
     def turn(self):
@@ -43,8 +51,16 @@ def dumps(state) -> str:
     """Keep each private turn separate from the public message payload."""
     if type(state) not in _TYPES:
         raise ValueError("Unsupported debate state")
-    return json.dumps(dict(version=1, argument_version=ARGUMENT_SCHEMA_VERSION,
-                           kind=_TYPES[type(state)], payload=asdict(state)),
+    payload = asdict(state)
+    version = 1
+    if isinstance(state, PrivateTurn):
+        # V1 includes responses recorded before we retained the private choice.
+        if state.target_selection is None:
+            del payload["target_selection"]
+        else:
+            version = 2
+    return json.dumps(dict(version=version, argument_version=ARGUMENT_SCHEMA_VERSION,
+                           kind=_TYPES[type(state)], payload=payload),
                       ensure_ascii=False, allow_nan=False, sort_keys=True)
 
 
@@ -62,7 +78,7 @@ def _strings(*values):
 
 def _answer(data):
     citations = data["citations"]
-    if not isinstance(citations, list) or not citations:
+    if not isinstance(citations, list) or (not citations and "argument" not in data):
         raise ValueError("Expected citations")
     _strings(*citations)
     fields = dict(data, citations=tuple(citations))
@@ -104,7 +120,7 @@ def decode_revision(item, reading):
     return _proposal(args, before, reading)
 
 
-def _publication(actor, answer, messages):
+def _publication(actor, answer, messages, reading):
     current = [m for m in messages if m.sender_id == actor and m.round_id == messages[-1].round_id]
     if len(current) != 1:
         raise ValueError("Expected one current publication for the speaker")
@@ -124,7 +140,7 @@ def _publication(actor, answer, messages):
         if target is None or actor not in target.recipient_ids or target.round_id >= message.round_id:
             raise ValueError("Invalid publication target")
         if message.argument:
-            validate_target_refs(message.target_refs, target)
+            validate_target_refs(message.target_refs, target, reader_id=actor if reading else None)
     return message
 
 
@@ -135,10 +151,12 @@ def _private(data, messages, previous):
     if not isinstance(raw["metrics"], dict) or raw["metrics"].get("agent_id", actor) != actor:
         raise ValueError("Invalid stage metrics")
     answer = _answer(raw["answer"])
-    reading = decision = revision = beliefs = None
-    current = _publication(actor, answer, messages) if messages else None
-    if raw["reading"] is not None:
-        reading = PeerReading(**raw["reading"])
+    reading = PeerReading(**raw["reading"]) if raw["reading"] is not None else None
+    decision = revision = beliefs = None
+    current = _publication(actor, answer, messages, reading) if messages else None
+    if not answer.citations and (current is None or reading is None or not current.act):
+        raise ValueError("Missing peer exchange for a dialogue reply")
+    if reading is not None:
         _strings(reading.thesis, reading.reason)
         if not isinstance(reading.qualifications, str) or not isinstance(reading.uncertainty, str):
             raise ValueError("Invalid reading fields")
@@ -166,10 +184,14 @@ def _private(data, messages, previous):
         if current is None or current.round_id != 1 or current.argument is None:
             raise ValueError("Expected an opening for initial beliefs")
         beliefs = initialize(current)
+    if decision is not None:
+        validate_response_act(decision.act, target, reading.focus_ref, answer.argument, revision=revision)
     result = StageResult(actor, answer, raw["error"], raw["metrics"], reading, decision, revision)
     trace = data.setdefault("retrieval_trace", None)  # Older turns did not capture packing decisions.
+    choice = data.get("target_selection")
     return PrivateTurn(data["question"], result, beliefs,
-                       RetrievalTrace.from_dict(trace) if trace is not None else None)
+                       RetrievalTrace.from_dict(trace) if trace is not None else None,
+                       TargetSelection(**choice) if choice is not None else None)
 
 
 def _termination(data, messages):
@@ -203,10 +225,13 @@ def loads(text: str, expected: type, *, messages=(), previous_beliefs=None):
     """
     try:
         envelope = json.loads(text, object_pairs_hook=_object)
-        if (envelope["kind"] != _TYPES[expected] or envelope["version"] != 1
+        versions = (1, 2) if expected is PrivateTurn else (1,)
+        if (envelope["kind"] != _TYPES[expected] or envelope["version"] not in versions
                 or envelope["argument_version"] != ARGUMENT_SCHEMA_VERSION):
             raise ValueError("Unexpected debate state type or version")
         raw = envelope["payload"]
+        if expected is PrivateTurn and envelope["version"] == 2 and not raw.get("target_selection"):
+            raise ValueError("Missing target selection")
         # Pre-endorsement checkpoints contain no explicit commitments.
         if expected is DebateMessage:
             raw.setdefault("endorsed_refs", [])

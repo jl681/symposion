@@ -37,7 +37,8 @@ you can inspect saved sessions. Older scripted sessions remain read-only.
 3. Check the provider and model, confirm paid usage and choose **Start debate**.
    Changing the provider or model clears the confirmation. Each response after
    the opening includes separate calls for peer reading and dialogue act selection,
-   plus belief revision when enabled.
+   plus belief revision when enabled. Choosing between multiple peer messages
+   adds one call per speaker, starting in round 3, with at most one retry.
 4. Expand **Recent activity** to see up to 50 recent events for the current
    run. Answers appear after a full round commits. Switching sessions or
    closing the page leaves the worker running. Reopen a session from the
@@ -63,11 +64,13 @@ writing their answers. The complete debate stays available for replay.
 | Memory | Answer context | Settings |
 | --- | --- | --- |
 | **Full history** (default) | All previous turns by the speaker and messages delivered to them | None |
-| **Window** | Only the most recent rounds of that history | **Recent rounds** defaults to 1 |
+| **Window** | Recent rounds plus the selected peer message if it falls outside the window | **Recent rounds** defaults to 1 |
 | **Recall** | The same window plus relevant older records the speaker can access | **Recent rounds** defaults to 1, **History items** to 3, **Character limit** to 2,048 |
 
 Try **Memory → Recall** with the defaults. In round 3,
 round 2 stays in the window and round 1 becomes eligible for retrieval.
+If a speaker chooses to answer the opening, its full argument stays visible even
+when the character limit leaves no room for extra records.
 **History items** limits ranked history. The character limit covers the complete serialized memory
 section, including eligible active beliefs. [Selection and packing](../architecture/memory.md#what-fits-in-the-answer-context)
 can return no records.
@@ -140,12 +143,27 @@ and resolves cited passages against the checkpoint's corpus fingerprint.
 If the corpus is missing or has changed, citation IDs remain available.
 The checkpoint does not retain search terms, hit lists or every read ID.
 
+For a clarification, request for support, deferral or acceptance, you may see
+only **Answer** under **Executed tools**. The speaker used the exchange itself.
+Choose **Peer point** in the discussion to see how they understood the other
+speaker. The [evidence rules](../architecture/multi-agent.md#which-replies-need-a-new-reading)
+still require a fresh reading for a change of position. Private decisions and
+an occasional correction can add model calls even when you see just one tool.
+
+For a structured reply, **Responding to** shows the original speaker, round,
+local ID and an excerpt. Select it to open that question, claim or inference
+in **Arguments**. For example, a round 3 reply can take you to round 1's
+`q1` even when the same speaker also asked a `q1` in round 2.
+
 Private diagnostics are off by default. On a trusted local machine, start
 `symposion serve --allow-diagnostics` and choose **Reveal private diagnostics**
 for a committed contribution. The flag is independent of `--allow-live`.
 It permits any caller with access to that local server to explicitly request
-the saved peer interpretation, dialogue act and revision fields for that
-owner's sessions. Switching speakers or rounds hides the previous selection.
+the saved target selection, peer interpretation, dialogue act and revision
+fields for that owner's sessions. **Target selection** explains why the
+speaker chose the message. “Only eligible peer message.” means the runtime
+made the choice without a model call. Openings and older turns without a
+recorded choice omit this section. Switching speakers or rounds hides it.
 No model call is needed. The API excludes prompts and raw private envelopes.
 
 ### Memory Inspector
@@ -162,9 +180,36 @@ Select the sources of an agreement to compare the public claims in
 
 - **Agreements** require [explicit endorsement of identical wording](../architecture/memory.md#when-does-a-shared-issue-become-an-agreement)
   from every speaker in one round. The record applies to that round alone.
-- **Open issues** shows published questions. The count groups identical
-  questions within a round and keeps a link to each origin. The system
-  does not track whether a later answer resolved them.
+- **Questions** shows who asked each question, who it was for and any
+  visible responses. Select the author's link to open the question in
+  **Arguments**. Select a response to open that speaker's argument.
+
+The status applies to the selected reader through the selected round.
+Switch to an earlier round to see the question before a response arrived.
+
+| Status | What the reader can see |
+| --- | --- |
+| Unanswered | No visible reply explicitly targets this question. |
+| Responded | A speaker asked for clarification, deferred or replied with dialogue acts disabled. |
+| Answered | At least one speaker explicitly offered an answer. The issue can still be disputed. |
+
+In **Inspector → Memory → Shared**, follow the second label on an answered
+question. **Open** means the questioner has yet to accept an answer and
+has no outstanding objection to one. **Disputed** means the questioner
+challenged an answer and no acceptance stands. **Resolved** means the
+questioner explicitly accepted at least one answer. Select the review
+below the answer to see why. Select **Clarifies** to return to a parent
+question. Answering a follow-up leaves the parent's status unchanged.
+
+**Open objections** links a challenged point to the arguments against it.
+**Challenged across rounds** marks linked objections still active in at
+least two rounds. The [discussion state](../architecture/multi-agent.md#when-is-a-question-resolved)
+can change again when a speaker challenges a previously accepted answer.
+
+Two speakers can ask the same question and receive different replies.
+Each addressed question has its own entry, including questions for you.
+Older questions without an addressee remain grouped by round and wording
+with a link to each origin and no status.
 
 In saved **Centralized** debates, a speaker can inspect only
 their own opening, while the Chair can inspect both. **Hybrid** sends the

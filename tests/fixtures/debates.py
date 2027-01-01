@@ -11,7 +11,7 @@ def opening(key, tokens):
 
 
 def structured_call(text, citation, refs=(), *, include_question=True, endorsed=(),
-                    question="Which premise should we examine?", premise=None):
+                    question="Which premise should we examine?", premise=None, addressed_to=None):
     nodes = [
         {"id": "t1", "role": "thesis", "basis": "interpretation", "text": text,
          "citations": []},
@@ -21,6 +21,9 @@ def structured_call(text, citation, refs=(), *, include_question=True, endorsed=
     if include_question:
         nodes.append({"id": "q1", "role": "question", "basis": "interpretation",
                       "text": question, "citations": []})
+    if addressed_to is not None:
+        for node in nodes:
+            node["addressed_to"] = addressed_to if node["role"] == "question" else ""
     return response(
         "answer",
         argument={

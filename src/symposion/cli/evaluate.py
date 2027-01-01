@@ -12,6 +12,7 @@ TARGETS = {
     "topology-costs": ("evaluation.topology.costs", "Audit topology costs offline, separating failures, matched debates and blind grading."),
     "topology-budget": ("evaluation.topology.budget", "Compare complete fixed-input debates under equal standalone token limits."),
     "termination": ("evaluation.termination", "Replay progress checks on committed public rounds of a structured debate."),
+    "target-selection": ("evaluation.target_selection", "Compare message selection with previous-round routing on fixed debate histories."),
     "memory-isolation": ("evaluation.memory.isolation", "Check debate memory isolation offline with marked inputs and real SQLite checkpoints."),
     "debate-memory-retrieval": ("evaluation.memory.retrieval", "Evaluate debate memory ranking and the evidence that reaches the answer request offline."),
     "debate-memory-ablation": ("evaluation.memory.ablation", "Compare full, window and recall answers on the same frozen debate prefixes."),

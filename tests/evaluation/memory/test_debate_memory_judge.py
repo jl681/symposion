@@ -6,6 +6,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from symposion.cli import main
+from symposion.domain.argument import Argument
 from symposion.evaluation.memory import ablation, judge
 from symposion.evaluation.memory.costs import analyze
 from symposion.evaluation.memory.prefix import freeze
@@ -15,6 +16,7 @@ from symposion.evaluation.shared.judge import grade
 from symposion.models.client import ModelClient
 from tests.fixtures.arguments import entry
 from tests.fixtures.debate_memory import DEFAULT, DebateMemoryTestCase, response, scores
+from tests.fixtures.debates import structured_call
 
 
 class DebateMemoryJudgeTests(DebateMemoryTestCase):
@@ -66,6 +68,81 @@ class DebateMemoryJudgeTests(DebateMemoryTestCase):
         prefix["revision"]["before"][0]["claim"] = "Forged commitment"
         with self.assertRaisesRegex(ValueError, "public source"):
             build_job(prefix, raw, "test")
+
+    def _question_cases(self):
+        for row in self.rows:
+            result, message = row["result"], row["message"]
+            if row["round_id"] > 1:
+                result["reading"]["focus_ref"] = result["revision"]["trigger_ref"] = "x7"
+                message["target_refs"] = result["answer"]["target_refs"] = ["x7"]
+                result["decision"]["act"] = message["act"] = "answer_question"
+            if row["round_id"] == 3:
+                row["message"] = result["answer"] = None
+                continue
+            graph = result["answer"]["argument"]
+            question, = (n for n in graph["nodes"] if n["role"] == "question")
+            recipient = message["recipient_ids"][0] if row["round_id"] == 1 else "all"
+            question.update(id="x7", addressed_to=recipient)
+            message.update(argument=graph, body=Argument.from_dict(graph).render())
+        self.rows[-1]["result"]["decision"]["act"] = "defer"
+        self.write_rows(self.rows)
+        return freeze(self.path, 3, DEFAULT)
+
+    def test_replay_and_judge_bind_each_question_to_its_original_reader(self):
+        cases = self._question_cases()
+        case = cases[0]
+        self.assertEqual(case.context.question_peer_id, case.reading.sender_id)
+
+        def reply(request):
+            ctx = json.loads(request["messages"][-1]["content"])
+            return structured_call("A fresh answer", ctx["citable_passage_ids"][0], ["x7"],
+                                   include_question=False, addressed_to="")
+
+        with patch.object(ModelClient, "complete", side_effect=reply) as model:
+            report = ablation.run(cases, self.model, self.output, live=True)
+        self.assertEqual(report["complete_triplets"], 2, self.err.getvalue())
+        self.assertEqual(model.call_count, 6)
+        jobs, _ = judge.schedule(self.output)
+        self.assertEqual(len(jobs), 6)
+        acts = []
+        for rubric, request in jobs.values():
+            self.assertEqual(rubric.criteria["engagement"].groups["peer target"], {"peer2.x7"})
+            data = json.loads(request["messages"][-1]["content"])
+            acts.append(data["task"]["act"])
+            self.assertFalse(any(n["role"] == "question" for n in data["current"]["nodes"]))
+        self.assertCountEqual(acts, ["answer_question", "defer"] * 3)
+        prefix = json.loads((self.output / "manifest.json").read_text())["blocks"]["P01"]["prefix"]
+        raw = json.loads((self.output / "P01-1-full.json").read_text())["answer"]
+        for act in ("object", "clarify"):
+            forged = dict(prefix, decision=dict(prefix["decision"], act=act))
+            with self.subTest(act=act), self.assertRaises(ValueError):
+                build_job(forged, raw, "test")
+        forged = deepcopy(prefix)
+        forged["context"]["inbox"][1]["act"] = "clarify"  # The follow-up was addressed to all.
+        with self.assertRaises(ValueError):
+            build_job(forged, raw, "test")
+        graph = prefix["history"][0]["answer"]["argument"]
+        question, = (n for n in graph["nodes"] if n["role"] == "question")
+        for audience in ("user", None):
+            if audience:
+                question["addressed_to"] = audience
+            else:
+                question.pop("addressed_to")
+            with self.subTest(audience=audience), self.assertRaisesRegex(ValueError, "historical peer target"):
+                build_job(prefix, raw, "test")
+
+    def test_frozen_decisions_must_match_the_focus_before_generation(self):
+        row = self.rows[-1]["result"]
+        for act in ("defer", "answer_question"):
+            row["decision"]["act"] = act
+            self.write_rows(self.rows)
+            with self.subTest(act=act), self.assertRaises(ValueError):
+                freeze(self.path, 3, DEFAULT)
+        self._question_cases()
+        row["decision"]["act"] = "agree"
+        self.write_rows(self.rows)
+        with self.assertRaises(ValueError):
+            freeze(self.path, 3, DEFAULT)
 
     def test_each_dimension_requires_evidence_from_its_own_groups(self):
         self.generate()

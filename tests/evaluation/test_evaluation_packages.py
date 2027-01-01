@@ -64,7 +64,7 @@ print([name for name in sys.modules if name.startswith("symposion.mas.topology")
         self.assertEqual(opening.fixed_scores["question_quality"]["score"], 0)
         memory = MemoryRubric("s", "debate_memory", {})
         self.assertEqual({k: v["score"] for k, v in memory.fixed_scores.items()},
-                         {"belief_revision": None, "memory_relevance": None})
+                         {"belief_revision": None, "memory_relevance": None, "groundedness": None})
 
     def test_manifest_and_judge_fingerprints_preserve_saved_encodings(self):
         # Captured with the pre-split manifest and judge implementations.

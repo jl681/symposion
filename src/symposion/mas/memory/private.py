@@ -18,7 +18,8 @@ def _reading_record(access: MemoryAccess, actor: str, reading: PeerReading,
     reading.check(actor, source)
     if response.target_message_id != source.id or response.target_refs != (reading.focus_ref,):
         raise ValueError("Private reading differs from the response focus")
-    fields = (("Thesis", reading.thesis), ("Reason", reading.reason),
+    reason_label = "Question and relevance" if reading.focuses_question(source) else "Reason"
+    fields = (("Thesis", reading.thesis), (reason_label, reading.reason),
               ("Qualifications", reading.qualifications), ("Uncertainty", reading.uncertainty))
     if (not all(isinstance(value, str) for _, value in fields)
             or not reading.thesis.strip() or not reading.reason.strip()):

@@ -55,9 +55,9 @@ def restore_options(args, checkpoint) -> DebateConfig:
     if config.live and not args.live and debate.status != "completed":
         raise ValueError("Continuing this live session requires --live")
     saved = dict(config.options(config.model), agents=list(config.agents), question=config.question)
-    for key, value in saved.items():
+    for key in (*OPTIONS, "agents", "question"):
         supplied = getattr(args, key)
-        if supplied is not None and supplied != value:
+        if supplied is not None and supplied != saved[key]:
             raise ValueError(f"Saved session conflicts with {key.replace('_', '-')}")
     print(f"Session {debate.name!r} | {debate.status} | {checkpoint.store.path}")
     return config

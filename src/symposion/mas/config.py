@@ -22,6 +22,7 @@ DEFAULT_PROVIDER = "deepseek"
 FLAGS = ("matched_rounds", "dynamic_termination", "belief_revision", "dialogue_acts",
          "peer_understanding", "structured_arguments", "live")
 OPTIONS = ("provider", "model", "min_rounds", "max_rounds", *FLAGS, *MEMORY_OPTIONS)
+_PROTOCOL_OPTIONS = {"question_addressing", "explicit_targets", "act_responses"}
 
 # Validate each requested capability against its immediate prerequisite.
 _PREREQUISITES = (
@@ -58,6 +59,9 @@ class DebateConfig:
     belief_revision: bool
     termination: TerminationPolicy | None
     context_budget: ContextBudget | None
+    question_addressing: bool = False
+    explicit_targets: bool = False
+    act_responses: bool = False
 
     def __post_init__(self):
         if any(type(value) is not bool for value in self.flags().values()):
@@ -89,6 +93,16 @@ class DebateConfig:
             raise ValueError("--structured-arguments requires exchange or --matched-rounds")
         if self.topology in CHAIRED_TOPOLOGIES and not self.structured_arguments:
             raise ValueError("The chair requires structured arguments")
+        if type(self.question_addressing) is not bool:
+            raise ValueError("Expected a boolean question addressing flag")
+        if self.question_addressing and (
+                self.topology != PRIMARY_TOPOLOGY or not self.structured_arguments or self.matched_rounds):
+            raise ValueError("Question addressing requires a direct structured debate")
+        if type(self.explicit_targets) is not bool or (self.explicit_targets and not self.dialogue_acts):
+            raise ValueError("Explicit targets require dialogue acts")
+        if type(self.act_responses) is not bool or (
+                self.act_responses and not (self.explicit_targets and self.question_addressing)):
+            raise ValueError("Act-aware responses require explicit targets and addressed questions")
 
     @property
     def opening_only(self) -> bool:
@@ -98,6 +112,8 @@ class DebateConfig:
     def for_launch(cls, question, agents, options):
         """Start a Decentralized debate with the same defaults across public entry points."""
         selected = dict(options)
+        if _PROTOCOL_OPTIONS.intersection(selected):
+            raise ValueError("Unknown debate options")
         if selected.get("matched_rounds"):
             if selected.get("structured_arguments") is False:
                 raise ValueError("--matched-rounds requires --structured-arguments")
@@ -106,12 +122,15 @@ class DebateConfig:
             for feature in _PRIMARY_FEATURES:
                 if not selected.setdefault(feature, True):
                     break
+            selected["question_addressing"] = selected["structured_arguments"]
+            selected["explicit_targets"] = selected.get("dialogue_acts", False)
+            selected["act_responses"] = selected["explicit_targets"]
         return cls.resolve(question, agents, PRIMARY_TOPOLOGY, selected)
 
     @classmethod
     def resolve(cls, question, agents, topology, options):
         """Validate effective settings for the runtime, historical sessions and experiments."""
-        if set(options).difference(OPTIONS):
+        if set(options).difference(OPTIONS, _PROTOCOL_OPTIONS):
             raise ValueError("Unknown debate options")
         flags = {key: options.get(key, False) for key in FLAGS}
         if any(type(value) is not bool for value in flags.values()):
@@ -125,7 +144,10 @@ class DebateConfig:
         return cls(question=question, agents=tuple(agents), topology=topology,
                    provider=options.get("provider", DEFAULT_PROVIDER), model=options.get("model"),
                    termination=TerminationPolicy(**limits) if dynamic else None,
-                   context_budget=budget_from_config(options), **flags)
+                   context_budget=budget_from_config(options),
+                   question_addressing=options.get("question_addressing", False),
+                   explicit_targets=options.get("explicit_targets", False),
+                   act_responses=options.get("act_responses", False), **flags)
 
     def flags(self) -> dict:
         return dict(live=self.live, matched_rounds=self.matched_rounds,
@@ -135,18 +157,28 @@ class DebateConfig:
 
     def options(self, model: str) -> dict:
         """Keep the original flat session schema and pin the resolved model and limits."""
-        return dict(provider=self.provider, model=model, **self.flags(),
+        data = dict(provider=self.provider, model=model, **self.flags(),
                     min_rounds=self.termination.min_rounds if self.termination else None,
                     max_rounds=self.termination.max_rounds if self.termination else None,
                     **memory_options(self.context_budget))
+        # Pin protocol changes for resume, without exposing launch switches.
+        if self.question_addressing:
+            data["question_addressing"] = True
+        if self.explicit_targets:
+            data["explicit_targets"] = True
+        if self.act_responses:
+            data["act_responses"] = True
+        return data
 
     @classmethod
     def from_saved(cls, debate):
         """Validate persisted inputs without silently enabling missing debate capabilities."""
         data = debate.config
-        if set(data) == set(OPTIONS).difference(MEMORY_OPTIONS):
+        keys = set(data) - _PROTOCOL_OPTIONS
+        if keys == set(OPTIONS).difference(MEMORY_OPTIONS):
             data = dict(data, **memory_options(None))
-        if set(data) != set(OPTIONS) or not isinstance(data["model"], str):
+            keys.update(MEMORY_OPTIONS)
+        if keys != set(OPTIONS) or not isinstance(data["model"], str):
             raise ValueError("Missing or invalid saved debate configuration")
         if data["live"] and not data["model"].strip():
             raise ValueError("Missing model in saved live debate")

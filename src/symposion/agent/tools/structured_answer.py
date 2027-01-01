@@ -1,5 +1,6 @@
 """Submit a typed argument graph or repair it with one inference."""
 
+from copy import deepcopy
 from dataclasses import replace
 from functools import partial
 
@@ -25,7 +26,7 @@ def _properties(state):
                "description": "Unique node ID: one lowercase letter followed by digits, e.g. t1, p1, a1, q1."},
         "role": {"type": "string", "enum": [role.value for role in NodeRole],
                  "description": "Exactly one thesis; other claims are premise or assumption; question holds an open question."},
-        "basis": {"type": "string", "enum": [basis.value for basis in ArgumentBasis],
+        "basis": {"type": "string", "enum": [b.value for b in ArgumentBasis if b is not ArgumentBasis.DIALOGUE],
                   "description": "textual quotes a source; interpretation reconstructs a view; application applies it to the question."},
         "text": {"type": "string", "description": "One self-contained sentence in the user's language."},
         "citations": {"type": "array", "items": {
@@ -119,7 +120,7 @@ def _decode_single_step(args, retrieval, *, statement=""):
             for node in args["nodes"]
         ]
     try:
-        nodes = [ArgumentNode.from_dict(node) for node in args["nodes"]]
+        nodes = [ArgumentNode.from_submission(node) for node in args["nodes"]]
     except ValueError as exc:
         raise InvalidAnswer(str(exc)) from exc
     theses = [n.id for n in nodes if n.role is NodeRole.THESIS]
@@ -135,10 +136,10 @@ def _decode_single_step(args, retrieval, *, statement=""):
         retrieval)
 
 
-def single_step_answer(registry, state, target_schema, *, statement=""):
+def single_step_answer(registry, state, target_schema, *, statement="", nodes_schema=None):
     """Limit graph repair to one jointly supported thesis, retaining peer constraints."""
     properties = _properties(state)
-    nodes = properties["argument"]["properties"]["nodes"]
+    nodes = deepcopy(nodes_schema) if nodes_schema is not None else properties["argument"]["properties"]["nodes"]
     if statement:
         nodes["items"]["properties"]["text"]["description"] += (
             " Use $revision as the entire text of one non-textual claim for the proposed statement.")

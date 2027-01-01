@@ -1,7 +1,14 @@
-import type { Progress, Session } from './model'
+import type { ArgumentNode, Progress, Session } from './model'
 
 export function title(id: string) {
   return id.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())
+}
+
+export function nodeLabel({role, addressed_to}: ArgumentNode) {
+  if (role !== 'question' || !addressed_to) return title(role)
+  if (addressed_to === 'user') return 'Question for you'
+  if (addressed_to === 'all') return 'Question for all speakers'
+  return 'Question for ' + title(addressed_to)
 }
 
 export function suggestSessionName(question: string, sessions: Session[]) {

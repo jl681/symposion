@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { supportRows } from '../src/arguments/argumentGraph.ts'
+import { nodeLabel } from '../src/shared/labels.ts'
 import { beliefTimelines, locateClaim, locateMemorySource, sharedEntries } from '../src/memory/sources.ts'
 
 const graph = {
@@ -10,6 +11,15 @@ const graph = {
     {id: 'i2', premises: ['p2'], conclusion: 't1'},
   ],
 }
+
+test('questions display their intended respondent without guessing for historical nodes', () => {
+  const question = {role: 'question', id: 'q1'}
+  assert.equal(nodeLabel({...question, addressed_to: 'epicurus'}), 'Question for Epicurus')
+  assert.equal(nodeLabel({...question, addressed_to: 'user'}), 'Question for you')
+  assert.equal(nodeLabel({...question, addressed_to: 'all'}), 'Question for all speakers')
+  assert.equal(nodeLabel(question), 'Question')
+  assert.equal(nodeLabel({role: 'premise'}), 'Premise')
+})
 
 test('joint premises feed the same inference and intermediate claim', () => {
   const [first, second] = supportRows(graph)
@@ -94,17 +104,18 @@ const agreement = {
   sources: [{message_id: '2-a', ref_id: 't1'}, {message_id: '2-b', ref_id: 't2'}],
 }
 
-test('shared records preserve all local links and group matching questions within one round', () => {
+test('shared records preserve all local links and group only matching legacy questions within one round', () => {
   const questions = rounds.flatMap(r => r.messages.map(m => ({
     kind: 'issue', round_id: r.round_id, text: 'How long?', sources: [{message_id: m.id, ref_id: 'q1'}],
   })))
-  const data = sharedEntries(rounds, speakers, 2, [...questions, agreement])
+  const data = sharedEntries(rounds, speakers, 2, [...questions, agreement], 'a', [])
   assert.deepEqual(data.agreements[0].links, [
     {round: 2, agent: 'a', ref: 't1'}, {round: 2, agent: 'b', ref: 't2'},
   ])
   assert.deepEqual(data.issues.map(i => i.round), [2, 1])
   assert.deepEqual(data.issues[1].links, speakers.map(agent => ({agent, round: 1, ref: 'q1'})))
-  assert.equal(sharedEntries(rounds, speakers, 2, questions).agreements.length, 0)
+  assert.equal(data.issues[0].thread, undefined)
+  assert.equal(sharedEntries(rounds, speakers, 2, questions, 'a', []).agreements.length, 0)
 })
 
 test('shared links fail closed on wrong rounds, missing speakers, stale text or wrong nodes', () => {
@@ -113,7 +124,7 @@ test('shared links fail closed on wrong rounds, missing speakers, stale text or 
     {round_id: 1}, {text: 'Another idea.'}, {sources: [a]}, {sources: [a, a]},
     {sources: [a, {...b, ref_id: 't1'}]}, {kind: 'issue', sources: [a]},
   ]) {
-    assert.throws(() => sharedEntries(rounds, speakers, 2, [{...agreement, ...change}]))
+    assert.throws(() => sharedEntries(rounds, speakers, 2, [{...agreement, ...change}], 'a', []))
   }
-  assert.throws(() => sharedEntries(rounds, speakers, 1, [agreement]))
+  assert.throws(() => sharedEntries(rounds, speakers, 1, [agreement], 'a', []))
 })

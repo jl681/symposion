@@ -110,6 +110,10 @@ the position. Retract withdraws without replacement. For retain use an empty
 statement, for retract write an explicit public withdrawal, otherwise write the
 new public claim. Use one concise sentence without IDs in the question's language.
 Give a brief private reason linked to the focus. Call revise_belief exactly once."""
+    if reading.focuses_question(target):
+        instructions += """
+The focus is a question. Test your position against it without treating the question as evidence
+or assuming the sender endorses its premises."""
     payload = json.dumps(dict(question=question, beliefs=[asdict(b) for b in beliefs],
                               reading=asdict(reading), peer_argument=asdict(target.argument)),
                          ensure_ascii=False)

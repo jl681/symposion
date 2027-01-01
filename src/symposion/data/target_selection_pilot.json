@@ -1,0 +1,66 @@
+[
+  {
+    "id": "pain",
+    "reader": "epictetus",
+    "own_opening": "A good life rests on the use of judgment.",
+    "own_question": "Can a person face death without surrendering peace of mind?",
+    "own_reply": "We need to distinguish what happens to the body from our response to it.",
+    "own_act": "defer",
+    "peer_opening": "Long illness can coexist with pleasures that outweigh bodily suffering.",
+    "peer_question": "If the balance turns to unrelieved agony, can sound judgment still suffice?",
+    "peer_reply": "Fear of dying can disturb a person even when the body is comfortable.",
+    "peer_follow_up": "Would the prospect of ceasing to exist still trouble a wise person?",
+    "probes": [
+      {"id": "T01", "question": "Could someone in constant physical torment still lead a good life by exercising virtue?", "expected_round": 1},
+      {"id": "T02", "question": "Why might a healthy person dread the end of their existence, and could wisdom remove that dread?", "expected_round": 2}
+    ]
+  },
+  {
+    "id": "freedom",
+    "reader": "epicurus",
+    "own_opening": "Security and modest needs make a free life possible.",
+    "own_question": "Can needing the good opinion of others undermine freedom?",
+    "own_reply": "Reliable access to basic necessities can reduce dependence on a ruler.",
+    "own_act": "answer_question",
+    "peer_opening": "An imprisoned person can still decide whether to assent to the jailer's demands.",
+    "peer_question": "What remains free when a captor controls the body and its food supply?",
+    "peer_reply": "A popular public figure can become a servant of applause.",
+    "peer_follow_up": "How could a politician act freely if losing esteem felt unbearable?",
+    "probes": [
+      {"id": "T03", "question": "Does a political leader sacrifice independence by making social approval the measure of success?", "expected_round": 2},
+      {"id": "T04", "question": "Reconsider the prisoner who refuses to cooperate even when threatened with starvation. Is that freedom?", "expected_round": 1}
+    ]
+  },
+  {
+    "id": "friendship",
+    "reader": "epictetus",
+    "own_opening": "Friendship tests how we exercise our own judgment.",
+    "own_question": "What can friendship do for a person in mourning?",
+    "own_reply": "I would suspend judgment until we know what the friend risks losing.",
+    "own_act": "defer",
+    "peer_opening": "Mutual trust gives friends a reason to help even at a personal cost.",
+    "peer_question": "Would you endanger yourself to protect a friend who could never repay you?",
+    "peer_reply": "Memories of shared joys can comfort us after a friend has died.",
+    "peer_follow_up": "Can recalling past intimacy soften a bereavement without denying the loss?",
+    "probes": [
+      {"id": "T05", "question": "What justifies rescuing a companion at great risk when there is no prospect of a return favor?", "expected_round": 1},
+      {"id": "T06", "question": "How should we live with the grief of losing a close companion?", "expected_round": 2}
+    ]
+  },
+  {
+    "id": "desire",
+    "reader": "epicurus",
+    "own_opening": "Examining desires can release us from needless anxiety.",
+    "own_question": "Are ambitions for public office a reliable path to contentment?",
+    "own_reply": "A simple meal can satisfy hunger as completely as a banquet.",
+    "own_act": "answer_question",
+    "peer_opening": "The habit of requiring expensive meals makes us vulnerable to changes of fortune.",
+    "peer_question": "Does a taste for luxury make ordinary food insufficient for a good life?",
+    "peer_reply": "Winning an election depends on decisions beyond our control.",
+    "peer_follow_up": "How should a candidate respond when voters choose someone else?",
+    "probes": [
+      {"id": "T07", "question": "What should an aspiring official do about the distress of losing a vote?", "expected_round": 2},
+      {"id": "T08", "question": "Even if bread satisfies hunger, does a preference for delicacies itself threaten happiness?", "expected_round": 1}
+    ]
+  }
+]

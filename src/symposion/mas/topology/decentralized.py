@@ -22,7 +22,8 @@ class Contribution:
 def run_decentralized(question, participants, client, *, trace=False, controlled=False,
                       structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
                       belief_revision=False, termination: TerminationPolicy | None = None,
-                      checkpoint=None, resume=False, on_event=None, context_budget=None):
+                      checkpoint=None, resume=False, on_event=None, context_budget=None,
+                      question_addressing=False, explicit_targets=False, act_responses=False):
     previous = None
     states = {}
     options = dict(matched_rounds=matched_rounds, peer_understanding=peer_understanding,
@@ -30,6 +31,16 @@ def run_decentralized(question, participants, client, *, trace=False, controlled
                    termination=asdict(termination) if termination else None, controlled=controlled)
     validate_exchange(dict(options, structured_arguments=structured,
                            dynamic_termination=termination is not None))
+    if question_addressing:
+        if not structured or matched_rounds or controlled:
+            raise ValueError("Question addressing requires a direct structured debate")
+        options["question_addressing"] = True
+    if explicit_targets:
+        if not dialogue_acts or controlled:
+            raise ValueError("Explicit targets require dialogue acts in a direct debate")
+        options["explicit_targets"] = True
+    if act_responses:
+        options["act_responses"] = True
     runtime = OrchestrationRuntime(question, participants, client, topology="decentralized",
                                    structured=structured, trace=trace, checkpoint=checkpoint,
                                    resume=resume, exchange_options=options, on_event=on_event,

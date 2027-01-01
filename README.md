@@ -46,6 +46,8 @@ paid API confirmation and choose **Start debate**.
 New debates use **Decentralized** exchange with three rounds by default. Both speakers open
 independently, then respond to each other twice. Each response includes
 model calls to read the other argument, reconsider a position and choose a reply.
+From round three, each speaker can revisit an earlier argument. Choosing between
+multiple messages takes one additional model call per speaker, plus a retry if needed.
 
 Prefer the terminal? Use `symposion debate --live --session happiness --metrics`
 after setup. See the [CLI reference](docs/guides/cli-reference.md) for replay and resume.

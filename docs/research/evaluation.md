@@ -8,7 +8,7 @@ Use this guide for commands, inputs and saved reports. For the research behind a
 
 Python scripts can import the pilot from `symposion.evaluation.topology.pilot` and the BM25 scorer from `symposion.evaluation.retrieval.bm25`. See the [import migration table](../archive/python-imports.md#evaluation-and-replay) for earlier experiment and replay modules.
 
-Use `symposion evaluate --help` to list the 15 targets in the [command registry](../../src/symposion/cli/evaluate.py). Each target runs offline by default. Only `topology`, `topology-judge`, `debate-memory-ablation`, `debate-memory-judge` and `termination` accept `--live` for new, potentially billable model calls.
+Use `symposion evaluate --help` to list the targets in the [command registry](../../src/symposion/cli/evaluate.py). Each target runs offline by default. Only `topology`, `topology-judge`, `debate-memory-ablation`, `debate-memory-judge`, `target-selection` and `termination` accept `--live` for new, potentially billable model calls.
 
 | Experiment | Package | Targets after `symposion evaluate` |
 | --- | --- | --- |
@@ -18,10 +18,29 @@ Use `symposion evaluate --help` to list the 15 targets in the [command registry]
 | Compare answers from the same debate prefix | [memory](../../src/symposion/evaluation/memory/) | [`debate-memory-ablation`](#fixed-debate-prefix-and-memory-ablation), [`debate-memory-judge`](#memory-aware-blind-judge), [`debate-memory-costs`](#debate-memory-cost-and-effectiveness) |
 | Score BM25 against passage labels | [retrieval](../../src/symposion/evaluation/retrieval/) | [`retrieval`](#retrieval-evaluation) |
 | Replay stopping decisions | [termination.py](../../src/symposion/evaluation/termination.py) | [`termination`](../multi-agent/deliberation.md#dynamic-termination) |
+| Test which message a speaker chooses | [target_selection.py](../../src/symposion/evaluation/target_selection.py) | [`target-selection`](#message-selection-pilot) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
 Two [fingerprints](../../src/symposion/evaluation/shared/digest.py) protect different parts of a saved run. The manifest digest sorts JSON keys so reordering a mapping preserves its identity. The judge digest preserves the order of requests and payload fields to match the original provider inputs. Reusing the same saved grades requires the same prepared requests.
+
+## Message selection pilot
+
+Does a speaker return to an older argument when the debate question calls for it? The [eight probes](../../src/symposion/data/target_selection_pilot.json) use four synthetic two-round histories. Each history has two questions labelled `q1` in different peer messages. One probe emphasizes the opening and one emphasizes the later message. For example, the freedom pair asks about resisting a jailer (T04) or dependence on public approval (T03). Labels express a preferred topical match. A different choice can still be defensible.
+
+The [evaluation](../guides/cli-reference.md#target-selection-evaluation) freezes each inbox before round 3. It checks that shuffling deliveries leaves eligibility unchanged. It then runs the [selector](../../src/symposion/mas/deliberation/targets.py) with the candidates and tool options in both chronological and reversed order, alternating which runs first. The model receives no reference labels. The report omits the private reason. No peer reading, answer generation or judge follows.
+
+### DeepSeek Flash pilot on 2026-12-30
+
+| Policy | Earlier target | Previous-round target | Total matches | Selection calls | Input + output tokens |
+| --- | --- | --- | --- | --- | --- |
+| Always previous round | 0/4 | 4/4 | 4/8 | 0 | 0 |
+| Chronological (runtime default) | 2/4 | 4/4 | 6/8 | 8 | 6,849 + 642 |
+| Reversed presentation | 1/4 | 4/4 | 5/8 | 8 | 6,841 + 640 |
+
+Both orders agreed on 7 of 8 probes and matched the reference in both orders on 5. T04 (prisoner) and T05 (rescuing a friend) selected the later message twice. T08 (luxury after hunger is satisfied) matched only in chronological order. All 16 choices were eligible and required no correction. The default order added about 936 tokens and 873 ms per choice in this run. A sole candidate still costs zero selection calls.
+
+The two presentations reuse the same eight probes. One sample per presentation cannot separate order effects from model variation. These results measure message choice only. They leave open whether a speaker addresses the right argument or improves the debate.
 
 ## Topology experiments
 
@@ -139,7 +158,9 @@ D09 missed the link between hiding misconduct and concealing wrongdoing before r
 
 The [ablation command](../guides/cli-reference.md#debate-memory-ablation) changes the history available when **one speaker writes one answer**. This isolates the effect of answer context. Earlier decisions can already encode information from prior rounds, so the experiment does not measure the effect of removing memory from an entire debate.
 
-The [prefix loader](../../src/symposion/evaluation/memory/prefix.py) validates all prior publications against their private turns, reconstructs the speaker's inbox, and replays committed memory updates. For the selected round it takes only pre-answer inputs, including the peer reading, dialogue act and optional provisional revision. The speaker receives the passages cited in their previous contribution. This rule fixes evidence before seeing the original answer. The replay ignores both original answers for that round, their citations, outcomes and later turns. A failed source response remains eligible if its private decisions are complete.
+The [prefix loader](../../src/symposion/evaluation/memory/prefix.py) validates all prior publications against their private turns, reconstructs the speaker's inbox, and replays committed memory updates. For the selected round it takes only pre-answer inputs, including the peer reading, dialogue act and optional provisional revision. The replay ignores both original answers for that round, their citations, outcomes and later turns. A failed source response remains eligible if its private decisions are complete.
+
+The manifest records how evidence was fixed before generation. Historical runs use `previous-speaker-citations-v1` and take passages from the speaker's preceding contribution. With [act-aware responses](../architecture/multi-agent.md#which-replies-need-a-new-reading), `act-or-last-cited-turn-v2` gives short replies no passages. For a substantive answer or public revision it looks back to the most recent contribution **by the same speaker** with citations. This keeps evidence identical across memory conditions even when the preceding turn only asked a question.
 
 | Condition | Prior speaker turns and peer publications | Additional memory |
 | --- | --- | --- |
@@ -169,7 +190,7 @@ The [judge command](../guides/cli-reference.md#debate-memory-judge) asks whether
 
 The [projection](../../src/symposion/evaluation/memory/rubric.py) checks the speaker's previous turns, addressed inbox, selected target, commitment sources, revision and frozen passages. It reconstructs a small record using public argument graphs and task constraints. `own1` and `peer1` name the two sides of round 1. The judge knows the philosophers' identities for attribution. It cannot see the strategy, filenames, other candidates, source-round outcome, private reasoning or usage. The model could still infer context differences from the candidate's wording.
 
-Each dimension has specific anchors for 0, 1 and 2. The judge supplies a short reason and evidence for every applicable score. The runtime checks references against the exact graph and permitted group. It assigns N/A locally when no revision decision exists or no history predates the window. N/A and failed attempts never contribute zeros to a quality mean.
+Each dimension has specific anchors for 0, 1 and 2. The judge supplies a short reason and evidence for every applicable score. The runtime checks references against the exact graph and permitted group. It assigns N/A locally for groundedness on short replies, for belief revision when no revision decision exists and for memory relevance when no history predates the window. N/A and failed attempts never contribute zeros to a quality mean.
 
 | Dimension | What a 2 requires | Evidence alongside the current response |
 | --- | --- | --- |

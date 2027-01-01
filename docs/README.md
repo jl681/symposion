@@ -5,7 +5,7 @@
 ## Current system
 
 Start with [one question, two philosophers and three rounds](architecture/multi-agent.md).
-Trace one inference from Epicurus’s opening into Epictetus’s response, then check what each speaker remembers.
+Trace Epicurus’s opening into Epictetus’s response, then [follow a single question](architecture/multi-agent.md#how-do-i-follow-one-question) across both speakers.
 
 | What do you want to do? | Start here |
 | --- | --- |
@@ -53,6 +53,7 @@ symposion evaluate memory-isolation
 | [02.UI.1–2 · Runtime events](guides/api.md) | Which events can arrive before a round commits? |
 | [02.UI.3–8 · Live workspace](guides/user-guide.md) | How can you inspect routes, evidence and costs for one session? |
 | [02.UI.9 · Memory Inspector](guides/user-guide.md#memory-inspector) | What changed between the context selected before the answer and the committed round? |
+| [02.11.1 · Question tracking](architecture/multi-agent.md#how-do-i-follow-one-question) | Who replied to a question, and how does the [Shared panel](guides/user-guide.md#shared-memory) distinguish a clarification from an answer? |
 
 ## Historical topology experiments
 

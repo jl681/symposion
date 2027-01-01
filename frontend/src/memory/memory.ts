@@ -24,8 +24,8 @@ export function memoryHint(mode: MemoryMode, dynamic: boolean, window: string) {
   if (!Number.isSafeInteger(size) || size < 1) return 'Enter a positive number of recent rounds.'
   // Browser launches use the default round limits, including the opening.
   if (size + 2 > (dynamic ? 5 : 3)) return 'This window covers all prior rounds. Reduce it to limit history.'
-  const start = 'From round ' + (size + 2)
+  const start = 'From round ' + (size + 2) + ', speakers see recent rounds and the message they choose to answer.'
   return mode === 'recall'
-    ? start + ', speakers can also use relevant older records within the character limit.'
-    : start + ', speakers see only recent turns and messages.'
+    ? start + ' The character limit applies to additional recalled records.'
+    : start
 }

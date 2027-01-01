@@ -76,16 +76,23 @@ flowchart LR
     A[Peer graph] --> B[Read peer]
     B --> C[Select act]
     D[Own previous argument] --> C
-    C --> E[Search and read]
+    C --> P{Needs primary evidence?}
+    P -->|Yes| E[Search and read]
+    P -->|No| H[Short dialogue reply]
     E --> F[Structured answer]
     F --> G[Public response]
+    H --> G
 ```
 
-1. **理解**。read_peer 选择目标消息中的一个前提、假设或推论，复述它并记录限定和疑点。
+1. **理解**。在这组早期实验中，read_peer 选择目标消息中的一个前提、假设或推论，复述它并记录限定和疑点。
 2. **选择交流行为**。select_act 看到原问题、本方身份和最近一次论证、对方当前论证和行为标签、本方刚生成的复述。模型选一个 act，给出简短理由 reason 与目标 goal。独立请求便于区分「读错」「选错行为」和「选对了却没做到」。
-3. **执行**。原 Agent Loop 仍负责选择工具与构图。每一步复用同一份决定和焦点。回答校验失败时只修正回答，不重新选择行为。
+3. **执行**。运行时根据行为和立场修订决定是否查证原著。实质论证由模型检索、阅读并构图。简短回应只调用 `answer`，由程序把对方的观点、本方回应和理由组装成图。两条路径都沿用同一份决定和焦点，回答校验失败时只修正回答。
 
-### 七个候选行为
+### 回应问题还是回应论点
+
+在当前的[问题回应流程](../architecture/multi-agent.md#how-can-the-other-speaker-respond)中，焦点也可以是投递给自己的问题或开放问题。此时可以直接回答（`answer_question`）、向原提问者澄清（`clarify`），或解释为什么暂缓（`defer`）。只有澄清需要提出新问题。一次公开回答可以把状态变为 `answered`，问题是否真正解决仍要看内容。查看[同一问题的多条回复](../architecture/multi-agent.md#how-do-i-follow-one-question)。
+
+### 论点与推论的七个候选行为
 
 | act | 本轮应该做什么 | 围绕痛苦与幸福的示例 |
 |---|---|---|
@@ -99,7 +106,7 @@ flowchart LR
 
 固定模式继续用 opening、objection、reply。新模式用 opening、response、response。kind 记录协议阶段，act 记录具体交流行为。双方可以同轮选择不同的行为，也可以连续两轮认同。该实验固定两人三轮，后续的[动态终止](#dynamic-termination)另行评测。revise 不会自动改写历史或建立持久立场版本。
 
-### 运行和检查
+### 对照早期行为与当前回复
 
 以下命令使用默认的同行阅读与行为选择，关闭后续章节引入的立场修订。命令会产生 API 请求和费用。真实实验使用新文件名，避免覆盖已有记录。
 
@@ -115,9 +122,9 @@ symposion debate --agents epictetus epicurus --no-belief-revision \
 - result.reading.focus_ref 与 message.target_refs 是否对应？复述有没有把「证据不足」强化成「不可能」？
 - result.decision.reason 和 goal 能否解释行为选择？例如有歧义时为什么直接反驳？
 - message.act 与实际论证是否一致？若选 revise，正文能否找到旧主张、新主张和修订依据？
-- 第三轮是否回应了上一轮提出的具体疑点？当前焦点仍限于支持节点和推论，不能直接选 question 节点。这会限制问答式交流。
+- 第三轮是否回应了上一轮提出的具体疑点？当时的 `acts-01` 只能选支持节点和推论。复跑新辩论时，再核对问题的 `addressed_to` 和回应的 `target_refs`。
 
-对方只收到公开论证与行为标签等消息字段。私有决定和复述会显示在 CLI 和本地 transcript 中，模型生成的公开文字仍可能复述其中的内容。所有行为仍需有论证图、原著依据与问题节点，因此纯粹的一句澄清目前也需要解释为何值得追问。
+对方只收到公开论证与行为标签等消息字段。私有决定和复述会显示在 CLI 和本地 transcript 中，模型生成的公开文字仍可能复述其中的内容。早期七种行为都要求论证图、原著依据和问题节点。按[当前规则](../architecture/multi-agent.md#which-replies-need-a-new-reading)，澄清、索证、暂缓和接受答案可直接依据对话回应。涉及公开立场变更时仍须查证原著。查看 `result.metrics.response_mode` 可区分 `dialogue` 和 `corpus`。
 
 相对只开 peer-understanding 的模式，完整三轮增加四次选择请求。非法选择最多重试一次，再失败则不发布该条消息，本轮结束后停止。result.metrics.dialogue_act 是本轮总计的子集，不要重复相加。valid 只检查返回结构和候选值。评估时比较相同焦点下的语义效果与成本，行为种类多并不代表质量更高。
 
@@ -179,7 +186,7 @@ acts-01 中四次回应都选择了 distinguish。假如爱比克泰德原先就
 
 | 检查顺序 | Python 的决定 |
 |---|---|
-| 达到 max_rounds | 直接结束，取本轮最后一位有问题节点的发言者的第一个问题作为备选追问 |
+| 达到 max_rounds | 直接结束，按发言逆序寻找本轮首个符合条件的用户问题。找不到则不提供备选追问 |
 | 尚未达到 min_rounds | 继续 |
 | 评估失败、引用无效、报告新增论据或变化不确定 | 继续，打断连续计数 |
 | consensus | 本轮结束 |
@@ -200,7 +207,7 @@ symposion debate --live --dynamic-termination --min-rounds 2 --max-rounds 5 \
 
 使用新的输出路径。每轮最后一行 JSONL 的 termination 保存模型判断 assessment、实际停止原因 stop_reason、追问、错误及独立 metrics。每轮评估成本只加一次。
 
-先复核 `supporting_refs` 是否真正讨论同一条件，再对比 `changes` 与双方的新推论。旧版记录可查 `new_arguments`。程序可以校验引用存在及所属轮次，语义相关性依赖模型。达到轮数上限时展示的问题来自当轮公开图，可能仍以对方哲学家为提问对象。
+先复核 `supporting_refs` 是否真正讨论同一条件，再对比 `changes` 与双方的新推论。旧版记录可查 `new_arguments`。程序可以校验引用存在及所属轮次，语义相关性依赖模型。[当前筛选规则](../../src/symposion/mas/deliberation/termination.py)只把 `addressed_to=user` 的新问题交给用户。早期未标注对象的问题沿用旧规则，因此历史回放中可能出现问对方哲学家的问题。
 
 ### 独立回放
 
@@ -219,7 +226,7 @@ symposion evaluate termination --replay runs/termination-01.jsonl \
 
 ### Progress Assessment Schema v2
 
-工具 schema 把 changes.ref 限定为本轮图的节点和推论，把 question_refs 限定为可见公开图中的问题节点。运行时仍会复核。出现明确新理由时 policy_reason 为 new_arguments。只有不确定项与重述、澄清时记为 uncertain，保守继续并中断连续确认。
+工具 schema 把 changes.ref 限定为本轮图的节点和推论，把 question_refs 限定为符合上述用户提问条件的公开问题节点。运行时仍会复核。出现明确新理由时 policy_reason 为 new_arguments。只有不确定项与重述、澄清时记为 uncertain，保守继续并中断连续确认。
 
 termination-replay-02 第二轮的理由说「没有实质新增论证」，旧模型却把两处澄清写进 new_arguments，打断了连续确认。现在模型给出双方的关系 relation 和逐条变化 changes，每条包含 kind、当前消息的节点或推论 ref、简短说明 summary。Python 根据变化推导 status，执行轮次与确认规则。旧回放沿用原来的非空列表判断。
 

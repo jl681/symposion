@@ -67,7 +67,7 @@ def _turn(ctx, peer, data, agreement, before):
         nodes.append(ArgumentNode("p2", "premise", "interpretation", agreement))
     endorsed = ("p2",) if agreement is not None else ()
     graph = Argument(nodes, [Inference("i1", ("p1",) + endorsed, "t1", "This supports the claim.")])
-    target = ctx.peers[-1] if ctx.peers else None
+    target = ctx.target
     reading = revision = decision = None
     if target:
         reading = PeerReading(actor, peer, target.id, "p1", target.argument.thesis.text,
@@ -143,7 +143,7 @@ def _probe(row, question, prefixes):
         raise ValueError("Invalid retrieval probe")
     access, batches = prefixes[after - 1]
     ctx = AgentContext(question, actor, after + 1, "response", access.inbox(actor))
-    target = ctx.peers[-1]
+    target = ctx.target
     reading = PeerReading(actor, target.sender_id, target.id, row.get("focus", "p1"),
                           target.argument.thesis.text, "Examine the selected focus.", "", "")
     reading.check(actor, target)

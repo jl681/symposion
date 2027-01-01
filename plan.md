@@ -2,7 +2,9 @@
 
 让不同哲学家依据各自原著提出论证、互相质疑，并引导用户继续思考。用同一组问题、角色和模型比较不同协作结构，观察论证质量和成本如何变化。
 
-**Current milestone** [02.10 · Architecture Consolidation](#0210--architecture-consolidation) is complete through [02.10.5 Architecture Documentation](#2026-12-29--02105-architecture-documentation). Start with the [three-round walkthrough](docs/architecture/multi-agent.md) or see the [completed sequence](TODO.md#0210--architecture-consolidation).
+**Current milestone** [02.11 · Dialogue & Interaction Refinement](#0211--dialogue--interaction-refinement) is complete through [02.11.4 Act-aware Response Generation](#2026-12-30--02114-act-aware-response-generation). Next is **02.11.5 Dialogue Quality Regression**. See the [implementation sequence](TODO.md#0211--dialogue--interaction-refinement).
+
+[02.10 · Architecture Consolidation](#0210--architecture-consolidation) is complete through [02.10.5 Architecture Documentation](#2026-12-29--02105-architecture-documentation). Start with the [three-round walkthrough](docs/architecture/multi-agent.md) or see the [completed sequence](TODO.md#0210--architecture-consolidation).
 
 [02.9 · MAS Architecture Refactoring](#029--mas-architecture-refactoring) is complete through [02.9.9 Compatibility](#2026-12-29--0299-compatibility). See [Python import changes](docs/archive/python-imports.md) for script migrations.
 
@@ -275,6 +277,66 @@ Phase 01 records the original experiments. Since [02.8](docs/archive/agent-memor
     - [x] Follow [one recorded Decentralized exchange](docs/architecture/multi-agent.md) across three rounds and distinguish private decisions from published arguments.
     - [x] Connect the example to the [current launch path](docs/architecture/overview.md#repository-map), memory policies, checkpoint and [recovery tests](docs/architecture/multi-agent.md#verify-the-flow).
     - [x] Separate [historical comparisons](docs/README.md#historical-topology-experiments) from the default reading path and check diagrams and links.
+
+### 02.11 · Dialogue & Interaction Refinement
+
+- [ ] **02.11 · Dialogue & Interaction Refinement** — Improve the two-speaker exchange before adding guests. Make it possible to follow one question through the discussion.
+  - [x] **02.11.1 · Question & Response Tracking** — Reuse public messages and graph references. Keep a single focus on the preceding peer message in this phase.
+    - [x] **02.11.1.1 · Question Representation** — Distinguish the [intended respondent](docs/architecture/multi-agent.md#who-should-answer-a-question) from message recipients. Record a peer ID, `user` or `all` per question. Preserve untracked historical questions.
+      - [x] Validate the role and audience in the normal and correction paths without a separate model call.
+      - [x] Verify public display, delivery, JSONL export, SQLite recovery and historical replay.
+      - [x] Exclude explicit peer and open questions from user clarification evidence and the round-limit prompt.
+    - [x] **02.11.1.2 · Question-aware Peer Understanding** — Let a reader choose one focus in the latest peer message. Prefer relevant direct questions while keeping premises, assumptions, inferences and open questions available.
+      - [x] Filter by delivery and question audience. Exclude user prompts, other speakers' questions and unaddressed historical questions.
+      - [x] Preserve the same message and focus through answer correction, publication, private memory, SQLite recovery and evaluation replay.
+    - [x] **02.11.1.3 · Question-aware Dialogue Act** — [Choose how to respond](docs/architecture/multi-agent.md#how-can-the-other-speaker-respond) based on the selected peer focus.
+      - [x] Offer `answer_question`, `clarify` and `defer` for a question. Preserve the existing acts for claims and inferences.
+      - [x] Allow an answer or deferral to stand alone. Direct clarification back to the questioner. Preserve the act and target through correction, publication, resume and evaluation.
+      - [x] Assess progress without a follow-up and exclude unsupported requests for user input.
+    - [x] **02.11.1.4 · Question Response Tracking** — [Follow a question](docs/architecture/multi-agent.md#how-do-i-follow-one-question) from its source message and local ID to every visible public response.
+      - [x] Separate new questions from replies, preserve optional act labels and exclude private plans and failed rounds.
+      - [x] Reconstruct the same links in the runtime and saved session API without a separate store. Check historical prefixes, rollback and resume.
+    - [x] **02.11.1.5 · Question State & Validation** — Show `unanswered`, `responded` and `answered` with authors and [links to the original arguments](docs/guides/user-guide.md#shared-memory).
+      - [x] Derive status from explicit replies visible to the selected reader through the selected round. Keep follow-ups and identical questions separate.
+      - [x] Verify access, failed rounds, SQLite recovery, JSONL replay and unlabelled historical questions. An answer act alone cannot establish resolution.
+  - [x] **02.11.2 · Explicit Target Selection** — Choose an eligible peer message independently of delivery order. [Measure selection quality](docs/research/evaluation.md#message-selection-pilot) separately from routing validity.
+    - [x] **02.11.2.1 · Target Representation & Eligibility** — [List eligible messages](src/symposion/mas/deliberation/targets.py) from the speaker's committed direct inbox. Show their authors, theses and eligible questions with reader-specific status. Resolve an explicit message ID against that snapshot. Leave graph focus to Peer Understanding.
+    - [x] **02.11.2.2 · LLM-based Target Selection** — [Select a message](src/symposion/mas/deliberation/targets.py) before choosing a focus. Skip openings and take a single eligible message without calling the model.
+      - [x] Offer compact public summaries, reader-specific question status and the speaker's own public position and replies. Let the model choose by ID without a fixed priority.
+      - [x] Validate one ID and a private reason. Meter calls and the single allowed correction independently. Verify the handoff to Peer Understanding offline.
+    - [x] **02.11.2.3 · Target-aware Runtime & Memory** — [Bind the selected message](docs/architecture/multi-agent.md#which-message-gets-a-response) to each speaker's turn without changing delivery order or the two-speaker schedule.
+      - [x] Carry its ID through reading, revision, dialogue act, retrieval, answer correction, publication and question tracking.
+      - [x] Keep the graph once outside the window, skip duplicate issues in Recall and use the same focus in frozen requests and blind grading.
+      - [x] Recover the public target link on resume. Preserve previous-round routing for sessions without explicit selection.
+    - [x] **02.11.2.4 · Persistence & Inspector** — [Inspect the source](docs/guides/user-guide.md#agent-inspector) of a committed reply and recover the speaker's private choice.
+      - [x] Save the selection and its reason with the private turn. Verify inbox eligibility, reading and publication on replay without calling the model.
+      - [x] Link to the public argument by message and local ID. Reveal the reason only in confirmed diagnostics for the selected contribution. Preserve earlier turns without a recorded reason.
+    - [x] **02.11.2.5 · Validation & Regression** — Verify cross-round replies and compare [live target selection](docs/guides/cli-reference.md#target-selection-evaluation) with the previous-round rule.
+      - [x] Fail the third commit, resume with a one-round window and answer round 1's `q1` while round 2's `q1` stays unanswered. Recheck access, usage, SQLite, JSONL and frozen prefixes.
+      - [x] Recover the original ablation manifest and preserve resumability for intermediate previews that stored a null question addressee.
+      - [x] Compare both presentation orders on eight probes. Record order agreement, topical matches, failures, corrections and selection cost.
+  - [x] **02.11.3 · Discussion State** — Track unresolved issues, clarifications and persistent disagreement. Require evidence before declaring a question resolved.
+    - [x] **02.11.3.1 · Public discussion state** — Derive question resolution, clarification links and repeated objections from the reader's committed messages. Keep response coverage independent.
+    - [x] **02.11.3.2 · Answer acceptance** — Let the original questioner explicitly accept an answer. Give the existing selection and deliberation steps the relevant public state without adding a model call.
+    - [x] **02.11.3.3 · Inspection & regression** — Trace the evidence in Shared memory. Verify reader isolation, failed rounds, recovery, historical replay and unchanged stop policy.
+  - [x] **02.11.4 · Act-aware Response Generation** — Vary response format and retrieval by act while retaining citation checks for textual claims.
+    - [x] **02.11.4.1 · Evidence policy** — Separate conversational moves from claims requiring a fresh reading. Pin the rules for new sessions.
+    - [x] **02.11.4.2 · Response generation** — Give clarification, evidence requests, deferral and acceptance a short answer format. Keep targets, repair and public graph links intact.
+    - [x] **02.11.4.3 · Replay & validation** — Check memory, recovery, source display and frozen evaluations with both kinds of reply.
+  - [ ] **02.11.5 · Dialogue Quality Regression** — Compare identical openings for response coverage, direct answers, repetition, relevance and cost. Assess semantic quality separately from reference validity.
+    - [ ] Revisit T04, T05 and T08 on repeated matched inputs. Separate recency, question status and presentation order, then check whether a better target leads to a better response.
+
+#### Proposed expansion after 02.11
+
+- [ ] **02.12 · Agent Registry & Extensibility** — Register guest profiles, corpora and presentation metadata together.
+- [ ] **02.13 · Topic & Participant Selection** — Match a debate question to guest expertise and contrasting perspectives.
+- [ ] **02.14 · N-Agent Communication** — Extend delivery, target choice and recovery to three or more participants.
+- [ ] **02.15 · Dynamic Turn-taking** — Separate the roster from speakers taking the floor and allow silence.
+- [ ] **02.16 · Autonomous Termination** — Compare participant decisions with fixed limits and the existing progress assessor.
+
+#### Deferred infrastructure
+
+- [ ] **[Context Budget Manager](TODO.md#deferred--context-budget-manager)** — Extend 02.7.4.3 with model-specific input limits and an output reserve across deliberation, answers and progress checks. Protect the selected target and required evidence when trimming optional history. Track this separately from 02.11.2.
 
 ## 支线
 
@@ -974,3 +1036,94 @@ The [Phase 01 chat backlog](TODO.md#phase-01-chat-experiments-transferred-to-age
 - **Previous plan and decision** — Replace the Hybrid overview with [one direct exchange](docs/architecture/multi-agent.md) from `beliefs-02`. Use the [code map](docs/architecture/overview.md) to locate each step. Keep the [Centralized walkthrough](docs/multi-agent/debate-walkthrough.md) and move the recorded [Hybrid example](docs/multi-agent/topologies.md#recorded-example-from-hybrid-01) into the historical lessons.
 - **Affected features** — Document the 02.10.1–02.10.4 launch path, 02.3 private decisions, 02.7 memory and recovery, and 02.UI inspection. Preserve 02.4–02.6 experiments and saved sessions. No runtime changes.
 - **Verification criteria and results** — Checked recorded targets and model counts, reconstructed the round 3 inbox, belief versions and Recall records offline, and rendered the nine-node Mermaid diagram in a browser. The three documented checks, 204 MAS tests and 24 frontend tests passed. Checked local Markdown links and anchors. No paid requests.
+
+### 2026-12-30 · 02.11 Dialogue and interaction refinement
+
+- **Evidence** — In `beliefs-02`, all four responses returned to the distinction between physical pain and fear. [Peer targets](src/symposion/mas/communication/messages.py) exclude questions, while [response validation](src/symposion/mas/communication/response.py) requires another question. Delivery identifies who saw the message but leaves the intended respondent unclear.
+- **Previous plan and decision** — Prioritize question tracking in the current pair before adding guests. The proposed registry, topic selection, group communication and turn-taking move from 02.11–02.14 to 02.12–02.15. Autonomous termination moves to proposed 02.16. Social memory, synthesis, user participation and broader evaluation remain unnumbered proposals.
+- **Affected features** — Start with 02.11.1.1 only. Keep 02.2 delivery, 02.3 peer focus, act and termination rules, 02.6 comparison protocols and 02.7 ownership and atomic commits intact. Later slices extend the existing 02.6.2 act and repair audit.
+- **Verification criteria** — Reject invalid or self-directed peer IDs and metadata on other roles. Check multiple questions, public output, old untracked graphs, recovery and unchanged recipient lists. Later verify that only committed, visible answers count and measure repetition separately from semantic relevance.
+
+### 2026-12-30 · 02.11.1.1 Question representation
+
+- **Evidence** — An opening has an empty inbox. The previous progress check accepted any question as evidence of a user request and could present the last peer question to the user at the round limit.
+- **Previous plan and decision** — Extend public question nodes only. Supply the other speaker's ID from the roster even in round one. The existing answer call sets `addressed_to` and its bounded retry preserves the same choices. The stored session pins this protocol. Older sessions and matched controls keep their original format.
+- **Affected features** — 02.11.1.1 adds [per-question validation](tests/mas/communication/test_question_representation.py) and labels in the CLI, Discussion and Arguments. 02.3.5 now checks explicit user addresses for shared ambiguity and the round-limit prompt. Stop thresholds, inbox routing and peer focus stay unchanged. Question targets and answer links remain pending in 02.11.1.2–02.11.1.5.
+- **Verification criteria and results** — 439 Python tests, 25 frontend tests, the frontend build and 389 memory isolation checks passed offline. Covered mixed audiences, a different pair of speakers, both repair formats, CLI interruption, web resume and JSONL replay. Reconstructed 12 historical messages from `beliefs-02` and `acts-01` without adding addresses. Live model choice of respondent remains unverified.
+
+### 2026-12-30 · 02.11.1.2 Question-aware peer understanding
+
+- **Evidence** — In `beliefs-02`, the reader of `1-epictetus` mentioned `q1` in its uncertainty and selected `i1`. Only `a1`, `i1`, `p1`, `p2` and `p3` were eligible. Adding an audience in 02.11.1.1 left that selection rule unchanged.
+- **Previous plan and decision** — Previously, a reader could only target a supporting claim or inference. Now [the eligible set](src/symposion/mas/communication/messages.py) includes questions addressed to this recipient or to all speakers. The existing reading call prefers a relevant direct question and explains what it asks. The latest peer message is the only candidate in this schedule. Checking for earlier answers awaits 02.11.1.4–02.11.1.5.
+- **Affected features** — 02.3 uses the same focus for deliberation, correction and publication. 02.7 validates that focus in private memory, recovery and blind evaluation. Question eligibility leaves delivery, evidence, endorsement, existing acts and follow-up requirements unchanged. Explicit answer and deferral acts remain in 02.11.1.3.
+- **Verification criteria and results** — 447 Python tests, 25 frontend tests and 389 memory isolation checks passed offline. [Focus tests](tests/mas/deliberation/test_question_focus.py) cover mixed audiences, retry limits and attempts to switch targets. [SQLite tests](tests/mas/persistence/test_question_focus_checkpoint.py) distinguish repeated local IDs across rounds and reject a user-only reference. All eight historical readings in `beliefs-02` and `acts-01` retained their original targets. Live selection and answer quality remain unverified.
+
+### 2026-12-30 · 02.11.1.3 Question-aware dialogue act
+
+- **Evidence** — After 02.11.1.2, a reader could select a peer question but had only the seven claim-oriented acts. The prompt, answer validator and correction all requested another question. In a local fixed-prefix regression, all six answers without follow-ups failed validation.
+- **Previous plan and decision** — Keep one selected focus and one existing [act selection call](src/symposion/mas/deliberation/acts.py). For a question, let the model answer, ask the original speaker for clarification or defer with reasons. Only clarification requires a new question in this branch. Keep claim and inference responses unchanged. Require this contract on replay of explicit question targets. Unaddressed historical questions remain outside the eligible set.
+- **Affected features** — 02.3.3 and 02.3.5 constrain acts and user clarification evidence. 02.7.2 and 02.7.5 validate the public act against its original target during recovery and evaluation. The blind rubric checks whether the response performs the chosen act. Tracking response links and resolution stays in 02.11.1.4–02.11.1.5.
+- **Verification criteria and results** — 456 Python tests, 25 frontend tests and 389 memory isolation checks passed offline. [Act tests](tests/mas/deliberation/test_question_acts.py) cover invalid choices, clarification recipients and both repair formats. All six local fixed-prefix responses passed. A three-round CLI fixture exported and replayed an answer and a deferral with zero new questions, followed by two premise targets. Live choice and response quality remain unverified.
+
+### 2026-12-30 · 02.11.1.4 Question response tracking
+
+- **Evidence** — The [failed-round test](tests/mas/persistence/test_question_focus_checkpoint.py) produced a valid first reply and a private answer decision from the second speaker before generation failed. Counting either would report a reply that the peer never received. Two successive graphs can also use `q1` for different questions.
+- **Previous plan and decision** — 02.11.1.3 recorded the selected act and target on a response. Add the [reverse lookup](src/symposion/mas/memory/questions.py) from a visible addressed question to all visible replies using the existing `ArgumentRef`. Derive links from committed messages on demand. Keep the act empty when disabled and preserve unaddressed historical questions in the existing issue view.
+- **Affected features** — 02.7 supplies visibility and atomic snapshots. The [read-only API](docs/guides/api.md) accepts a speaker and committed round. The two-speaker schedule, SQLite schema, JSONL format and model requests stay unchanged. Question status and display remain in 02.11.1.5.
+- **Verification criteria and results** — 463 Python tests, 25 frontend tests and 389 memory isolation checks passed offline. A [synthetic log](tests/mas/memory/test_question_threads.py) verified multiple readers and replies. [API checks](tests/web/test_questions.py) covered access, earlier rounds and invalid targets. SQLite rollback and resume preserved the same links. CLI replay excluded an incomplete round and left all 12 unaddressed questions in `acts-01` and `beliefs-02` untracked. No paid requests.
+
+### 2026-12-30 · 02.11.1.5 Question state and validation
+
+- **Evidence** — The Shared panel grouped questions by round and wording. In an offline debate, `1-epictetus/q1` and `1-epicurus/q1` had identical wording but received `defer` and `answer_question` respectively. A single label would hide that difference.
+- **Previous plan and decision** — 02.11.1.4 linked replies to questions. Now [derive status](src/symposion/mas/memory/questions.py) per addressed question after filtering by reader and round. Any explicit answer takes precedence. Other replies, including those without an act, count as `responded`. Answering a follow-up leaves its parent unchanged. Preserve the original grouping without labels for unaddressed historical questions.
+- **Affected features** — This completes 02.11.1. The [session API](docs/guides/api.md) returns the status and 02.UI.9.3 [Shared memory](docs/guides/user-guide.md#shared-memory) links each question and response to its author’s argument. Prompts, routing, storage formats and stopping rules stay unchanged. Earlier targets remain in 02.11.2, resolution in 02.11.3 and semantic quality checks in 02.11.5.
+- **Verification criteria and results** — 466 Python tests, 27 frontend tests and 389 memory isolation checks passed offline. [Thread tests](tests/mas/memory/test_question_threads.py) covered reader visibility and answer precedence. SQLite rollback and resume, complete and truncated JSONL replay and [inspector links](frontend/tests/questions.test.mjs) passed. The production build succeeded. Desktop and 390 px browser checks covered round changes, source navigation and historical display. No paid requests.
+
+### 2026-12-30 · 02.11.2.1 Target representation and eligibility
+
+- **Evidence** — [Peer reading and publication](src/symposion/mas/runtime.py) take the last peer message. [Routing](src/symposion/mas/communication/messages.py) requires the preceding round. An older question can therefore remain visible in 02.11.1 without being selectable for a live response.
+- **Previous plan and decision** — Split 02.11.2 into eligibility, model choice, runtime integration, persistence and inspection, then regression checks. First expose a read-only list of delivered structured arguments with a legal focus. Join question status by message and local ID. Resolve a private choice by exact message ID against the speaker’s inbox. The original publication supplies its author and graph.
+- **Affected features** — 02.11.2.1 reuses 02.7 ownership and 02.11.1 question threads. The selector starts in 02.11.2.2. Live cross-round targeting and retaining the chosen argument outside the window belong to 02.11.2.3. Keep the [Context Budget Manager](TODO.md#deferred--context-budget-manager) separate because 02.7.4.3 limits optional memory characters while progress assessment still receives the entire public history.
+- **Verification criteria and results** — 472 Python tests and 389 memory isolation checks passed offline. [Target tests](tests/mas/deliberation/test_targets.py) covered older messages, repeated local IDs, audience restrictions, different readers, reordered deliveries and invalid choices. [Checkpoint tests](tests/mas/persistence/test_question_focus_checkpoint.py) preserved the candidates across a failed round and restart. Inspection and resolution add no model calls. Live selection quality remains untested.
+
+### 2026-12-30 · 02.11.2.2 LLM-based target selection
+
+- **Evidence** — In the [selection fixture](tests/mas/deliberation/test_target_selection.py), an opening and a later response both contain `q1`. The response has its own message ID and a separate link to an earlier publication. A local reference or the reply link alone can point the reader to the wrong graph.
+- **Previous plan and decision** — 02.11.2.1 established eligibility. The [selector](src/symposion/mas/deliberation/targets.py) offers only candidate message IDs. It labels existing links `reply_to` and supplies the speaker's latest public thesis and reply history. Question status informs the choice without excluding answered questions. A malformed or ineligible choice gets one correction using the same candidates. A second failure stops selection.
+- **Affected features** — Opening and single-candidate cases use no model calls. A response without candidates fails explicitly. The selector meters the stage separately and keeps the reason out of metrics and peer reading. The live schedule still targets the preceding message until 02.11.2.3. Saving the choice belongs to 02.11.2.4.
+- **Verification criteria and results** — 480 Python tests and 389 memory isolation checks passed offline. Tests selected either round, passed the older graph to `read_peer`, excluded hidden messages and verified correction costs and transport failures. DeepSeek, OpenAI and MiniMax request previews preserved the eligible IDs. No paid calls were made. Live selection quality remains open for 02.11.2.5.
+
+### 2026-12-30 · 02.11.2.3 Target-aware runtime & memory
+
+- **Evidence** — Reading, retrieval, correction and publication used the last delivered graph. A one-round window could omit the selected opening. The historical routing test also caught that allowing earlier targets unconditionally would change how saved debates are validated. The blind rubric assumed every focus belonged to the preceding round.
+- **Previous plan and decision** — 02.11.2.2 tested the selector separately. New CLI and Web debates with dialogue acts now select from the same committed snapshot before peer reading. The [runtime](src/symposion/mas/runtime.py) binds the ID to [AgentContext](src/symposion/mas/communication/context.py) for the entire turn. A failed selection blocks the round. Window and Recall keep exactly one copy of the chosen graph, outside the optional memory allowance.
+- **Affected features** — 02.11.1 threads, 02.7.4 retrieval and 02.7.5 frozen requests use the original message and local focus. 02.11.2.3 takes on the public link recovery portion of 02.11.2.4 because named sessions need to resume immediately. SQLite and JSONL pin the routing protocol. Earlier sessions, fixed replies and matched experiments keep their existing rules. Private selection records and Inspector links remain in 02.11.2.4. The [Context Budget Manager](TODO.md#deferred--context-budget-manager) remains separate.
+- **Verification criteria and results** — [Offline runtime tests](tests/mas/test_target_runtime.py) answered round 1's deferred `q1` in round 3 while round 2's `q1` remained unanswered. Verified independent choices, one-round windows, failed selection rollback, answer correction, SQLite recovery, progress replay and a round 4 blind request targeting `peer1.q1`. All 491 Python tests, 389 isolation checks, 27 frontend tests and the frontend build passed. No paid calls were made. Live quality and cost comparisons remain in 02.11.2.5.
+
+### 2026-12-30 · 02.11.2.4 Persistence & Inspector
+
+- **Evidence** — The 02.11.2.3 public link preserved the chosen graph and local focus. SQLite could replay a round 3 response to round 1's `q1`, but discarded the reason for choosing that message over round 2's `q1`.
+- **Previous plan and decision** — Keep public link recovery in 02.11.2.3. [Private turns](src/symposion/mas/persistence/serialization.py) with a selection use a v2 envelope in the existing round transaction. V1 turns remain readable without a fabricated reason. Restore checks eligibility in the original inbox and matches the choice to the reading, focus and publication.
+- **Affected features** — 02.7.2 checkpoints and 02.UI.5 Agent Inspector now support 02.11.2.4. **Responding to** follows the public message and local reference. Only confirmed, owner-scoped diagnostics expose the selected turn's reason. It stays outside JSONL, metrics, events and memory records.
+- **Verification criteria and results** — [Persistence tests](tests/mas/persistence/test_question_focus_checkpoint.py) covered failed rounds, call-free resume, legacy turns and conflicting records. [Inspector tests](tests/web/test_inspector.py) checked access and rejection of a substituted target. Desktop and mobile browser checks followed a round 3 reply to the round 1 question and verified that changing speaker or round hides the reason. All 495 Python tests, 29 frontend tests, 389 memory isolation checks and the frontend build passed offline. Live relevance and cost comparisons remain in 02.11.2.5.
+
+### 2026-12-30 · 02.11.2.5 Validation & regression
+
+- **Evidence** — Sorting the inbox made shuffled deliveries identical to the selector. Comparing historical requests also exposed a compatibility issue. All 12 requests matched the original ablation, yet `question_peer_id: null` changed its manifest fingerprint.
+- **Previous plan and decision** — Keep the delivery-order check and independently reverse candidate presentation in the prompt and tool schema. Compare both with previous-round routing on the same [eight labelled probes](src/symposion/data/target_selection_pilot.json). Omit the absent address in older prefixes. Accept the intermediate null encoding on resume only after reconstructing and verifying its exact fingerprint.
+- **Affected features** — 02.11.2.5 closes Explicit Target Selection for the current pair. The [third-round regression](tests/mas/test_debate_config.py) joins 02.11.1 question status, 02.7.2 checkpoints and 02.7.5.3 frozen inputs. The [live pilot](docs/research/evaluation.md#message-selection-pilot) found two consistent misses and one disagreement between orders. Carry T04, T05 and T08 into 02.11.5. Keep the selector policy unchanged pending repeated comparisons. Next is 02.11.3.
+- **Verification criteria and results** — A simulated database failure rolled back round 3. Resume committed one answer per speaker to the opening question and preserved the later question. SQLite replay reproduced identical JSONL. Rebuilding `beliefs-02` and `acts-01` reproduced the historical manifest byte for byte and reused 12 saved trials on a copy without calls. All 501 Python tests, 29 frontend tests, 389 isolation checks and the frontend build passed. DeepSeek Flash matched 6/8 in chronological order and 5/8 reversed against 4/8 for the previous-round rule. All 16 choices were valid, using 13,690 input and 1,282 output tokens with zero corrections. Answer quality remains unmeasured by this pilot.
+
+### 2026-12-30 · 02.11.3 Discussion state
+
+- **Evidence** — In a [scripted three-round debate](tests/mas/test_discussion_runtime.py), both opening questions were answered in round 2. In round 3 one questioner accepted an answer and the other challenged a premise. Response coverage alone gave both questions the same label.
+- **Previous plan and decision** — Preserve the coverage field from 02.11.1.5 and explicit references from 02.11.2. Split 02.11.3 into reader-specific public state, explicit acceptance and inspection. [Rebuild the state](src/symposion/mas/memory/discussion.py) from committed publications. Track clarification children independently and group outstanding objections by linked references. Let only the questioner choose `accept_answer` in the existing act selection step. A later objection can revoke that acceptance.
+- **Affected features** — 02.11.3.1–3 feed the target and dialogue act selectors and expose [source links in Shared memory](docs/guides/user-guide.md#shared-memory). Window and Recall retain the original question for acceptance. The checkpoint format and 02.3.5 stopping policy stay unchanged. 02.11.5 will assess whether the model accepts sufficient answers and whether linked objections concern the same issue.
+- **Verification criteria and results** — [Projection tests](tests/mas/memory/test_discussion.py) checked visibility, invalid acceptance, clarification, withdrawals and challenges across rounds. Offline regression covered rollback, SQLite resume, transcript replay and frozen evaluation inputs. In the browser, both questions showed **Answered · Open** through round 2 and diverged to **Resolved** and **Disputed** through round 3. Review and objection links opened the corresponding arguments. All 509 Python tests, 31 frontend tests, 389 memory isolation checks and the frontend build passed. No live model calls were made.
+
+### 2026-12-30 · 02.11.4 Act-aware response generation
+
+- **Evidence** — A speaker asking what “pain” meant had to search, read and cite a passage before asking. A short clarification also breaks the assumption in 02.7.5.3 that the immediately preceding contribution always supplies citations.
+- **Previous plan and decision** — Split 02.11.4 into evidence policy, response generation and replay checks. The [policy](docs/architecture/multi-agent.md#which-replies-need-a-new-reading) lets clarification, requests for evidence, deferral and acceptance use only the exchange. A public belief change always requires a cited argument. The runtime binds the selected reference and turns the short fields into a small graph. New launches save this policy. Older sessions keep their original rules.
+- **Affected features** — 02.11.4.1–3 preserve question links, target selection and discussion state from 02.11.1–3. The [frozen evaluation](docs/research/evaluation.md#fixed-debate-prefix-and-memory-ablation) uses no passages for short replies and the speaker's latest cited contribution for substantive responses. The 02.7.5.4 judge skips groundedness for short replies. Carry semantic checks and live cost comparisons into 02.11.5.
+- **Verification criteria and results** — [Generation tests](tests/mas/communication/test_act_responses.py) cover routing, correction and rejection of unsupported IDs. [Mixed rounds](tests/mas/test_discussion_runtime.py) survived SQLite resume and all six frozen variants across Full, Window and Recall. Rebuilding 12 older requests reproduced the original manifest. The browser showed opening citations and expandable peer points. With four scripted clarifications, the same three-round fixture used 24 mock calls versus 32 under the old rules. All 517 Python tests, 31 frontend tests, 389 memory isolation checks and the frontend build passed. Live costs and semantic effects remain unmeasured.

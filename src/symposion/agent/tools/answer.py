@@ -1,13 +1,10 @@
 """Submit a prose answer supported by passages read this turn."""
 
-import re
-
+from symposion.domain.argument import PASSAGE_ID
 from symposion.domain.turn import Answer
 from symposion.models.tool_schema import tool
 
 from .registry import InvalidAnswer, ToolSpec
-
-PASSAGE_ID = re.compile(r"(?<![a-zA-Z0-9_])[a-z][a-z0-9_]*_(?:s|p)\d+(?:_[a-z0-9]+)*(?![a-zA-Z0-9_])")
 
 
 def _prose_fields():

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, CornerUpLeft } from 'lucide-react'
 import type { Debate, ClaimLocation } from '../shared/model'
 import { request } from '../shared/api'
-import { title } from '../shared/labels'
+import { nodeLabel, title } from '../shared/labels'
 import { locateClaim } from '../memory/sources'
 import { supportRows, type Argument } from './argumentGraph'
 import { Passages, type Trace } from '../shared/Passages'
@@ -26,7 +26,7 @@ function Graph({ graph, path, focus, choose }: {
   const questions = graph.nodes.filter(n => n.role === 'question')
   function chip(n: Argument['nodes'][number]) {
     return <button key={n.id} aria-pressed={selected === n.id} onClick={() => choose(n.id)} title={n.text}>
-      <b>{n.id}</b>{title(n.role)}
+      <b>{n.id}</b>{nodeLabel(n)}
     </button>
   }
   return <>
@@ -45,7 +45,7 @@ function Graph({ graph, path, focus, choose }: {
       {!!questions.length && <div className="questions">{questions.map(chip)}</div>}
     </div>
     <div className="claim" key={selected}>
-      <h4>{selected} · {node ? title(node.role) + ' · ' + title(node.basis) : 'Inference · Warrant'}</h4>
+      <h4>{selected} · {node ? nodeLabel(node) + ' · ' + title(node.basis) : 'Inference · Warrant'}</h4>
       <p>{node?.text ?? step?.warrant}</p>
       {node && <Passages ids={node.citations} trace={trace} failed={failed}/>}
     </div>

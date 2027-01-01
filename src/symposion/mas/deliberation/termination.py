@@ -4,6 +4,7 @@ import json
 from dataclasses import asdict, dataclass, replace
 from http.client import HTTPException
 
+from symposion.domain.argument import AddressedQuestion
 from symposion.models.tool_schema import tool
 from symposion.instrumentation import Meter
 from symposion.mas.deliberation.private_call import decode_call
@@ -24,13 +25,15 @@ changed conclusion, new_evidence only for fresh support, counterexample for a ne
 challenge (even in a question), new_premise for a new reason. Use uncertain if unclear.
 Describe the relation independently. Agreement requires the same conclusion under the
 same conditions. Stable disagreement requires mutual understanding. Stalled means
-repetition. Use shared_ambiguity only when both speakers explicitly ask the user to
+repetition. Neither an answer act nor the absence of a follow-up question proves
+agreement or resolution. Explain the relationship in reason. Never decide who wins.
+Give one focused question_for_user for stable disagreement or stagnation.
+Use an empty question_for_user for open or agreement."""
+SHARED_AMBIGUITY = """Use shared_ambiguity only when both speakers explicitly ask the user to
 resolve the SAME blocking condition. Related questions about different concepts are open.
 For shared_ambiguity cite both current question nodes and earlier questions asking
 the same thing in question_refs. Link to the previous round only for the same ambiguity.
-Otherwise return empty question_refs. Give one focused question_for_user for shared
-ambiguity, stable disagreement or stagnation. Otherwise an empty string is allowed.
-Explain the relationship in reason. Never decide who wins."""
+Give one focused question_for_user for shared ambiguity. Otherwise return empty question_refs."""
 
 
 @dataclass(frozen=True)
@@ -105,6 +108,22 @@ def _strings(values, key):
     return tuple(values)
 
 
+def _user_questions(message):
+    """Keep historical questions eligible under their original progress rules."""
+    return tuple(q for q in message.argument.questions
+                 if not isinstance(q, AddressedQuestion) or q.addressed_to == "user")
+
+
+def _user_question_groups(messages):
+    """Group user prompts by the evidence required to establish shared ambiguity."""
+    current_round = messages[-1].round_id
+    earlier = [f"{m.id}/{q.id}" for m in messages if m.round_id < current_round
+               for q in _user_questions(m)]
+    current = [(m.id, [f"{m.id}/{q.id}" for q in _user_questions(m)])
+               for m in messages if m.round_id == current_round]
+    return earlier, current
+
+
 def _parse(data, messages, *, recorded=False):
     if not isinstance(data, dict):
         raise ValueError("Invalid progress fields")
@@ -143,7 +162,7 @@ def _parse(data, messages, *, recorded=False):
         if set(refs) - current_refs:
             raise ValueError(f"Invalid current change references: {sorted(set(refs) - current_refs)}")
         questions = _strings(data["question_refs"], "question_refs")
-        known_questions = {f"{m.id}/{q.id}" for m in messages for q in m.argument.questions}
+        known_questions = {f"{m.id}/{q.id}" for m in messages for q in _user_questions(m)}
         if set(questions) - known_questions:
             raise ValueError(f"Invalid question references: {sorted(set(questions) - known_questions)}")
         if questions and relation != "shared_ambiguity":
@@ -169,12 +188,10 @@ def _parse(data, messages, *, recorded=False):
     if result.status == "needs_user_input":
         if result.schema_version == 2:
             refs = set(result.question_refs)
-        for message in current:
-            options = [f"{message.id}/{q.id}" for q in message.argument.questions]
+        earlier, current_questions = _user_question_groups(messages)
+        for message_id, options in current_questions:
             if refs.isdisjoint(options):
-                raise ValueError(f"Missing question reference for {message.id}, expected one of {options}")
-        earlier = [f"{m.id}/{q.id}" for m in messages if m.round_id < messages[-1].round_id
-                   for q in m.argument.questions]
+                raise ValueError(f"Missing question reference for {message_id}, expected one of {options}")
         if refs.isdisjoint(earlier):
             raise ValueError(f"Missing earlier question reference, expected one of {earlier}")
     if result.schema_version == 2 and (result.has_progress or result.uncertain):
@@ -186,20 +203,30 @@ def assess_progress(client, question, messages, previous, *, trace=False):
     strings = {"type": "array", "items": {"type": "string"}}
     current_refs = [f"{m.id}/{n.id}" for m in messages if m.round_id == messages[-1].round_id
                     for n in (*m.argument.nodes, *m.argument.inferences)]
-    questions = [f"{m.id}/{q.id}" for m in messages for q in m.argument.questions]
+    earlier, current = _user_question_groups(messages)
+    relations = list(RELATIONS)
+    if earlier and all(group for _, group in current):
+        questions = earlier + [ref for _, group in current for ref in group]
+        question_refs = {"type": "array", "items": {"type": "string", "enum": questions}}
+        instructions = INSTRUCTIONS + "\n" + SHARED_AMBIGUITY
+    else:
+        questions = []
+        relations.remove("shared_ambiguity")
+        question_refs = dict(strings, maxItems=0, description="Use [] in this round.")
+        instructions = INSTRUCTIONS + "\nReturn [] for question_refs. Use open for unresolved ambiguity."
     change = {
         "kind": {"type": "string", "enum": list(KINDS)},
         "ref": {"type": "string", "enum": current_refs, "description": "Current message/node or message/inference ID."},
         "summary": {"type": "string"},
     }
     schema = tool("assess_progress", "Assess progress using public graph references.", {
-        "relation": {"type": "string", "enum": list(RELATIONS)},
+        "relation": {"type": "string", "enum": relations},
         "reason": {"type": "string"},
         "changes": {"type": "array", "items": {
             "type": "object", "properties": change, "required": list(change),
             "additionalProperties": False}},
         "unresolved_issues": strings,
-        "question_refs": {"type": "array", "items": {"type": "string", "enum": questions}},
+        "question_refs": question_refs,
         "question_for_user": {"type": "string"},
     })
     public = [dict(id=m.id, round=m.round_id, sender=m.sender_id, act=m.act,
@@ -212,7 +239,7 @@ def assess_progress(client, question, messages, previous, *, trace=False):
     payload = dict(question=question, messages=public, question_refs=questions, previous=prior)
     request = dict(model=client.model, tools=[schema], tool_choice="required",
                    parallel_tool_calls=False, messages=[
-                       dict(role="system", content=INSTRUCTIONS + " Use references like 2-epictetus/q1."),
+                       dict(role="system", content=instructions),
                        dict(role="user", content=json.dumps(payload, ensure_ascii=False))])
     if trace:
         print(json.dumps(client.prepare(request), ensure_ascii=False, indent=2))
@@ -237,7 +264,7 @@ class TerminationPolicy:
         round_id = messages[-1].round_id
         if round_id >= self.max_rounds:
             question_node = next((q for m in reversed(messages) if m.round_id == round_id
-                                  for q in m.argument.questions), None)
+                                  for q in _user_questions(m)), None)
             return RoundDecision("max_rounds", question_for_user=question_node.text if question_node else None)
         if round_id < self.min_rounds:
             return RoundDecision(None)
@@ -266,7 +293,7 @@ class TerminationPolicy:
             if result.status == "needs_user_input":
                 prior_questions = {f"{m.id}/{q.id}" for m in messages
                                    if m.round_id == messages[-1].round_id - 1
-                                   for q in m.argument.questions}
+                                   for q in _user_questions(m)}
                 shared = prior_questions.intersection(
                     previous.question_refs or previous.supporting_refs,
                     result.question_refs or result.supporting_refs)

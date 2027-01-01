@@ -34,6 +34,8 @@ class StructuredAnswer(Answer):
         if not isinstance(self.target_refs, (tuple, list)):
             raise ValueError("Expected a list for target_refs")
         refs = tuple(self.target_refs)
+        if self.argument.dialogue_only and len(refs) != 1:
+            raise ValueError("A dialogue reply requires one peer focus")
         if any(not is_argument_id(ref) for ref in refs):
             raise ValueError("Invalid target reference")
         if len(set(refs)) != len(refs):

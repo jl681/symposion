@@ -1,5 +1,37 @@
 # Deferred work
 
+## 02.11 · Dialogue & Interaction Refinement
+
+Follow the [plan](plan.md#0211--dialogue--interaction-refinement) and [decision record](plan.md#2026-12-30--0211-dialogue-and-interaction-refinement). Track explicit replies before adding more speakers.
+
+- [x] **02.11.1 · Question & Response Tracking**
+  - [x] **02.11.1.1 · Question Representation** — [Verified offline](plan.md#2026-12-30--021111-question-representation) per-question addresses, delivery, user clarification, display, repair and recovery. Historical questions remain unlabelled.
+  - [x] **02.11.1.2 · Question-aware Peer Understanding** — [Verified offline](plan.md#2026-12-30--021112-question-aware-peer-understanding) eligible question selection, response correction, private memory, resume and evaluation replay.
+  - [x] **02.11.1.3 · Question-aware Dialogue Act** — [Verified offline](plan.md#2026-12-30--021113-question-aware-dialogue-act) direct answers, clarification addressed to the questioner, deferral, corrections and progress checks without follow-ups.
+  - [x] **02.11.1.4 · Question Response Tracking** — [Verified offline](plan.md#2026-12-30--021114-question-response-tracking) reader-specific links, multiple replies, follow-ups, rollback and reconstruction from committed publications.
+  - [x] **02.11.1.5 · Question State & Validation** — [Verified offline](plan.md#2026-12-30--021115-question-state-and-validation) per-reader and per-round status, source links, distinct same-wording questions, rollback, recovery and historical replay.
+- [x] **02.11.2 · Explicit Target Selection** — Choose a delivered message by ID and evaluate relevance separately from eligibility.
+  - [x] **02.11.2.1 · Target Representation & Eligibility** — [Verified offline](plan.md#2026-12-30--021121-target-representation-and-eligibility) delivered candidates, reader-specific question status, explicit ID resolution, rollback and restart.
+  - [x] **02.11.2.2 · LLM-based Target Selection** — [Verified offline](plan.md#2026-12-30--021122-llm-based-target-selection) candidate selection, private reasons, zero-call shortcuts, one correction, separate usage and the handoff to Peer Understanding.
+  - [x] **02.11.2.3 · Target-aware Runtime & Memory** — [Verified offline](plan.md#2026-12-30--021123-target-aware-runtime--memory) one target across private decisions, windowed recall, answer retries, public links, saved debates and frozen evaluation requests.
+  - [x] **02.11.2.4 · Persistence & Inspector** — [Verified offline](plan.md#2026-12-30--021124-persistence--inspector) private choices, call-free resume, legacy links, rejection of mismatched targets and Inspector navigation with restricted reasons.
+  - [x] **02.11.2.5 · Validation & Regression** — [Verified](plan.md#2026-12-30--021125-validation--regression) rollback, resume, repeated local IDs, historical fingerprints and [16 live choices](docs/research/evaluation.md#message-selection-pilot). Normal order matched 6/8 versus 4/8 for previous-round routing.
+- [x] **02.11.3 · Discussion State** — [Verified offline](plan.md#2026-12-30--02113-discussion-state) using a three-round exchange with one accepted and one challenged answer.
+  - [x] **02.11.3.1 · Public discussion state** — Separate response coverage, clarification, resolution and repeated challenges.
+  - [x] **02.11.3.2 · Answer acceptance** — Require the original questioner's [explicit acceptance](docs/architecture/multi-agent.md#when-is-a-question-resolved) and retain evidence for later objections.
+  - [x] **02.11.3.3 · Inspection & regression** — Check reader-specific evidence, rollback, resume, replay and source navigation.
+- [x] **02.11.4 · Act-aware Response Generation** — [Verified offline](plan.md#2026-12-30--02114-act-aware-response-generation) with short and cited replies in the same round.
+  - [x] **02.11.4.1 · Evidence policy** — Keep corpus checks for substantive claims and changed beliefs.
+  - [x] **02.11.4.2 · Response generation** — Generate short conversational replies with an explicit reason and a fixed peer reference.
+  - [x] **02.11.4.3 · Replay & validation** — Verify mixed rounds, corrections, replay and evidence boundaries.
+- [ ] **02.11.5 · Dialogue Quality Regression** — Measure response and answer rates, repeated questions, relevance and token cost on matched openings.
+  - [ ] Compare short and cited replies by act on matched inputs. Check for unmarked source claims, unnecessary follow-ups, useful clarifications and changes in calls and tokens.
+  - [ ] Check whether an explicit acceptance is justified by the answer and whether linked objections concern the same substantive disagreement.
+  - [ ] Repeat T04 and T05 (both orders chose the later message) and T08 (orders disagreed). Vary recency, question status and presentation separately. Check whether the selected message improves the final response.
+  - [ ] Compare live `addressed_to` choices with the wording of each question. Check when a reader selects a relevant direct question, whether answers address it, whether clarification targets a real ambiguity and whether deferrals identify a specific gap.
+
+The [proposed expansion](plan.md#proposed-expansion-after-0211) covers 02.12 guest registration, 02.13 topics and participants, 02.14 group communication, 02.15 turn-taking and 02.16 autonomous termination. Social memory, synthesis, user participation and broader evaluation remain candidates.
+
 ## 02.10 · Architecture Consolidation
 
 Follow [one primary debate path](plan.md#0210--architecture-consolidation). Keep earlier experiments reproducible while new features target direct peer exchange.
@@ -171,6 +203,12 @@ Fresh runs stay isolated by default. Explicit resume restores committed state. S
   - [x] **02.7.5.4 · Memory-aware Blind Judge** — [Grade each answer](docs/research/evaluation.md#memory-aware-blind-judge) against the same authorized history. The first pilot graded 7 of 11 candidates. Separate current and source references in new requests and retain all attempts.
   - [x] **02.7.5.5 · Cost & Effectiveness Analysis** — [Analyze saved runs offline](docs/guides/cli-reference.md#debate-memory-costs). Pair grades with token usage and latency, count corrections and failures, and report judge attempts separately.
 
+### Deferred · Context Budget Manager
+
+- [ ] **Context Budget Manager** — [02.7.4.3](src/symposion/mas/memory/context_budget.py) limits recent rounds and optional memory characters. Full history and the public [progress assessment](src/symposion/mas/deliberation/termination.py) can still exceed a model's context window.
+  - [ ] Budget every model request by provider and model, including tools, evidence, corrections and an output reserve. Keep the selected target and required evidence intact.
+  - [ ] Trim optional history within the reader's permissions. Report what was omitted and fail clearly if required input alone exceeds the limit. Evaluate automatic windowing and recall separately from the existing fixed modes.
+  - [ ] Test long debates, oversized arguments and progress checks at the token boundary. Preserve reproducible memory comparisons and resume behavior.
 
 ### Deferred · MAS memory evaluation follow-ups
 

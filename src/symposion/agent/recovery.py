@@ -91,7 +91,7 @@ def _graph_feedback(exc, state, statement):
     return feedback
 
 
-def correction_request(request, exc, state, registry, *, debate_turn, policy, reading, revision,
+def correction_request(request, exc, state, registry, *, debate_turn, policy, reading, revision, decision,
                        on_correction):
     """Restrict the retry to answer and pair its schema with the matching decoder."""
     answer_tools = _answer_tools(request)
@@ -102,14 +102,18 @@ def correction_request(request, exc, state, registry, *, debate_turn, policy, re
         on_correction(str(exc))
     system, *context = request["messages"]
     decision_registry = registry
-    if not uses_structured_answer(registry):
+    if policy and policy.dialogue_only(decision, revision):
+        feedback = (f"\nPrevious dialogue reply rejected: {exc}. Retry once using the same short "
+                    "answer fields and peer focus. Do not submit a graph, IDs or citations.")
+    elif not uses_structured_answer(registry):
         feedback = _plain_feedback(exc, state, debate_turn, policy and policy.peers)
     else:
         statement = revision.statement if revision else ""
         if isinstance(exc, InvalidGraph) or statement:
             params = answer_tools[0]["function"]["parameters"]["properties"]
             decision_registry = single_step_answer(
-                registry, state, params["target_refs"], statement=statement)
+                registry, state, params["target_refs"], statement=statement,
+                nodes_schema=params["argument"]["properties"]["nodes"])
             spec = decision_registry.named("answer")
             answer_tools = [spec.schema(state)]
             system = dict(system, content=system["content"].replace(STRUCTURED_GUIDANCE, ""))
@@ -122,7 +126,7 @@ def correction_request(request, exc, state, registry, *, debate_turn, policy, re
                         "at least one inference concluding the thesis, and citations "
                         "from already read IDs. "
                         f"Allowed citation IDs: {json.dumps(sorted(state.read_ids))}.")
-        feedback += (policy.correction(reading) if policy else
+        feedback += (policy.correction(reading, decision) if policy else
                      " Use target_refs=[] without a peer message.")
     corrected = dict(request, tools=answer_tools, messages=[
         dict(system, content=system["content"] + feedback), *context])

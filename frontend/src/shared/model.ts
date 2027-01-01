@@ -15,6 +15,15 @@ export interface Session {
   created_at: string
 }
 
+export interface ArgumentNode {
+  id: string
+  role: string
+  basis: string
+  text: string
+  citations: string[]
+  addressed_to?: string
+}
+
 export interface Answer {
   agent_id: string
   interpretation: string
@@ -22,7 +31,7 @@ export interface Answer {
   clarification: string
   citations: string[]
   argument?: {
-    nodes: {id: string; role: string; basis: string; text: string; citations: string[]}[]
+    nodes: ArgumentNode[]
     inferences: {id: string; premises: string[]; conclusion: string; warrant: string}[]
   }
 }

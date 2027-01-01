@@ -17,6 +17,9 @@ def complete(request):
     functions = {tool["function"]["name"]: tool["function"]["parameters"]["properties"]
                  for tool in request["tools"]}
     context = json.loads(request["messages"][-1]["content"])
+    if "select_target" in functions:
+        return response("select_target", target_message_id=context["candidates"][-1]["message_id"],
+                        reason="Address the latest challenge.")
     if "read_peer" in functions:
         nodes = {node["id"]: node["text"] for node in context["argument"]["nodes"]}
         return response("read_peer", focus_ref="p1", thesis=nodes["t1"], reason=nodes["p1"],
@@ -42,7 +45,17 @@ def complete(request):
                         question_refs=[m["id"] + "/q1" for m in messages[-4:]
                                        if repeated and m["round"] > 1],
                         question_for_user="Does pain mean continuous pain?" if repeated else "")
-    if not context["searches"]:
+    if "point" in functions.get("answer", {}):
+        fields = functions["answer"]
+        args = dict(point="The peer makes a claim about pain.", response=CLAIM,
+                    reason="Continuous pain might change the conclusion.",
+                    endorse_response=context["round_id"] == 2)
+        if "question" in fields:
+            audience = fields["addressed_to"]["enum"]
+            args.update(question="Does pain mean continuous pain?",
+                        addressed_to="user" if "user" in audience else audience[0])
+        return response("answer", **args)
+    if "search" in functions and not context["searches"]:
         return response("search", query="pain")
     if not context["observations"]:
         return response("read", passage_id=context["searches"][0]["results"][0]["id"])
@@ -55,7 +68,13 @@ def complete(request):
     refs = (focus,) if context.get("inbox") else ()
     text = CLAIM if stage == "response" else f"Claim about {key}."
     endorse = stage == "response" and refs and context["round_id"] == 2
+    node = functions["answer"]["argument"]["properties"]["nodes"]["items"]
+    audience = node["properties"].get("addressed_to")
+    addressed_to = None
+    if audience:
+        addressed_to = "user" if stage == "response" else audience["enum"][1]
     return structured_call(text, key, refs, endorsed=("t1",) if endorse else (),
+                           addressed_to=addressed_to,
                            premise=context["observations"][0]["text"],
                            question=("Does pain mean continuous pain?" if stage == "response"
                                      else "Which premise needs support?"))
