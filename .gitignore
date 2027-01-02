@@ -10,6 +10,10 @@ __pycache__/
 *.log
 /runs/
 
+# Local project planning
+/plan.md
+/TODO.md
+
 # Keep teaching fixtures and book metadata under version control.
 /data/raw/
 /data/processed/

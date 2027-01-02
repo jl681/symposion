@@ -89,7 +89,7 @@ ID 只在单条消息内唯一。不同发言都可以有 `a1`，需要结合消
 | 为什么保留开放问题？ | [Conklin 与 Begeman 的 gIBIS](https://www.gerrystahl.net/teaching/winter12/Conklin_gIBIS.pdf) | 从问题、立场与论据的组织方式得到启发。question 记录未决争点，不参与支持推论。项目尚未建立跨轮次的议题网络。 |
 | LLM 如何参与维护论证？ | [GroundWork](https://arxiv.org/abs/2611.09840) | 参考类型化论证图与可检查的编辑操作。该研究关注人机协作，不能据此断定这种表示能提高双 Agent 辩论质量。 |
 
-这几项是[项目调研记录](../../plan.md)中的设计参考。下面的约束由 Symposion 自行选择，也可以通过实验修改。
+这几项是[论证图设计](../research/argument-graphs.md)的理论参考。下面的约束由 Symposion 自行选择，也可以通过实验修改。
 
 ### 4. 为什么选择这一版实现？
 
@@ -205,7 +205,7 @@ The [builder](../../src/symposion/agent/tools/argument_draft.py) assigns node ID
 
 ### 边界
 
-离线测试验证的是结构合法性、渲染唯一来源、私有边界、修正路径与回放。它不能证明节点忠实表达了发言、角色和 warrant 合理、引文真的支持该节点，也不能证明同伴实际使用了节点 ID。这些语义忠实度和下游可用性评估仍见 [TODO](../../TODO.md)。
+离线测试验证的是结构合法性、渲染唯一来源、私有边界、修正路径与回放。它不能证明节点忠实表达了发言、角色和 warrant 合理、引文真的支持该节点，也不能证明同伴实际使用了节点 ID。语义忠实度和下游可用性需要单独评估。
 
 ### 跟着代码读
 

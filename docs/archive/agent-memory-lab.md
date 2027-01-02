@@ -55,7 +55,7 @@ Open `docs/README.md` in **agent-memory-lab** for the runnable Phase 01 lessons.
 | 01.4.5 · Decide when to recall | 21–28 | Test scope, ranking and actual evidence use separately on R05 and R07. Investigate the optional encoder's macOS crash in isolation. |
 | 01.6 · Review | 29 and `single-agent-architecture.md` | Revisit the R07 comparison and the original pilot results |
 
-Symposion retains [turns and windows](../single-agent/conversation.md#history-window), [tool execution](../single-agent/tool-execution.md#tool-registry), [recovery](../single-agent/tool-execution.md#action-recovery), [task goals](../single-agent/tool-execution.md#task-intent) and the [MAS evaluation backlog](../../TODO.md#deferred--mas-memory-evaluation-follow-ups).
+Symposion retains [turns and windows](../single-agent/conversation.md#history-window), [tool execution](../single-agent/tool-execution.md#tool-registry), [recovery](../single-agent/tool-execution.md#action-recovery), [task goals](../single-agent/tool-execution.md#task-intent) and the [MAS memory evaluation](../research/evaluation.md#debate-memory-retrieval).
 
 ## Existing data and historical source
 

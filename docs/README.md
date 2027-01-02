@@ -25,7 +25,7 @@ symposion evaluate memory-isolation
 
 ## Symposion 学习笔记
 
-按主题阅读。合并后的章节在篇首列出原文件编号、课程编号和自测题，便于从 [项目计划](../plan.md) 找回旧课。使用 `--live` 前先看[模型配置](guides/configuration.md)。文中的 `runs/` 指本地实验产物，新检出的仓库不含这些结果。
+按主题阅读。合并后的章节在篇首列出原文件编号、课程编号和自测题，便于按编号找回旧课。使用 `--live` 前先看[模型配置](guides/configuration.md)。文中的 `runs/` 指本地实验产物，新检出的仓库不含这些结果。
 
 | 原篇 | 主题 | 读完可以解释什么？ |
 | --- | --- | --- |
@@ -73,5 +73,3 @@ New debates use Decentralized exchange. Each speaker opens independently, then r
 当前 Mill 聊天保留进程内历史。命名聊天、结构化摘录、E5 与路由实验在独立的 Agent Memory Lab 运行。先看[项目边界与命令](archive/agent-memory-lab.md)，再查[旧课与原文快照](archive/agent-memory-lab.md#phase-01-experiments)或[复盘 R07](archive/agent-memory-lab.md#r07-walkthrough)。Lab 的 24、26–28 另含聊天专用工具。
 
 谁决定何时检索？混合召回与混合访问有什么区别？[记忆检索调研](research/memory-retrieval.md)比较五种设计，当前辩论的实现见[读写与隔离](architecture/memory.md#remembering-a-debate)。
-
-[Roadmap](../plan.md) · [Deferred work](../TODO.md)

@@ -101,4 +101,3 @@ In an [archived Hybrid debate](docs/multi-agent/topologies.md#recorded-example-f
 - **Build on it** — [Execution walkthrough](docs/architecture/multi-agent.md) · [Repository map](docs/architecture/overview.md#repository-map) · [API and event streaming](docs/guides/api.md) · [Tests](tests/README.md)
 - **Study the experiments** — [Research design](docs/research/experiment-design.md#research-questions) · [Evaluation and replay](docs/research/evaluation.md) · [Learning notes in Chinese](docs/README.md#symposion-学习笔记)
 - **Study single-agent memory** — [Agent Memory Lab](docs/archive/agent-memory-lab.md) continues the named Mill chats and semantic recall experiments. Debate memory and replay stay in Symposion.
-- **Follow development** — [Roadmap](plan.md) · [Deferred work](TODO.md)

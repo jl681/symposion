@@ -13,7 +13,7 @@
 
 ## Topology pilot
 
-[项目计划](../../plan.md) · [同轮次对照](../multi-agent/topologies.md#hybrid-debate) · [最初的实验设想](experiment-design.md#original-proposal)
+[同轮次对照](../multi-agent/topologies.md#hybrid-debate) · [最初的实验设想](experiment-design.md#original-proposal)
 
 ### 一场实验里什么会变化
 
