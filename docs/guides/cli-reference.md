@@ -201,6 +201,23 @@ Adding `--live --output runs/dialogue-graphs-new` **incurs model charges**. The 
 
 Keep the manifest and records together. Each row in `per_attempt.jsonl` includes a context fingerprint, diagnostics, usage and the normalized public answer if valid. The runner omits rejected text and private deliberations. In `summary.json`, compare paired first-pass and final outcomes, recovery and token use by act, revision, evidence and source. No answer is published to a debate or graded.
 
+### Fixed revision comparison
+
+Preview the [revision experiment](../research/evaluation.md#belief-revision-decoupling) offline. Supply the same dataset, debate archive and local corpora used to build the graph comparison. The baseline directory must contain its manifest and the strict records for every proposed change, including failed answers.
+
+```bash
+symposion evaluate dialogue-revisions \
+  --dataset runs/dialogue-dataset-01 \
+  --run runs/dialogue-ablation-03 \
+  --baseline runs/dialogue-graphs-01
+```
+
+The preview verifies the requests and reports the eligible pairs, historical results and maximum new calls. Adding `--output` saves `preview.json` in a new directory.
+
+Adding `--live --output runs/dialogue-revisions-new` **incurs model charges** only for answers with a separate statement. The baseline model receives the visible history, speaker's own decisions and reconstructed passages. Each task allows one answer and at most one correction. Use `--workers` for 1–8 concurrent tasks. Add `--resume` with the same inputs and live directory to reuse saved successes and failures. The runner verifies all saved statements before requesting any missing answers. A complete run needs no provider on resume.
+
+Compare each pair in `per_attempt.jsonl`. A valid experimental answer has a [separate public statement](../architecture/multi-agent.md#can-a-revision-stand-outside-the-graph). In `summary.json`, `new_usage` covers the entire experimental arm across resumes and excludes historical controls. No judge runs and no debate state changes.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

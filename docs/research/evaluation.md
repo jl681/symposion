@@ -24,7 +24,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Compare matched debates, target choices and response modes | [ablation.py](../../src/symposion/evaluation/dialogue/ablation.py) | [`dialogue-ablation`](#matched-openings-and-controlled-ablation) |
 | Trace first failures, corrections and publication | [diagnostics.py](../../src/symposion/evaluation/dialogue/diagnostics.py) | [`dialogue-reliability`](#structured-response-reliability) |
 | Compare response contracts on the same openings | [regression.py](../../src/symposion/evaluation/dialogue/regression.py) | [`dialogue-reliability --baseline`](#matched-reliability-regression) |
-| Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph) |
+| Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph), [`dialogue-revisions`](#belief-revision-decoupling) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -222,6 +222,25 @@ Here `clarify` in `by_revision` means a proposed change to a belief. The dialogu
 **Where the attempts failed.** In the strict arm, 22 first errors concerned endorsements. Fourteen received decision-only patches and 13 recovered. The other eight also failed graph validation, so P0 reopened the draft and one recovered. In the relaxed arm, only two first errors concerned endorsements, yet 18 final failures fell into the graph category. Eight final failures were recorded as `other`. Rejected wording was discarded. The updated classifier recognizes a missing boolean on a public revision in future runs. The original eight labels remain unchanged.
 
 **Limits.** All five thesis-free moves passed, as did their strict counterparts. Of the eleven accepted relaxed cited answers, all eleven had at least one unknown decision and just one used an observation. The experiment varied these features together. It cannot identify the effect of any one rule. The tasks share histories and each format received only one initial sample per task. The eleven jointly valid pairs support a limited semantic comparison. Report the other 39 separately, and use additional controls to test whether a speaker responds to a changed premise. Neither valid IDs nor these pass rates establish substantive engagement or full-debate completion.
+
+### Belief revision decoupling
+
+**Decision.** Retain strict v5 in regular debates. The [separate statement](../architecture/multi-agent.md#can-a-revision-stand-outside-the-graph) passed three more tasks on the first attempt, but recovered five fewer on correction. It cost about 9% more tokens per accepted answer including failures.
+
+**Comparison.** On 2027-01-02 the [runner](../guides/cli-reference.md#fixed-revision-comparison) reused all 30 strict P1 records with a proposed public change, including failures. It generated only the separate arm in `runs/dialogue-revisions-01`. For each pair it verified the same speaker, history, focus, private decisions, question constraints, reconstructed passages, model and one-correction limit. Only the placement instructions and the claim's revision hint changed in the initial request.
+
+| DeepSeek Flash | First pass | Recovered on retry | Final | Calls | Total tokens | Tokens per valid answer |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Embedded in graph (reused) | 4/30 | 15/26 | 19/30 | 56 | 355,000 | 18,684 |
+| Attached by runtime (new) | 7/30 | 10/23 | 17/30 | 53 | 346,142 | 20,361 |
+
+Thirteen pairs passed both ways, six passed only with an embedded claim, four passed only with a separate statement and seven failed both ways. Both narrowings passed in both arms. For the 28 clarifications of a belief, the embedded arm passed 17 and the separate arm passed 15.
+
+**Failure analysis.** Three strict answers failed the final revision binding check. With separate publication one of those tasks passed and two failed endorsement checks. Across all 30 tasks the other final error counts changed from four to six for endorsements, two to four for graph schema and two to three for graph structure. A separate statement removes the placement check by construction. It leaves the speaker responsible for decisions and connected reasoning.
+
+**Publication checks.** All 17 accepted experimental answers carried the exact proposed statement with the correct author, operation, message and focus. None repeated the full sentence as a graph node. The 13 rejected attempts retained neither an answer nor a public statement. Offline replay reproduced all 30 pairs without another model call.
+
+**Limits.** The strict responses came from an earlier run. The tasks share three topics and six opening pairs, use reconstructed readings and include only two narrowings. This small comparison does not isolate sampling variation or establish a general effect. No semantic judge ran. P2 should examine whether each argument addresses the peer and justifies the change with its conditions intact. Report the 17 pairs missing one or both answers separately from the 13 available for paired grading.
 
 ## Message selection pilot
 
