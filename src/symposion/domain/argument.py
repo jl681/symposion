@@ -23,6 +23,12 @@ class NodeRole(str, Enum):
     PREMISE = "premise"
     ASSUMPTION = "assumption"
     QUESTION = "question"
+    OBSERVATION = "observation"
+    MOVE = "move"
+
+
+# Published v1 arguments keep their original vocabulary.
+ARGUMENT_ROLES = (NodeRole.THESIS, NodeRole.PREMISE, NodeRole.ASSUMPTION, NodeRole.QUESTION)
 
 
 class ArgumentBasis(str, Enum):
@@ -197,6 +203,8 @@ class Argument:
         object.__setattr__(self, "inferences", inferences)
         if not nodes:
             raise ValueError("Argument requires at least one node")
+        if any(n.role not in ARGUMENT_ROLES for n in nodes):
+            raise ValueError("Invalid node role for a strict argument")
         if not inferences:
             raise ValueError("Argument requires at least one inference")
         ids = [node.id for node in nodes] + [inference.id for inference in inferences]
@@ -290,7 +298,12 @@ class Argument:
 
     @property
     def thesis(self):
-        return next(node for node in self.nodes if node.role is NodeRole.THESIS)
+        return next((node for node in self.nodes if node.role is NodeRole.THESIS), None)
+
+    @property
+    def main_point(self):
+        """Use the public move itself when a conversational reply has no thesis."""
+        return self.thesis or self.nodes[0]
 
     @property
     def questions(self):

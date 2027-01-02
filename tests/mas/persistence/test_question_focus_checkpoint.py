@@ -15,7 +15,9 @@ from symposion.mas.persistence.restoration import private_history, private_snaps
 from symposion.mas.persistence.storage import DebateStore, StoredParticipant
 from symposion.mas.runner import run_configured
 from symposion.mas.runtime import OrchestrationRuntime
+from tests.fixtures.debates import summary
 from tests.fixtures.questions import focus_question, revisit_opening
+from tests.fixtures.response_failures import REVISION, scripted_response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
 
 
@@ -45,6 +47,109 @@ class QuestionFocusCheckpointTests(StructuredExchangeTestCase):
             QUESTION, self.roster, self.client, topology=self.config.topology, structured=True,
             exchange_options=options, context_budget=self.config.context_budget,
             checkpoint=RoundCheckpoint(self.store, "pain"), resume=resume)
+
+    def test_first_pass_binding_commits_and_restores_the_resolved_public_claim(self):
+        self.client.complete.side_effect = scripted_response(self.keys[0])
+        events = self.debate()
+        self.assertEqual(len(events), 6)
+        event = events[2]
+        self.assertTrue(event.result.metrics["first_pass_valid"])
+        self.assertEqual(event.result.metrics["correction_count"], 0)
+        self.assertEqual((event.message.target_message_id, event.message.target_refs), ("1-epicurus", ("p1",)))
+        self.assertEqual(event.message.endorsed_refs, ("t1",))
+        self.assertEqual(event.message.argument.thesis.text, REVISION)
+        self.assertNotIn("$revision", event.message.body)
+        self.assertNotIn(event.result.revision.reason, event.message.body)
+        changed, = event.beliefs_after
+        self.assertEqual((changed.claim, changed.source_message, changed.source_ref),
+                         (REVISION, event.message.id, "t1"))
+        self.client.complete.reset_mock()
+        self.assertEqual(self.debate(resume=True), events)
+        self.client.complete.assert_not_called()
+
+    def test_targeted_support_repair_commits_once_and_resumes_without_another_call(self):
+        self.client.complete.side_effect = scripted_response(self.keys[0], "graph")
+        events = self.debate()
+        self.assertEqual(len(events), 6)
+        event = events[2]
+        metrics = event.result.metrics
+        self.assertEqual((metrics["correction_count"], metrics["correction_scope"]), (1, "support"))
+        self.assertEqual(metrics["actions"], ["search", "read", "answer"])
+        self.assertEqual((metrics["first_pass_valid"], metrics["recovered"]), (False, True))
+        self.assertEqual(event.message.endorsed_refs, ("t1",))
+        self.assertEqual(event.message.argument.inferences[0].premises, ("p1",))
+        changed, = event.beliefs_after
+        self.assertEqual((changed.claim, changed.source_message, changed.source_ref),
+                         (REVISION, event.message.id, "t1"))
+        self.client.complete.reset_mock()
+        self.assertEqual(self.debate(resume=True), events)
+        self.client.complete.assert_not_called()
+
+    def test_batch_endorsement_repair_publishes_only_the_confirmed_claim_and_resumes(self):
+        self.client.complete.side_effect = scripted_response(self.keys[0], "missing_endorsements")
+        events = self.debate()
+        event = events[2]
+        self.assertEqual(event.result.metrics["correction_scope"], "endorsements")
+        self.assertEqual(event.result.metrics["correction_count"], 1)
+        self.assertEqual(event.message.endorsed_refs, ("t1",))
+        self.assertEqual(event.message.target_refs, ("p1",))
+        changed, = event.beliefs_after
+        self.assertEqual((changed.claim, changed.source_ref), (REVISION, "t1"))
+        self.client.complete.reset_mock()
+        self.assertEqual(self.debate(resume=True), events)
+        self.client.complete.assert_not_called()
+
+    def test_retrieval_recovery_and_support_repair_publish_one_revision_and_resume(self):
+        self.client.complete.side_effect = scripted_response(self.keys[0], "repeated_read", "repair_support")
+        observed = []
+        events = self.debate(on_event=observed.append)
+        event = events[2]
+        self.assertEqual(event.result.metrics["retrieval_recovery"], "repeated_read")
+        self.assertEqual(event.result.metrics["correction_scope"], "support")
+        self.assertEqual(event.message.argument.thesis.text, REVISION)
+        changed, = event.beliefs_after
+        self.assertEqual((changed.claim, changed.source_message), (REVISION, event.message.id))
+        turn = [e for e in observed if e.round_id == 2 and e.agent_id == "epictetus"]
+        self.assertEqual([e.code for e in turn if e.event == "decision.rejected"],
+                         ["repeated_search", "repeated_read"])
+        self.assertEqual(sum(e.event == "answer.retry" for e in turn), 1)
+        self.assertEqual([e.tool for e in turn if e.event == "tool.started"], ["search", "read", "answer"])
+        self.client.complete.reset_mock()
+        self.assertEqual(self.debate(resume=True), events)
+        self.client.complete.assert_not_called()
+
+    def test_peer_and_restored_belief_can_reference_a_generated_intermediate_id(self):
+        respond = scripted_response(self.keys[0])
+
+        def intermediate(request):
+            context = json.loads(request["messages"][-1]["content"])
+            if context.get("message_id") == "2-epictetus" and "argument" in context:
+                graph = context["argument"]
+                self.assertEqual([s["id"] for s in graph["inferences"]], ["i1", "i2"])
+                self.assertNotIn("support", graph["nodes"][0])
+                return summary("p2")
+            raw = respond(request)
+            call = raw["choices"][0]["message"]["tool_calls"][0]["function"]
+            if call["name"] == "answer" and context.get("belief_revision", {}).get("statement") == REVISION:
+                args = json.loads(call["arguments"])
+                claim = args["draft"][1]
+                claim["role"] = "premise"
+                args["draft"].insert(2, dict(claim, role="thesis", endorse=False, text="The conclusion is conditional.",
+                                             support=[dict(premises=[2], warrant="Choice must remain possible.")]))
+                call["arguments"] = json.dumps(args)
+            return raw
+
+        self.client.complete.side_effect = intermediate
+        events = self.debate()
+        self.assertEqual(len(events), 6)
+        self.assertEqual(events[2].message.endorsed_refs, ("p2",))
+        self.assertEqual(events[2].beliefs_after[0].source_ref, "p2")
+        self.assertEqual(events[2].beliefs_after[0].claim, REVISION)
+        self.assertEqual(events[5].message.target_message_id, "2-epictetus")
+        self.assertEqual(events[5].message.target_refs, ("p2",))
+        self.client.complete.reset_mock()
+        self.assertEqual(self.debate(resume=True), events)
+        self.client.complete.assert_not_called()
 
     def test_failed_partner_excludes_both_a_staged_reply_and_a_private_decision(self):
         runtime = self.runtime(explicit=True)

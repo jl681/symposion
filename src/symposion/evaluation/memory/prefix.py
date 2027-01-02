@@ -39,8 +39,9 @@ class Prefix:
 
     def snapshot(self):
         data = asdict(self)
-        if not self.context.act_responses:
-            del data["context"]["act_responses"]
+        for flag in ("relaxed_graph", "separate_revision", "act_responses"):
+            if not data["context"][flag]:
+                del data["context"][flag]
         if self.context.accepted_question is None:
             del data["context"]["accepted_question"]
         if self.context.target_message_id is None:

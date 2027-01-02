@@ -73,7 +73,7 @@ def target_candidates(access: MemoryAccess, reader: str) -> tuple[TargetCandidat
                                                 q.resolution, q.clarifies))
         disputes = [d for d in state.disagreements if d.focus.message_id == message.id]
         candidates.append(TargetCandidate(
-            message.id, message.sender_id, message.round_id, graph.thesis.text, tuple(questions),
+            message.id, message.sender_id, message.round_id, graph.main_point.text, tuple(questions),
             message.act, message.target_message_id, message.target_refs,
             tuple(d.focus.ref_id for d in disputes),
             tuple(d.focus.ref_id for d in disputes if d.persistent)))
@@ -119,7 +119,7 @@ def _selection_context(question, access, reader, candidates):
                 del q["clarifies"]
         summaries.append(item)
     return dict(question=question, reader_id=reader, round_id=access.next_round,
-                own_latest_thesis=own[-1].argument.thesis.text if own else None,
+                own_latest_thesis=own[-1].argument.main_point.text if own else None,
                 own_replies=replies, candidates=summaries)
 
 

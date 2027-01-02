@@ -89,7 +89,7 @@ def _query(context: AgentContext, reading: PeerReading | None) -> RetrievalQuery
         reading.check(context.agent_id, target)
     if graph is None:
         return RetrievalQuery(question, stage, target.id, focus_text=target.body)
-    ref = reading.focus_ref if reading is not None else graph.thesis.id
+    ref = reading.focus_ref if reading is not None else graph.main_point.id
     nodes = {node.id: node.text for node in graph.nodes}
     if ref in nodes:
         text = nodes[ref]

@@ -8,6 +8,9 @@ def display(answer, profile=MILL_PROFILE):
     if isinstance(answer, StructuredAnswer):
         if answer.argument.dialogue_only:
             graph = answer.argument
+            if graph.thesis is None:
+                print(f"\n{profile.name} > {graph.render()}\n")
+                return
             print(f"\n{profile.name} > {graph.thesis.text}\n{graph.inferences[0].warrant}")
             for q in graph.questions:
                 print(f"Question for {q.addressed_to} > {q.text}")

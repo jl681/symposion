@@ -1,11 +1,9 @@
-import json
-
 from symposion.domain.argument import Argument
 from symposion.mas.communication.context import AgentContext
 from symposion.mas.communication.messages import DebateMessage
 from symposion.mas.runtime import prepare_agents, run_stage
 from tests.fixtures.arguments import graph
-from tests.fixtures.debates import choose, structured_call, structured_turn, summary
+from tests.fixtures.debates import choose, draft_args, structured_turn, summary
 from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
 
@@ -20,8 +18,8 @@ def opening(audience):
 
 class QuestionActTests(StructuredExchangeTestCase):
     def _answer(self, audience=None, *, ref="x7"):
-        return structured_call("Pain can outweigh pleasure.", self.keys[1], (ref,),
-                               include_question=audience is not None, addressed_to=audience)
+        return response("answer", **draft_args("Pain can outweigh pleasure.", self.keys[1], (ref,),
+                                               include_question=audience is not None, addressed_to=audience))
 
     def _respond(self, acts, *answers, ref="x7", audience="epicurus"):
         _, (agent, actions) = prepare_agents("Pain?", self.roster, self.client, structured=True)
@@ -74,27 +72,28 @@ class QuestionActTests(StructuredExchangeTestCase):
             "agree", "object", "clarify", "distinguish", "request_evidence", "concede", "revise"])
 
     def test_clarification_must_ask_the_original_speaker(self):
+        def repair(audience):
+            return response("answer", questions=draft_args("Pain?", self.keys[1], addressed_to=audience)["questions"])
+
         for audience in (None, "all", "user"):
             with self.subTest(audience=audience):
-                result = self._respond(["clarify"], self._answer(audience), self._answer("epictetus"))
+                result = self._respond(["clarify"], self._answer(audience), repair("epictetus"))
                 self.assertIsNone(result.error)
                 self.assertEqual(result.metrics["correction_count"], 1)
                 self.assertEqual(result.metrics["dialogue_act"]["llm_calls"], 1)
                 self.assertEqual(result.answer.argument.questions[0].addressed_to, "epictetus")
                 retry = self._requests()[-1]
+                self.assertEqual(retry["tools"][0]["function"]["parameters"]["required"], ["questions"])
                 self.assertIn('addressed_to="epictetus"', retry["messages"][0]["content"])
-        failed = self._respond(["clarify"], self._answer("user"), self._answer("all"))
+        failed = self._respond(["clarify"], self._answer("user"), repair("all"))
         self.assertIsNone(failed.answer)
         self.assertIn("original questioner", failed.error)
 
-    def test_both_repair_formats_preserve_the_act_and_optional_follow_up(self):
+    def test_draft_repairs_preserve_the_act_and_optional_follow_up(self):
         wrong_ref = self._answer(ref="p1")
-        wrong_graph = response("answer", argument=dict(nodes=[], inferences=[]), target_refs=["x7"])
-        args = json.loads(self._answer()["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"])
-        repair = response("answer", nodes=args["argument"]["nodes"], warrant="Joint support",
-                          target_refs=["x7"], endorsed_refs=[])
-        for act, invalid, fixed in (("answer_question", wrong_ref, self._answer()),
-                                    ("defer", wrong_graph, repair)):
+        wrong_graph = response("answer", draft=[], target_refs=["x7"], questions=[])
+        repair = response("answer", draft=draft_args("Pain can outweigh pleasure.", self.keys[1])["draft"])
+        for act, invalid, fixed in (("answer_question", wrong_ref, self._answer()), ("defer", wrong_graph, repair)):
             with self.subTest(act=act):
                 result = self._respond([act], invalid, fixed)
                 self.assertIsNone(result.error)
@@ -104,7 +103,14 @@ class QuestionActTests(StructuredExchangeTestCase):
                 self.assertEqual(result.metrics["dialogue_act"]["llm_calls"], 1)
                 retry = self._requests()[-1]
                 fields = retry["tools"][0]["function"]["parameters"]["properties"]
-                self.assertEqual(fields["target_refs"]["items"]["enum"], ["x7"])
-                self.assertEqual("warrant" in fields, act == "defer")
+                self.assertNotIn("target_refs", fields)
+                self.assertNotIn("target_refs", retry["messages"][0]["content"])
+                if act == "defer":
+                    self.assertEqual(set(fields), {"draft"})
+                    self.assertEqual(result.metrics["correction_scope"], "draft")
+                else:
+                    self.assertEqual(set(fields), {"draft", "questions"})
+                    self.assertNotIn("minItems", fields["questions"])
+                    self.assertEqual(result.metrics["correction_scope"], "full")
                 self.assertNotIn("Include at least one question", retry["messages"][0]["content"])
                 self.assertIn("follow-up question is optional", retry["messages"][0]["content"])

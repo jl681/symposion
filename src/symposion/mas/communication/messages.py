@@ -8,6 +8,7 @@ from symposion.mas.deliberation.acts import (
     DialogueAct, validate_dialogue_act, validate_dialogue_reply, validate_question_reply,
 )
 from symposion.domain.argument import AddressedQuestion, Argument, NodeRole, is_argument_id
+from symposion.domain.response_graph import CitedResponse
 
 
 class MessageKind(str, Enum):
@@ -26,6 +27,7 @@ def supporting_claims(argument: Argument):
 def allowed_target_refs(argument: Argument, *, reader_id: str | None = None) -> set[str]:
     """Return graph-local targets. Questions require a known peer reader."""
     refs = supporting_claims(argument) | {step.id for step in argument.inferences}
+    refs.update(n.id for n in argument.nodes if n.role in (NodeRole.OBSERVATION, NodeRole.MOVE))
     if reader_id and reader_id not in {"user", "all", "chair"}:
         refs.update(q.id for q in argument.questions
                     if isinstance(q, AddressedQuestion) and q.addressed_to in (reader_id, "all"))
@@ -158,6 +160,8 @@ class DebateMessage(MessageEnvelope):
                 not isinstance(self.target_message_id, str) or not self.target_message_id.strip()):
             raise ValueError("A response must target an earlier message")
         if self.argument is not None:
+            if isinstance(self.argument, CitedResponse) and self.kind is not MessageKind.RESPONSE:
+                raise ValueError("An experimental cited response requires a dialogue act and peer focus")
             if self.argument.dialogue_only:
                 if self.kind != MessageKind.RESPONSE or len(self.recipient_ids) != 1:
                     raise ValueError("A dialogue reply requires one direct peer")

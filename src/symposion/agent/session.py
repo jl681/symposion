@@ -58,7 +58,7 @@ class Session:
 
     def prepare_turn(self, question, corpus, client, *, trace=False,
                      on_rejection=None, task_intent=None, on_goal_check=None, inbox=(), agent_context=None,
-                     on_correction=None, reading=None, decision=None, revision=None) -> Turn:
+                     on_correction=None, correction_metrics=None, reading=None, decision=None, revision=None) -> Turn:
         """Generate a candidate from committed history without mutating the session."""
         if agent_context is not None:
             agent_context.check(question, self.profile.agent_id)
@@ -75,7 +75,7 @@ class Session:
             registry=self.registry, on_rejection=on_rejection, task_intent=task_intent,
             on_goal_check=on_goal_check, inbox=inbox, agent_context=agent_context,
             decision=decision, revision=revision, reading=reading, on_correction=on_correction,
-            trace=trace)
+            correction_metrics=correction_metrics, trace=trace)
 
     def commit_turn(self, turn: Turn) -> Answer:
         """Append the accepted turn to this speaker's in-memory history only."""

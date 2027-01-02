@@ -95,9 +95,9 @@ class PeerUnderstandingTests(unittest.TestCase):
         self.assertEqual((step.premises, step.conclusion), (("p1", "a1"), "t1"))
         request = self.client.complete.call_args_list[retry_index].args[0]
         props = request["tools"][0]["function"]["parameters"]["properties"]
-        self.assertEqual(set(props), {"nodes", "warrant", "target_refs", "endorsed_refs"})
-        self.assertIn("target_refs and endorsed_refs", request["messages"][0]["content"])
-        self.assertEqual(props["target_refs"]["items"]["enum"], ["p1"])
+        self.assertEqual(set(props), {"nodes", "warrant", "endorsed_refs"})
+        self.assertIn("nodes, warrant and endorsed_refs", request["messages"][0]["content"])
+        self.assertNotIn("target_refs", request["messages"][0]["content"])
 
     def test_self_loop_repair_still_rejects_unread_evidence(self):
         first = structured_call("Claim", self.a)

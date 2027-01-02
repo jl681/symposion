@@ -23,7 +23,8 @@ def run_decentralized(question, participants, client, *, trace=False, controlled
                       structured=False, matched_rounds=False, peer_understanding=False, dialogue_acts=False,
                       belief_revision=False, termination: TerminationPolicy | None = None,
                       checkpoint=None, resume=False, on_event=None, context_budget=None,
-                      question_addressing=False, explicit_targets=False, act_responses=False):
+                      question_addressing=False, explicit_targets=False, act_responses=False,
+                      replay_openings_only=False, target_selector=None):
     previous = None
     states = {}
     options = dict(matched_rounds=matched_rounds, peer_understanding=peer_understanding,
@@ -44,7 +45,8 @@ def run_decentralized(question, participants, client, *, trace=False, controlled
     runtime = OrchestrationRuntime(question, participants, client, topology="decentralized",
                                    structured=structured, trace=trace, checkpoint=checkpoint,
                                    resume=resume, exchange_options=options, on_event=on_event,
-                                   context_budget=context_budget)
+                                   context_budget=context_budget, replay_openings_only=replay_openings_only,
+                                   target_selector=target_selector)
     if len(runtime.ids) != 2:
         raise ValueError("Decentralized exchange requires exactly two participants")
     a, b = runtime.ids

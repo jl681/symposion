@@ -51,8 +51,13 @@ class ActResponseTests(StructuredExchangeTestCase):
             self.assertFalse(message.passage_ids)
             self.assertEqual(len(request["tools"]), 1)
             fields = request["tools"][0]["function"]["parameters"]["properties"]
-            self.assertEqual(set(fields), {"point", "response", "reason", "endorse_response",
-                                           "question", "addressed_to"})
+            self.assertEqual(set(fields), {"point", "response", "reason", "endorse_response", "questions"})
+            questions = fields["questions"]
+            self.assertEqual((questions["minItems"], questions["maxItems"]), (1, 1))
+            self.assertEqual(questions["items"]["properties"]["addressed_to"]["enum"],
+                             list(message.recipient_ids))
+            self.assertEqual(set(questions["items"]["required"]), {"text", "addressed_to"})
+            self.assertFalse(questions["items"]["additionalProperties"])
             data = json.loads(request["messages"][-1]["content"])
             self.assertEqual(data["steps_left"], 1)
             self.assertEqual(data["target_message_id"], message.target_message_id)
@@ -74,6 +79,72 @@ class ActResponseTests(StructuredExchangeTestCase):
         self.assertEqual(deferred.message.target_refs, ("q1",))
         self.assertFalse(deferred.message.argument.questions)
         self.assertEqual(deferred.result.metrics["actions"], ["answer"])
+        request = next(c.args[0] for c in self.client.complete.call_args_list if short_reply(c.args[0]))
+        questions = request["tools"][0]["function"]["parameters"]["properties"]["questions"]
+        self.assertEqual((questions["minItems"], questions["maxItems"]), (0, 1))
+        self.assertNotIn("", questions["items"]["properties"]["addressed_to"]["enum"])
+
+    def test_short_reply_rejects_ineligible_questions_and_non_boolean_endorsements(self):
+        def malformed(request):
+            if request["tools"][0]["function"]["name"] == "select_act":
+                return choose("request_evidence")
+            if "repair" in json.loads(request["messages"][-1]["content"]):
+                self.assertEqual(request["tools"][0]["function"]["parameters"]["required"], list(change))
+                return response("answer", **change)
+            result = complete(request)
+            if short_reply(request):
+                fn = result["choices"][0]["message"]["tool_calls"][0]["function"]
+                args = json.loads(fn["arguments"])
+                fn["arguments"] = json.dumps(dict(args, **change))
+            return result
+
+        question = dict(text="Which source?", addressed_to="epicurus")
+        for change in (dict(questions=[]), dict(questions=[question, question]),
+                       dict(questions=[dict(question, addressed_to="user")]),
+                       dict(questions=[dict(question, endorse=True)]),
+                       dict(questions=[dict(question, text="$revision")]),
+                       dict(endorse_response=1), dict(endorse_response="true")):
+            with self.subTest(change=change):
+                event = self.debate(malformed)[2]
+                self.assertIsNone(event.message)
+                self.assertEqual(event.result.metrics["correction_count"], 1)
+                self.assertEqual(event.result.metrics["correction_scope"], next(iter(change)))
+
+    def test_short_repair_preserves_the_response_and_peer_without_an_extra_read(self):
+        def reply(request):
+            if request["tools"][0]["function"]["name"] == "select_act":
+                return choose("request_evidence")
+            if short_reply(request):
+                questions = request["tools"][0]["function"]["parameters"]["properties"]["questions"]
+                peer, = questions["items"]["properties"]["addressed_to"]["enum"]
+                first = dict(point="A claim about pain.", response="I need the source.",
+                             reason="A distinction needs support.", endorse_response=True,
+                             questions=[dict(text="What passage?", addressed_to=peer)])
+                del first[field]
+                return response("answer", **first)
+            context = json.loads(request["messages"][-1]["content"])
+            if "repair" in context:
+                schema = request["tools"][0]["function"]["parameters"]
+                self.assertEqual(schema["required"], [field])
+                if field == "questions":
+                    question = schema["properties"]["questions"]
+                    self.assertEqual((question["minItems"], question["maxItems"]), (1, 1))
+                    peer, = question["items"]["properties"]["addressed_to"]["enum"]
+                    return response("answer", questions=[dict(text="Which source?", addressed_to=peer)])
+                return response("answer", endorse_response=True)
+            return complete(request)
+
+        for field in ("questions", "endorse_response"):
+            with self.subTest(field=field):
+                events = self.debate(reply)
+                self.assertEqual(len(events), 6)
+                event = events[2]
+                self.assertTrue(event.result.metrics["recovered"])
+                self.assertEqual(event.result.metrics["correction_scope"], field)
+                self.assertEqual(event.result.metrics["actions"], ["answer"])
+                self.assertEqual(event.message.argument.thesis.text, "I need the source.")
+                self.assertEqual(event.message.endorsed_refs, ("t1",))
+                self.assertEqual(event.message.argument.questions[0].addressed_to, "epicurus")
 
     def test_public_belief_change_requires_a_reading_even_for_clarification(self):
         def narrow(request):

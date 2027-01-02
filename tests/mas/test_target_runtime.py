@@ -140,8 +140,9 @@ class TargetRuntimeTests(StructuredExchangeTestCase):
         self.assertEqual(third.results[0].metrics["target_selection"]["llm_calls"], 1)
         retry, = (r for r in self.requests() if "Target message: 1-epicurus" in r["messages"][0]["content"])
         self.assertEqual(payload(retry)["target_message_id"], "1-epicurus")
-        self.assertEqual(retry["tools"][0]["function"]["parameters"]["properties"]["target_refs"]["items"]["enum"],
-                         ["q1"])
+        self.assertNotIn("target_refs", retry["tools"][0]["function"]["parameters"]["properties"])
+        self.assertEqual(payload(retry)["peer_reading"]["focus_ref"], "q1")
+        self.assertEqual(third.messages[0].target_refs, ("q1",))
 
     def test_invalid_partner_selection_blocks_the_entire_round(self):
         runtime, second = self.start(ContextBudget(1, 2048))

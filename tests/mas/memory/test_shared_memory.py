@@ -15,7 +15,8 @@ from symposion.mas.persistence.serialization import PrivateTurn, dumps, loads
 from symposion.mas.persistence.storage import DebateStore, StoredParticipant
 from symposion.mas.runtime import OrchestrationRuntime
 from tests.fixtures.arguments import valid_argument
-from tests.fixtures.debates import choose, structured_call, structured_turn, summary
+from tests.fixtures.debates import choose, draft_args, structured_call, structured_turn, summary
+from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
 
 
@@ -100,6 +101,26 @@ class SharedMemoryTests(StructuredExchangeTestCase):
                          [RecordKind.ISSUE] * 3)
         with self.assertRaises(ValueError):
             extract_shared_memories(replace(access, completed=(self.a, self.b)))
+
+    def test_same_draft_claim_becomes_shared_only_with_two_explicit_endorsements(self):
+        for second in (False, True):
+            with self.subTest(second=second):
+                runtime = self.start(exchange_options={"question_addressing": True})
+                calls = []
+                for key, peer, endorse in zip(self.keys, self.routes.values(), (True, second), strict=True):
+                    calls.extend(structured_turn(key, "Opening")[:2])
+                    args = draft_args("Choice matters.", key, addressed_to=peer, endorse=endorse)
+                    calls.append(response("answer", **args))
+                self.client.complete.side_effect = calls
+                batch = runtime.run_round("opening", recipients=self.routes)
+                self.assertTrue(batch.complete)
+                self.assertEqual([m.endorsed_refs for m in batch.messages], [("t1",), ("t1",) if second else ()])
+                shared = runtime.shared_memories_for("epictetus")
+                self.assertEqual([r.ownership.kind for r in shared[:2]], [RecordKind.ISSUE] * 2)
+                self.assertEqual([r.text for r in shared[2:]], ["Choice matters."] if second else [])
+                if second:
+                    self.assertEqual(shared[2].refs,
+                                     (ArgumentRef("1-epictetus", "t1"), ArgumentRef("1-epicurus", "t1")))
 
     def test_agree_acts_private_readings_and_near_matches_cannot_prove_agreement(self):
         runtime = self.start()

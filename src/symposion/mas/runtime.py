@@ -113,7 +113,7 @@ def run_stage(agent, actions, context: AgentContext, *, trace=False,
 
 def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialogue_acts,
                    beliefs, commit, events=None, prepare_answer=None,
-                   target_access: MemoryAccess | None = None,
+                   target_access: MemoryAccess | None = None, target_selector=None,
                    ) -> tuple[StageResult, Turn | None, AgentContext, TargetSelection | None]:
     """Measure a contribution against the last committed history."""
     key = agent.profile.agent_id
@@ -128,7 +128,9 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
     turn = error = None
     revision = revision_meter = None
     corrections = []
-    rejections = 0
+    recovery_metrics = {}
+    closing_start = None
+    rejections = []
 
     def corrected(reason):
         corrections.append(reason)
@@ -136,8 +138,11 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
             events.emit("answer.retry", agent_id=key)
 
     def rejected(event):
-        nonlocal rejections
-        rejections += 1
+        nonlocal closing_start
+        rejections.append(event["code"])
+        if event.get("finish"):
+            recovery_metrics["retrieval_recovery"] = event["code"]
+            closing_start = len(meter.usage)
         if events:
             events.emit("decision.rejected", agent_id=key, step=event["step"], code=event["code"])
 
@@ -148,8 +153,9 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
         if target_access is not None:
             if not peer_understanding or not dialogue_acts:
                 raise ValueError("Explicit targets require peer reading and dialogue acts")
-            choice = select_target(meter, agent.profile, question, target_access,
-                                   trace=trace, metrics=selection_metrics)
+            selector = target_selector or select_target
+            choice = selector(meter, agent.profile, question, target_access,
+                              trace=trace, metrics=selection_metrics)
             context = replace(context, target_message_id=choice.target_message_id)
         target = context.target
         if peer_understanding and target:
@@ -186,7 +192,8 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
         turn = agent.session.prepare_turn(
             question, agent.corpus, meter, trace=trace,
             task_intent=TaskIntent("discuss", "corpus", "none"), agent_context=answer_context,
-            on_correction=corrected, on_rejection=rejected, reading=reading, decision=decision, revision=revision)
+            on_correction=corrected, correction_metrics=recovery_metrics, on_rejection=rejected,
+            reading=reading, decision=decision, revision=revision)
         if commit:
             agent.session.commit_turn(turn)
     except (ValueError, RuntimeError, OSError, HTTPException) as exc:
@@ -195,7 +202,11 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
     answer = turn.answer if turn is not None else None
     elapsed = round((monotonic() - start) * 1000, 2)
     metrics = dict(meter.report(), turn_ms=elapsed, actions=actions.copy(),
-                   correction_count=len(corrections), rejection_count=rejections)
+                   correction_count=len(corrections), rejection_count=len(rejections),
+                   rejection_codes=rejections)
+    if closing_start is not None:
+        # Include an answer correction if sent. Budget blocks incur no call.
+        recovery_metrics["retrieval_recovery_calls"] = metrics["llm_calls"] - closing_start
     metrics.update(selection_metrics)
     if context.act_responses and decision:
         metrics["response_mode"] = ("dialogue" if context.response_policy().dialogue_only(decision, revision)
@@ -209,6 +220,7 @@ def _execute_stage(agent, actions, context, *, trace, peer_understanding, dialog
         accepted = isinstance(answer, StructuredAnswer)
         attempted = accepted or bool(corrections)
         metrics.update(
+            **recovery_metrics,
             first_pass_valid=not corrections if attempted else None,
             correction_reasons=corrections,
             recovered=accepted if corrections else None,
@@ -298,7 +310,7 @@ class OrchestrationRuntime:
 
     def __init__(self, question, participants, client, *, topology, structured=False, trace=False,
                  checkpoint=None, resume=False, exchange_options=None, on_event: EventSink | None = None,
-                 context_budget: ContextBudget | None = None):
+                 context_budget: ContextBudget | None = None, replay_openings_only=False, target_selector=None):
         if topology not in ("independent", "decentralized", "centralized", "hybrid"):
             raise ValueError("Unknown debate topology")
         if topology in ("centralized", "hybrid") and not structured:
@@ -348,6 +360,12 @@ class OrchestrationRuntime:
             exchange_options = dict(exchange_options or {}, context_budget=memory_options(context_budget))
         self.exchange_options = exchange_options
         self.explicit_targets = (exchange_options or {}).get("explicit_targets", False)
+        if (replay_openings_only or target_selector is not None) and (
+                not self.explicit_targets or not self.fixed or checkpoint is not None):
+            raise ValueError("Dialogue controls require frozen openings, explicit targets and no checkpoint")
+        self.target_selector = target_selector
+        # Older two-round experiments also freeze the evidence for the response.
+        self.fixed_evidence = bool(self.fixed) and not replay_openings_only
         if self.explicit_targets and (topology != "decentralized" or not structured or len(self.ids) != 2):
             raise ValueError("Explicit targets require a direct structured pair")
         self.question_peers = {}
@@ -426,9 +444,8 @@ class OrchestrationRuntime:
             scope = self.retrieval_scope(agent_id, context, reading=reading)
         if context.controlled:
             return context
-        if revision is not None and (reading is None or
-                (revision.trigger_message, revision.trigger_ref) != (reading.message_id, reading.focus_ref)):
-            raise ValueError("Revision does not match the current peer focus")
+        if revision is not None:
+            revision.check_reading(reading)
         packed = pack_memory(scope, budget, revision, decisions=decisions)
         view = AnswerView(context, budget, reading, revision, packed)
         return replace(context, answer_view=view)
@@ -481,7 +498,7 @@ class OrchestrationRuntime:
                    chair_plan, final):
         if self.checkpoint is not None:
             self.checkpoint.check_position(self.next_round)
-        if self.fixed and self.next_round > 2:
+        if self.fixed_evidence and self.next_round > 2:
             raise RuntimeError("Fixed openings support two rounds only")
         recipients = dict(recipients) if recipients is not None else None
         if stage == "self_critique" and (self.topology != "independent" or not self.structured):
@@ -502,7 +519,7 @@ class OrchestrationRuntime:
                              question_peer_id=self.question_peers.get(key),
                              act_responses=self.act_responses and stage == "response",
                              fixed_passage_ids=self.fixed[key].answer.citations
-                             if self.fixed and self.next_round == 2 else (), controlled=controlled)
+                             if self.fixed_evidence and self.next_round == 2 else (), controlled=controlled)
                 for key in self.ids
             )
             if assignments and any(not ctx.assignment or bool(ctx.peers) != (self.topology == "hybrid")
@@ -531,6 +548,7 @@ class OrchestrationRuntime:
                     result, turn, context, choice = _execute_stage(
                         agent, actions, context, trace=self.trace, commit=False, events=self.events,
                         target_access=access if self.explicit_targets and stage == "response" else None,
+                        target_selector=self.target_selector,
                         prepare_answer=prepare_answer,
                         peer_understanding=peer_understanding, dialogue_acts=dialogue_acts,
                         beliefs=beliefs.get(key) if beliefs else None)

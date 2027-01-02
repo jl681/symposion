@@ -31,8 +31,8 @@ def structured_call(text, citation, refs=(), *, include_question=True, endorsed=
             "inferences": [{"premises": ["p1"], "conclusion": "t1",
                             "warrant": "The cited passage supports the thesis."}],
         },
-        target_refs=list(refs),
         endorsed_refs=list(endorsed),
+        **({"target_refs": list(refs)} if refs is not None else {}),
     )
 
 
@@ -45,6 +45,22 @@ def structured_turn(key, text, refs=(), tokens=4, *, endorsed=()):
     for call in calls:
         call["usage"] = dict(prompt_tokens=tokens, completion_tokens=2)
     return calls
+
+
+def draft_args(text, citation, refs=(), *, addressed_to="epicurus", include_question=True,
+               endorse=False, premise=None, question="Which premise should we examine?"):
+    nodes = [
+        dict(role="premise", basis="textual", text=premise or f"Evidence from {citation}.",
+             citations=[citation], support=[]),
+        dict(role="thesis", basis="interpretation", text=text, citations=[], endorse=endorse,
+             support=[dict(premises=[1], warrant="The cited passage supports the thesis.")]),
+    ]
+    questions = [dict(basis="interpretation", text=question, citations=[],
+                      addressed_to=addressed_to)] if include_question else []
+    args = dict(draft=nodes, questions=questions)
+    if refs is not None:
+        args["target_refs"] = list(refs)
+    return args
 
 
 def summary(ref="p1", reason="Private assessment"):

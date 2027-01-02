@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from symposion.models.client import ModelClient
 from symposion.paths import PACKAGE
-from tests.fixtures.debates import choose, structured_call
+from tests.fixtures.debates import choose, draft_args, structured_call
 from tests.fixtures.responses import response
 
 
@@ -50,34 +50,37 @@ def complete(request):
         args = dict(point="The peer makes a claim about pain.", response=CLAIM,
                     reason="Continuous pain might change the conclusion.",
                     endorse_response=context["round_id"] == 2)
-        if "question" in fields:
-            audience = fields["addressed_to"]["enum"]
-            args.update(question="Does pain mean continuous pain?",
-                        addressed_to="user" if "user" in audience else audience[0])
+        if "questions" in fields:
+            audience = fields["questions"]["items"]["properties"]["addressed_to"]["enum"]
+            args["questions"] = [dict(text="Does pain mean continuous pain?",
+                                      addressed_to="user" if "user" in audience else audience[0])]
         return response("answer", **args)
     if "search" in functions and not context["searches"]:
         return response("search", query="pain")
     if not context["observations"]:
         return response("read", passage_id=context["searches"][0]["results"][0]["id"])
     key = context["observations"][0]["passage_id"]
-    if "argument" not in functions["answer"]:
+    fields = functions["answer"]
+    if "argument" not in fields and "draft" not in fields:
         return response("answer", clarification="Does pain mean continuous pain?",
                         interpretation="Consider the scope of pain.", application="", citations=[key])
     stage = context["stage"]
     focus = context.get("chair_assignment", {}).get("payload", {}).get("source_node", "p1")
     refs = (focus,) if context.get("inbox") else ()
     text = CLAIM if stage == "response" else f"Claim about {key}."
-    endorse = stage == "response" and refs and context["round_id"] == 2
-    node = functions["answer"]["argument"]["properties"]["nodes"]["items"]
+    endorse = stage == "response" and bool(refs) and context["round_id"] == 2
+    node = fields["questions"]["items"] if "draft" in fields else fields["argument"]["properties"]["nodes"]["items"]
     audience = node["properties"].get("addressed_to")
     addressed_to = None
     if audience:
-        addressed_to = "user" if stage == "response" else audience["enum"][1]
-    return structured_call(text, key, refs, endorsed=("t1",) if endorse else (),
-                           addressed_to=addressed_to,
-                           premise=context["observations"][0]["text"],
-                           question=("Does pain mean continuous pain?" if stage == "response"
-                                     else "Which premise needs support?"))
+        addressed_to = "user" if stage == "response" else next(a for a in audience["enum"] if a)
+    details = dict(refs=refs if "target_refs" in fields else None, addressed_to=addressed_to,
+                   premise=context["observations"][0]["text"],
+                   question=("Does pain mean continuous pain?" if stage == "response"
+                             else "Which premise needs support?"))
+    if "draft" in fields:
+        return response("answer", **draft_args(text, key, endorse=endorse, **details))
+    return structured_call(text, key, endorsed=("t1",) if endorse else (), **details)
 
 
 def local_model():

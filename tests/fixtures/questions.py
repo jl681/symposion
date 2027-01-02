@@ -44,23 +44,22 @@ def focus_question(request, *, follow_up=True):
     if fn["name"] == "answer":
         args = json.loads(fn["arguments"])
         if "point" in args:
-            if "question" in args and context["dialogue_decision"]["act"] == "defer":
-                args.update(question="What counts as pain?" if follow_up else "",
-                            addressed_to="all" if follow_up else "")
+            if context["dialogue_decision"]["act"] == "defer":
+                args["questions"] = [dict(text="What counts as pain?", addressed_to="all")] if follow_up else []
                 fn["arguments"] = json.dumps(args)
             return result
-        nodes = args["argument"]["nodes"]
-        question, = (node for node in nodes if node["role"] == "question")
-        if args["target_refs"]:
+        question, = args["questions"]
+        if "peer_reading" in context:
             if context["peer_reading"]["focus_ref"] != "q1":
                 return result
-            args["target_refs"] = ["q1"]
+            if "target_refs" in args:
+                args["target_refs"] = ["q1"]
             if follow_up:
                 question["addressed_to"] = "all"
             else:
-                nodes.remove(question)
+                args["questions"] = []
         else:
-            nodes.append(dict(question, id="q2", text="What counts as pain?", addressed_to="user"))
+            args["questions"].append(dict(question, text="What counts as pain?", addressed_to="user"))
         fn["arguments"] = json.dumps(args)
     return result
 
@@ -93,8 +92,7 @@ def review_answer(request):
             args = json.loads(fn["arguments"])
             if "point" in args:
                 return result
-            nodes = args["argument"]["nodes"]
-            nodes[:] = [node for node in nodes if node["role"] != "question"]
+            args["questions"] = []
             fn["arguments"] = json.dumps(args)
         return result
     return focus_question(request)

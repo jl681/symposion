@@ -11,7 +11,7 @@ from symposion.mas.runner import run_configured
 from symposion.mas.runtime import prepare_agents, run_stage
 
 from tests.fixtures.arguments import graph
-from tests.fixtures.debates import structured_call, structured_turn
+from tests.fixtures.debates import draft_args, structured_call, structured_turn
 from tests.fixtures.model import complete
 from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
@@ -66,10 +66,8 @@ class QuestionRepresentationTests(StructuredExchangeTestCase):
             function = result["choices"][0]["message"]["tool_calls"][0]["function"]
             if function["name"] == "answer":
                 args = json.loads(function["arguments"])
-                if args.get("addressed_to") == "user":
-                    args["addressed_to"] = "all"
-                for node in args.get("argument", {}).get("nodes", []):
-                    if node["role"] == "question" and node["addressed_to"] == "user":
+                for node in args.get("questions", []):
+                    if node["addressed_to"] == "user":
                         node["addressed_to"] = "all"
                 function["arguments"] = json.dumps(args)
             return result
@@ -106,30 +104,37 @@ class QuestionRepresentationTests(StructuredExchangeTestCase):
 
     def test_missing_audience_gets_one_correction_with_the_same_participants(self):
         key = self.keys[0]
-        result = self._opening_stage(structured_call("Missing", key),
-                                     structured_call("Corrected", key, addressed_to="user"))
+        missing = draft_args("Missing", key)
+        del missing["questions"][0]["addressed_to"]
+        questions = [dict(missing["questions"][0], addressed_to="user")]
+        result = self._opening_stage(response("answer", **missing), response("answer", questions=questions))
         self.assertIsNone(result.error)
         self.assertEqual(result.answer.argument.questions[0].addressed_to, "user")
-        self.assertEqual(result.metrics["correction_reasons"], ["Each question requires addressed_to"])
+        self.assertEqual(result.answer.argument.thesis.text, "Missing")
+        self.assertEqual(result.metrics["correction_scope"], "questions")
+        self.assertEqual(result.metrics["correction_reasons"],
+                         ["Invalid structured argument: Each question requires addressed_to"])
         self.assertEqual(self.client.complete.call_count, 4)
-        for call in self.client.complete.call_args_list[-2:]:
+        for index, call in enumerate(self.client.complete.call_args_list[-2:]):
             answer = next(t["function"] for t in call.args[0]["tools"] if t["function"]["name"] == "answer")
-            node = answer["parameters"]["properties"]["argument"]["properties"]["nodes"]["items"]
+            fields = answer["parameters"]["properties"]
+            if index == 0:
+                for branch in fields["draft"]["items"]["anyOf"]:
+                    self.assertNotIn("addressed_to", branch["properties"])
+            else:
+                self.assertEqual(set(fields), {"questions"})
+            node = fields["questions"]["items"]
             self.assertIn("addressed_to", node["required"])
-            self.assertCountEqual(node["properties"]["addressed_to"]["enum"], ["", "epicurus", "user", "all"])
+            self.assertCountEqual(node["properties"]["addressed_to"]["enum"], ["epicurus", "user", "all"])
 
-    def test_single_inference_repair_preserves_the_question_schema_and_validation(self):
+    def test_draft_repair_preserves_the_question_schema_and_validation(self):
         key = self.keys[0]
         for audience in ("all", "epictetus", "mill"):
             with self.subTest(audience=audience):
-                nodes = list(graph()["nodes"])
-                nodes[0]["addressed_to"] = ""
-                nodes[1].update(citations=[key], addressed_to="")
-                nodes[2]["addressed_to"] = audience
-                repair = response("answer", nodes=nodes, target_refs=[], endorsed_refs=[], warrant="Reason")
-                result = self._opening_stage(structured_call("Invalid", key, addressed_to=""), repair)
+                repair = response("answer", questions=draft_args("Repaired", key, addressed_to=audience)["questions"])
+                result = self._opening_stage(response("answer", **draft_args("Invalid", key, addressed_to="")), repair)
                 retry = self.client.complete.call_args.args[0]["tools"][0]["function"]["parameters"]
-                schema = retry["properties"]["nodes"]["items"]
+                schema = retry["properties"]["questions"]["items"]
                 self.assertIn("addressed_to", schema["required"])
                 self.assertEqual(result.metrics["correction_count"], 1)
                 if audience == "all":

@@ -28,6 +28,8 @@ class AgentContext:
     # The questioner's own wording may fall outside a one-round answer window.
     accepted_question: str | None = None
     act_responses: bool = False
+    relaxed_graph: bool = False
+    separate_revision: bool = False
 
     def __post_init__(self):
         if not all(isinstance(s, str) and s.strip() for s in (self.question, self.agent_id)):
@@ -36,6 +38,13 @@ class AgentContext:
             raise ValueError("Expected a positive round ID")
         object.__setattr__(self, "inbox", tuple(self.inbox))
         object.__setattr__(self, "fixed_passage_ids", tuple(self.fixed_passage_ids))
+        if type(self.relaxed_graph) is not bool or (
+                self.relaxed_graph and not (self.act_responses and self.target_message_id)):
+            raise ValueError("Relaxed graphs require an act-aware response to a fixed peer target")
+        if type(self.separate_revision) is not bool or (self.separate_revision and (
+                self.relaxed_graph or not self.act_responses or not self.target_message_id
+                or not self.fixed_passage_ids or self.answer_view is not None)):
+            raise ValueError("Separate revisions require a fixed peer, strict graph and frozen evidence")
         if type(self.act_responses) is not bool or (self.act_responses and (
                 self.stage != "response" or not self.question_peer_id or self.controlled or self.assignment)):
             raise ValueError("Act-aware replies require a direct response with an identified peer")

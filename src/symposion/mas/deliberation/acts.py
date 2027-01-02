@@ -94,10 +94,14 @@ def validate_dialogue_act(act, graph: Argument, focus_ref: str, *, revision=None
         raise ValueError("Dialogue act incompatible with the selected peer focus")
 
 
+class InvalidQuestionReply(ValueError):
+    """The follow-up question does not satisfy the selected dialogue act."""
+
+
 def validate_question_reply(act, argument: Argument, peer_id: str):
     if act == DialogueAct.CLARIFY and not any(
             isinstance(q, AddressedQuestion) and q.addressed_to == peer_id for q in argument.questions):
-        raise ValueError("Address a clarification question to the original questioner")
+        raise InvalidQuestionReply("Address a clarification question to the original questioner")
 
 
 def _decode(response):

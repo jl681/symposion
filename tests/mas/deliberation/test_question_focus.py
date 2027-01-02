@@ -9,7 +9,8 @@ from symposion.mas.communication.messages import (
 from symposion.mas.deliberation.understanding import read_peer
 from symposion.mas.runtime import prepare_agents, run_stage
 from tests.fixtures.arguments import graph
-from tests.fixtures.debates import structured_call, structured_turn, summary
+from tests.fixtures.debates import draft_args, structured_turn, summary
+from tests.fixtures.responses import response
 from tests.fixtures.structured_exchange import StructuredExchangeTestCase
 
 
@@ -83,7 +84,7 @@ class QuestionFocusTests(StructuredExchangeTestCase):
         key = self.keys[1]
         calls = [summary("x2")] if peer_understanding else []
         calls.extend(structured_turn(key, "Response")[:2])
-        calls.extend(structured_call("Response", key, (ref,), addressed_to="all") for ref in refs)
+        calls.extend(response("answer", **draft_args("Response", key, (ref,), addressed_to="all")) for ref in refs)
         self.client.complete.side_effect = calls
         return run_stage(agent, actions, context, peer_understanding=peer_understanding)
 
@@ -101,9 +102,9 @@ class QuestionFocusTests(StructuredExchangeTestCase):
             context = json.loads(request["messages"][-1]["content"])
             self.assertEqual(context["peer_reading"]["focus_ref"], "x2")
             answer = next(t["function"] for t in request["tools"] if t["function"]["name"] == "answer")
-            refs = answer["parameters"]["properties"]["target_refs"]
-            self.assertEqual(refs["items"]["enum"], ["x2"])
-            self.assertEqual((refs["minItems"], refs["maxItems"]), (1, 1))
+            self.assertNotIn("target_refs", answer["parameters"]["properties"])
+            self.assertNotIn("target_refs", answer["parameters"]["required"])
+            self.assertNotIn("target_refs", prompt)
 
     def test_without_a_peer_reading_the_existing_response_rule_still_applies(self):
         result = self._respond("x2", "p1", peer_understanding=False)

@@ -7,6 +7,7 @@ from enum import Enum
 
 from symposion.models.tool_schema import tool
 from symposion.domain.argument import ArgumentBasis, NodeRole
+from symposion.domain.response_graph import CitedResponse
 from symposion.mas.deliberation.private_call import decode_call
 
 
@@ -47,14 +48,33 @@ class Revision:
     trigger_message: str
     trigger_ref: str
 
+    def check_reading(self, reading):
+        """Only the current speaker's proposal may supply a public sentence."""
+        if reading is None or (self.trigger_message, self.trigger_ref) != (reading.message_id, reading.focus_ref):
+            raise ValueError("Revision does not match the current peer focus")
+        if self.operation is None:
+            if self.belief_id or self.statement or any(b.active for b in self.before):
+                raise ValueError("Invalid revision fields")
+            return
+        old = next((b for b in self.before if b.active and b.id == self.belief_id), None)
+        if old is None or not self.reason.strip():
+            raise ValueError("Expected an active belief and reason")
+        if self.operation == Operation.RETAIN:
+            if self.statement:
+                raise ValueError("retain requires an empty statement")
+        elif (not self.statement.strip() or self.statement == old.claim or "$revision" in self.statement):
+            raise ValueError("Supply a changed claim or explicit withdrawal")
+
     def output_node(self, argument):
         if self.operation in (None, Operation.RETAIN):
             return None
         for node in argument.nodes:
             if (node.text == self.statement and node.role != NodeRole.QUESTION
                     and node.basis != ArgumentBasis.TEXTUAL):
+                if isinstance(argument, CitedResponse) and node.id in argument.unknown_refs:
+                    raise ValueError("Use $revision with a boolean endorsement decision")
                 return node
-        raise ValueError("Copy belief_revision.statement exactly into a non-textual claim node")
+        raise ValueError("Use $revision or the exact belief_revision.statement in one non-textual claim")
 
     def apply(self, current, message):
         if (current != self.before or message.target_message_id != self.trigger_message
@@ -75,18 +95,11 @@ def _proposal(args, beliefs, reading):
     if (not isinstance(args, dict) or set(args) != {"belief_id", "operation", "statement", "reason"}
             or not all(isinstance(v, str) for v in args.values())):
         raise ValueError("Invalid revision fields")
-    old = next((b for b in beliefs if b.active and b.id == args["belief_id"]), None)
-    if old is None or not args["reason"].strip():
-        raise ValueError("Expected an active belief and reason")
-    op = Operation(args["operation"])
-    statement = " ".join(args["statement"].split())
-    if op == Operation.RETAIN:
-        if statement:
-            raise ValueError("retain requires an empty statement")
-    elif not statement or statement == old.claim:
-        raise ValueError("Supply a changed claim or explicit withdrawal")
-    return Revision(beliefs, old.id, op, statement, args["reason"].strip(),
-                    reading.message_id, reading.focus_ref)
+    revision = Revision(beliefs, args["belief_id"], Operation(args["operation"]),
+                        " ".join(args["statement"].split()), args["reason"].strip(),
+                        reading.message_id, reading.focus_ref)
+    revision.check_reading(reading)
+    return revision
 
 
 def propose_revision(client, profile, question, reading, target, beliefs, *, trace=False):

@@ -26,6 +26,8 @@ class DebateMemoryAblationTests(DebateMemoryTestCase):
         legacy = data["blocks"]["P01"]["prefix"]
         self.assertNotIn("target_message_id", legacy["context"])
         self.assertNotIn("question_peer_id", legacy["context"])
+        self.assertNotIn("relaxed_graph", legacy["context"])
+        self.assertNotIn("separate_revision", legacy["context"])
         self.assertNotIn("own_targets", legacy)
         self.assertNotIn("unused-secret", str(data))
         self.assertEqual([s["group"] for s in data["schedule"][::3]], ["full", "window", "recall", "full"])
@@ -74,6 +76,8 @@ class DebateMemoryAblationTests(DebateMemoryTestCase):
             self.assertEqual(block["variants"][group]["inbox_ids"], ["1-epicurus", "3-epicurus"])
         prefix = json.loads(json.dumps(block["prefix"]))
         self.assertEqual(prefix["context"]["question_peer_id"], "epicurus")
+        self.assertNotIn("relaxed_graph", prefix["context"])
+        self.assertNotIn("separate_revision", prefix["context"])
         answer = rows[-2]["result"]["answer"]
         _, job = build_job(prefix, answer, "test")
         task = json.loads(job["messages"][-1]["content"])["task"]

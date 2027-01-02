@@ -84,3 +84,9 @@ class InvalidRetrieval(ValueError):
 
 class InvalidAnswer(ValueError):
     """A final answer has malformed arguments that the model can correct."""
+
+    def __init__(self, message, *, repair=None, position=None):
+        super().__init__(message)
+        # The validator selects the repair field and optional one-based position.
+        self.repair = repair
+        self.position = position

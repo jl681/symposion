@@ -4,8 +4,10 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from symposion.agent.session import Session
+from symposion.agent.actions import Read, Search
 from symposion.agent.dialogue import execute_turn
+from symposion.agent.runtime import run
+from symposion.agent.session import Session
 from symposion.agent.tools import InvalidRetrieval
 from symposion.knowledge.corpus import Corpus
 from tests.fixtures.responses import replies, response
@@ -65,6 +67,18 @@ class ActionRecoveryTests(unittest.TestCase):
         self.assertEqual([event["retry"] for event in self.rejections], [True, False])
         self.assertEqual(self.rejections[0]["code"], "repeated_search")
         self.assertEqual(self.client.complete.call_count, 4)
+
+    def test_runtime_rejects_an_otherwise_legal_read_in_the_final_decision(self):
+        search = Search("opinion")
+        decisions = iter([search, Read(self.key), search, search, Read(self.other)])
+        events = []
+        with (patch.object(self.corpus, "read", wraps=self.corpus.read) as reader,
+              self.assertRaisesRegex(ValueError, "Expected only answer")):
+            run("Explain", lambda _: next(decisions), self.corpus, max_steps=6, agentic=True,
+                finish_on_repeat=True, on_rejection=events.append)
+        reader.assert_called_once_with(self.key)
+        self.assertEqual([(e["step"], e["retry"], e["finish"]) for e in events],
+                         [(3, True, False), (3, False, True)])
 
     def test_invalid_read_rejects_entire_batch_before_search(self):
         batch = response("search", query="liberty")

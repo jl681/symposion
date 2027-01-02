@@ -5,6 +5,7 @@ import sys
 from dataclasses import asdict, dataclass
 
 from symposion.models.tool_schema import tool
+from symposion.domain.response_graph import CitedResponse, DialogueMove
 from symposion.mas.communication.messages import (
     DebateMessage, eligible_focus_refs, validate_target_refs,
 )
@@ -60,7 +61,18 @@ def read_peer(client, reader_id, question, target: DebateMessage, *, trace=False
             "An open question addressed to all is also eligible. You may instead select a more "
             "important premise, assumption or inference. Ignore questions for the user or other readers. "
             "Preserve the question's conditions. Do not answer it or attribute its assumptions to the sender. ")
-    if graph.dialogue_only:
+    if isinstance(graph, DialogueMove):
+        properties["focus_ref"]["description"] = "Select the move or an eligible addressed question."
+        properties["thesis"]["description"] = "Summarize the speaker's conversational move without inventing a thesis."
+        properties["reason"]["description"] = "Explain why the speaker made this move or asked this question."
+        question_guidance = ("This move has no thesis. The point restates your view. "
+                             "Preserve the speaker's own response and reason separately. ")
+    elif isinstance(graph, CitedResponse):
+        properties["focus_ref"]["description"] = "Select one eligible claim, inference, observation or question."
+        properties["reason"]["description"] += " For an observation, explain its relevance without inferring support."
+        question_guidance += ("Observations are background, not supporting claims. "
+                              "References in unknown_refs express no commitment. ")
+    elif graph.dialogue_only:
         question_guidance += (
             "In this short reply, p1 is the sender's restatement of your earlier point. "
             "Read t1 and the warrant as the sender's response. Do not treat p1 as their position. ")
