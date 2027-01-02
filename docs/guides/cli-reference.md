@@ -105,6 +105,74 @@ symposion evaluate dialogue-metrics --transcript runs/resumed-01.jsonl \
 
 Use your own transcript path for the second command. Omit `--output` to print only the summary. A new directory receives `summary.json` and `per_history.jsonl` with message-local links and recorded attempt counts. See [metric definitions](../research/evaluation.md#deterministic-dialogue-metrics) for denominators, missing values and failed rounds.
 
+### Dialogue ablation
+
+Preview the [matched debate and control schedule](../research/evaluation.md#matched-openings-and-controlled-ablation) offline. This reads the frozen pilot and checks the fixed decisions without configuring a model.
+
+```bash
+symposion evaluate dialogue-ablation --dataset runs/dialogue-dataset-01
+```
+
+The following command **incurs DeepSeek Flash charges**. It requires the processed Epictetus and Epicurus corpora and a configured API key. It sends the topic, speaker context, visible exchanges and relevant excerpts to the provider. The local records can contain private readings and belief revisions. It performs no grading.
+
+```bash
+symposion evaluate dialogue-ablation --dataset runs/dialogue-dataset-01 \
+  --suite all --output runs/dialogue-ablation-draft-v4-01 --live
+```
+
+- Use `--suite debates` for six opening pairs and up to 18 three-round debates. A failed opening blocks its three trials. By default each opening pair gets one attempt. `--opening-retries 1` or `2` allows that many additional whole-pair attempts per failed slot, including any already saved. The first complete pair wins.
+- Use `--suite controls` for 24 target choices, at most 30 distinct continuations and 14 fixed-act replies. Each continuation includes peer reading and act selection. Validation retries can add calls in either suite.
+- Use `--workers 1` through `6` to run independent blocks concurrently. Each block keeps its scheduled policy order.
+- Use a new output directory. To continue the same experiment, add `--resume` to the live command. The runner checks the manifest and recorded results. Only the current [answer and recovery contract](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer), `argument_draft_v5`, can resume generation. Older runs still support offline audits. The runner reuses saved failures as well as successes. An interruption before saving a unit can require repeating its calls. Run `--suite all` on resume for a combined summary.
+
+Read `summary.json` for the requested suite, including failed trials and usage. A successful command can contain failed debates. `openings.jsonl` records every opening attempt. `per_trial.jsonl` links each trial to its opening and the corresponding `transcripts/<id>.jsonl` when attempted. The control tables are `selections.jsonl`, `target_replies.jsonl` and `act_replies.jsonl`. Keep `manifest.json` and `records/` together for resume.
+
+### Dialogue reliability
+
+Audit a saved matched run or a single structured decentralized debate with dialogue acts. Both commands run offline without credentials or local corpora.
+
+```bash
+symposion evaluate dialogue-reliability --run runs/dialogue-ablation-01 \
+  --output runs/dialogue-reliability-01
+symposion evaluate dialogue-reliability \
+  --transcript runs/dialogue-ablation-01/transcripts/D01-1-C.jsonl
+```
+
+`--run` reads the manifest and checks the opening and debate records in `records/`. Keep the original failed openings and all retries. Each original opening attempt counts once. The audit skips replayed openings and excludes the independent target and act controls. `--transcript` audits only the supplied JSONL. Use a new output directory or omit `--output` to print the summary alone.
+
+Start with `responses` in `summary.json`. Compare `first_errors` with `final_errors` and follow `transitions` to see what happened after correction. A null final error on a transition means the answer recovered. Locate individual turns in `per_attempt.jsonl` by trial, round and speaker. A row with no final error and `committed=false` identifies a valid answer withheld from the public exchange. See [denominators and pilot results](../research/evaluation.md#structured-response-reliability).
+
+For recent runs, use `by_correction_scope` to compare recovery counts by replacement field. A scope of `full` means the speaker had to submit the whole answer again. A null `correction_scope` means no correction occurred or the original run did not record its scope.
+
+For `dialogue-ablation`, `dialogue-drafts`, `dialogue-graphs` and `dialogue-revisions`, the manifest records `repair_policy=joint_draft_v1`. A first error of `endorsement` with scope `draft` means the claim graph also failed a check. The speaker can repair both in one submission while questions remain fixed. An isolated decision error still uses `endorse` or `endorsements`. Earlier runs remain readable for offline comparisons. Use a fresh output directory when the repair policy changes. Resuming requires an identical manifest.
+
+When present, `draft_issues` describes faults observed together in a rejected first draft. `affected_drafts` counts submissions per category and `affected_claims` counts the individual claims. `decision_and_disconnected` counts submissions with both kinds of fault. An absent field in older recordings gives no information about simultaneous errors.
+
+When a speaker runs out of retrieval retries and can finish from current readings, `per_attempt.jsonl` records the trigger in `retrieval_recovery` and the calls sent after it in `retrieval_recovery_calls`. In `summary.json`, compare `retrieval_recovery.valid` with `committed` and `declined`. Its `llm_calls` includes any answer correction and overlaps total usage. An explicit decline has final error `insufficient_evidence`.
+
+### Matched reliability regression
+
+Compare two saved experiments **offline**. The second run must have used the first run as its opening source. Omit `--output` if the audit directory already exists.
+
+```bash
+symposion evaluate dialogue-reliability \
+  --run runs/dialogue-ablation-02 --baseline runs/dialogue-ablation-01 \
+  --output runs/dialogue-reliability-02
+```
+
+Read `regression.targets`, `paired_debates` and `shared_response_slots` in `summary.json`. Each side reports post-opening usage, including failed responses. Compare `by_round` when the runs reached different rounds. The export adds `per_trial.jsonl` with paired statuses and usage. A missing candidate trial stays visible and makes the target checks inconclusive. A failed opening blocks all three policies. See the [Flash results](../research/evaluation.md#matched-reliability-regression).
+
+For the [v5 retest](../research/evaluation.md#endorsement-eligibility-and-repair), use `--run runs/dialogue-ablation-03` with the same `--baseline runs/dialogue-ablation-01`. Compare `regression.candidate.by_round` across the two audits. The `responses.by_correction_scope` section separates a single `endorse` decision from a batch of `endorsements`. Recovery requires the whole reply to pass validation. Publication additionally requires a successful round.
+
+To prepare another run, preview the original opening pairs without making model requests.
+
+```bash
+symposion evaluate dialogue-ablation --dataset runs/dialogue-dataset-01 \
+  --suite debates --reuse-openings runs/dialogue-ablation-01
+```
+
+Adding `--live --output runs/dialogue-ablation-04` **incurs model charges** for up to 18 debates, each with up to four new response turns. Use a fresh directory for each experiment. The runner verifies the original records and checks the model, profiles and corpus fingerprints before generation. It reuses the first successful pair in each slot, including any successful retry. It skips blocked slots, disallows opening retries and excludes the separate controls and judge. To resume, keep the same opening source and arguments and add `--resume`. Saved failures count as completed attempts.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

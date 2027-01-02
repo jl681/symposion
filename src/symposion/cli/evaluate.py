@@ -15,6 +15,8 @@ TARGETS = {
     "target-selection": ("evaluation.target_selection", "Compare message selection with previous-round routing on fixed debate histories."),
     "dialogue-dataset": ("evaluation.dialogue.dataset", "Prepare matched debate slots and fixed dialogue scenarios offline."),
     "dialogue-metrics": ("evaluation.dialogue.report", "Measure public dialogue links and recorded execution costs offline."),
+    "dialogue-ablation": ("evaluation.dialogue.ablation", "Compare matched debates and fixed decisions on the dialogue pilot."),
+    "dialogue-reliability": ("evaluation.dialogue.reliability", "Audit structured answer failures, retries and publication offline."),
     "memory-isolation": ("evaluation.memory.isolation", "Check debate memory isolation offline with marked inputs and real SQLite checkpoints."),
     "debate-memory-retrieval": ("evaluation.memory.retrieval", "Evaluate debate memory ranking and the evidence that reaches the answer request offline."),
     "debate-memory-ablation": ("evaluation.memory.ablation", "Compare full, window and recall answers on the same frozen debate prefixes."),

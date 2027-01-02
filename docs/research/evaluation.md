@@ -21,6 +21,9 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Test which message a speaker chooses | [target_selection.py](../../src/symposion/evaluation/target_selection.py) | [`target-selection`](#message-selection-pilot) |
 | Prepare public histories and matched debate conditions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-dataset`](#dialogue-regression-dataset) |
 | Audit questions, reviews, repeated links and usage | [metrics.py](../../src/symposion/evaluation/dialogue/metrics.py) | [`dialogue-metrics`](#deterministic-dialogue-metrics) |
+| Compare matched debates, target choices and response modes | [ablation.py](../../src/symposion/evaluation/dialogue/ablation.py) | [`dialogue-ablation`](#matched-openings-and-controlled-ablation) |
+| Trace first failures, corrections and publication | [diagnostics.py](../../src/symposion/evaluation/dialogue/diagnostics.py) | [`dialogue-reliability`](#structured-response-reliability) |
+| Compare response contracts on the same openings | [regression.py](../../src/symposion/evaluation/dialogue/regression.py) | [`dialogue-reliability --baseline`](#matched-reliability-regression) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -61,6 +64,105 @@ The [offline audit](../guides/cli-reference.md#dialogue-metrics) uses the runtim
 **Recorded exchanges.** The [transcript audit](../../src/symposion/evaluation/dialogue/transcript.py) validates the two speakers, delivery, references and round boundaries. Only complete committed rounds contribute questions and replies. Costs include both speakers' attempts in a failed final round, or the recorded attempt in a truncated last pair. Inspect failures and uncommitted attempts alongside coverage to see missing opportunities.
 
 The speaker meter already includes selection, reading, revision and act decisions. Only the separate progress meter is added to total usage. Decision retries count calls beyond the first for each recorded decision stage. Answer corrections and rejected decisions are separate counters. Action counts reflect executed handlers, including terminal answers. Turn durations sum speaker time in milliseconds, excluding progress checks. Unknown token and legacy correction or rejection counts remain `null`. The report omits private readings, reasoning and raw errors.
+
+## Matched openings and controlled ablation
+
+The [runner](../guides/cli-reference.md#dialogue-ablation) measures three different decisions. A selected message can match the reference even when the subsequent reply fails. A completed debate can contain poor arguments. Semantic grading is a separate step.
+
+**Whole debates.** The [matched replay](../../src/symposion/evaluation/dialogue/matched.py) checks that all three policies start with identical public messages and initial beliefs. Each trial gets fresh sessions, full history, normal retrieval after the opening, belief revision and a fixed three-round limit. The opening is charged once per attempt. Replayed openings cost zero calls. A forces the latest eligible message, B uses the selector, and C adds act-aware responses to B. A and B require cited replies. Round two has a single eligible target for every speaker. The first opportunity to test a choice between messages occurs in round three.
+
+**Target controls.** For each synthetic history, compare the model in both presentation orders with the latest eligible message and the reference. Join `selections.jsonl` to `target_replies.jsonl` by history ID and target message ID. The [control runner](../../src/symposion/evaluation/dialogue/contrasts.py) generates just one cited continuation for each distinct target within the history, even when several policies choose it. Peer reading and act selection can change with the target. The synthetic histories supply no private beliefs, so the speaker retains its opening position and the cited reply uses its most recent cited excerpts.
+
+**Fixed acts.** Fix the target and focus, derive a reading from the public graph, retain the opening position and prescribe the first preferred act. S02 also tests deferral. Five of these nine decisions allow a short dialogue reply. Compare both modes on the same decision digest for those five. The other four provide cited replies only. The fixed decisions test generation under a given act. They cannot measure the model's ability to choose that act.
+
+### DeepSeek Flash pilot
+
+The local run `runs/dialogue-ablation-01` used the frozen `dialogue-dataset-01` inputs. Both social approval opening pairs failed on the first attempt. Each succeeded on its first additional attempt. All eight attempts count toward usage. No later response failure triggered resampling.
+
+| Unit | Observed result | Interpretation |
+| --- | --- | --- |
+| 18 debates | A completed 1/6, B 1/6 and C 0/6. No complete matched group. | Four debates reached round three. The two completions came from different openings. Whole-debate quality differences remain unmeasured. |
+| Response attempts | 14 debates failed in round two and two in round three. Only 12 replies committed. | A failed round withholds both publications. Across 21 failed speaker attempts, invalid answer JSON and invalid addressees accounted for five each. |
+| Actual policy use | Four speaker turns invoked the target model in the main experiment. All 13 C decisions required a cited response. | Both C clarification decisions proposed a public revision. Neither qualified for the short form. One other turn failed during peer reading. |
+| 12 target histories | The selector matched 12/12 chronological and 10/12 reversed references. The latest message matched 3/12 histories. | C01 and C05 changed with order. The two presentations share a history. There were 16 valid continuations across 21 distinct targets. |
+| 14 fixed-act replies | 13 valid, including all five pairs. The cited-only S01 failed. | Across the five pairs, short replies used 10,267 tokens in five calls and cited replies used 25,109 in seven calls, including corrections. Both modes skipped search. Quality is ungraded. |
+
+The main experiment used 503 model calls and 2,059,046 tokens. The controls used 121 calls and 304,314 tokens. These totals include failed attempts and corrections. No judge ran. Use committed messages for discussion quality, retain failures for reliability and cost, and leave unmatched comparisons unscored.
+
+## Structured response reliability
+
+The [offline audit](../guides/cli-reference.md#dialogue-reliability) tracks a speaker turn from its first answer to the round commit. Each correction belongs to its original turn. The [matched pilot](#deepseek-flash-pilot) provides the baseline.
+
+| Measure | Observed | Denominator |
+| --- | ---: | --- |
+| Debate completion | 2/18 | Attempted debates. Blocked openings are listed separately. |
+| Reached answer validation | 39/44 | All post-opening speaker turns. Four stopped in retrieval and one in peer understanding. |
+| First-pass validity | 7/39 | Turns that reached answer validation. |
+| Recovery | 16/32 | Turns that triggered a correction. The other 16 ended with a different error category. |
+| Cumulative validity | 23/39 | First-pass successes plus recovered answers among turns reaching validation. |
+| Published replies | 12/23 | Valid replies. Eleven more were withheld because the other speaker failed in the same round. |
+
+Zero denominators yield `null`. The opening summary covers 16 original speaker turns across eight attempts, including both failed pairs. The 36 opening copies in the 18 matched trials contribute no new attempts.
+
+**Example.** Nine replies first failed because the public claim did not reproduce the proposed revision. Four recovered. Three then failed the question addressee check, one returned invalid JSON and one failed the endorsement check. The records show which error surfaced at each step. They cannot establish whether a second error was already present in the first draft.
+
+**Revision groups.** The audit groups response turns by the presence of a proposed public statement. First-pass validity was 2/31 with a statement and 5/8 with an empty statement. A missing revision record goes into `unavailable`. These descriptive counts do not isolate a causal effect of belief revision.
+
+**Limits.** Diagnostic exports use bounded error codes and omit prompts, arguments, private reasons and raw errors. An explicit provider length stop maps to `output_limit`. A JSON parser error alone maps to `answer_json` and cannot establish truncation. Older turns may have a rejection count without individual retrieval codes. The [synthetic fixtures](../../tests/fixtures/response_failures.py) exercise the [real validation and recovery paths](../../tests/evaluation/test_dialogue_reliability.py) without reconstructing rejected model text. An accepted answer still needs separate semantic assessment.
+
+**Generation after the pilot.** Nine first failures concerned revision wording and three concerned the peer focus. [Direct responses](../architecture/multi-agent.md#3-follow-one-inference-into-a-response) now reuse the selected focus and allow an explicit `$revision` reference on the first attempt. Nine more first failures concerned graph fields and four concerned graph structure. The [draft builder](../architecture/multi-agent.md#how-does-a-draft-become-an-argument-graph) assigns local IDs and joins the dependencies supplied by the speaker. Rejected model outputs were not saved, so we cannot count how many failures these changes would have prevented.
+
+Five replies ended with an addressee error. Two openings and two replies ended with an endorsement error. New submissions keep [questions and their audiences](../architecture/multi-agent.md#who-should-answer-a-question) together. Speakers mark acceptance on individual claims. A question repair preserves those decisions. Replacing a claim requires the speaker to declare its endorsement again.
+
+**Targeted recovery.** All 16 replies that failed twice changed error category. One explanation is that rewriting introduced a new problem. Another is that the first failure masked a second one. The [single retry](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer) limits what can change. The audit records `correction_scope` per attempt and reports outcomes in `by_correction_scope` when available. Historical rows without a recorded scope stay unclassified. Passing a previous submission back to the speaker adds input tokens. The [matched run](#matched-reliability-regression) measures the combined changes and cannot isolate the effect of scoped repair.
+
+**Retrieval recovery.** Four pilot replies stopped at a second rejection. Two ended in `repeated_search` and two in `repeated_read`. Each speaker had executed one read. The transcripts cannot tell us whether those passages were sufficient. New [final decisions from existing readings](../architecture/multi-agent.md#what-happens-when-retrieval-stalls) appear under `retrieval_recovery`. Compare triggers, attempts, valid answers, declines, commits, corrections and calls. The call count includes any correction sent after the trigger and is already part of total usage. A budget block before sending counts as zero calls. A decline counts as a retrieval failure before answer validation. A valid draft may still be withheld when a peer fails.
+
+New dialogue ablations record `response_contract=argument_draft_v5` for the main suite and fixed controls. Use a fresh output directory. The original pilot, `runtime_binding_v1` and `argument_draft_v1` through `argument_draft_v4` remain available for offline analysis. `--resume` rejects missing or different contracts.
+
+### Matched reliability regression
+
+**Result.** All 18 Flash retests stopped in round two. None reached the proposed reliability targets. In the [offline comparison](../guides/cli-reference.md#matched-reliability-regression), `runs/dialogue-ablation-02` reused the six successful opening pairs and initial beliefs from `runs/dialogue-ablation-01`. The [archive reader](../../src/symposion/evaluation/dialogue/archive.py) verifies the original records, including the two successful retries. The question, policy order, model, speakers, corpora, full history and three-round cap matched. The experiment changed several response rules together. Later decisions and retrieval remained live.
+
+| Measure | Original | Draft v4 | Proposed minimum |
+| --- | ---: | ---: | ---: |
+| First submission valid | 7/39 (17.9%) | 2/36 (5.6%) | 85% |
+| Valid after at most one correction | 23/39 (59.0%) | 5/36 (13.9%) | 95% |
+| Recovered after correction | 16/32 (50.0%) | 3/34 (8.8%) | — |
+| Completed debates | 2/18 (11.1%) | 0/18 | 80% |
+| Committed post-opening replies | 12/44 | 0/36 | — |
+
+**Exposure.** Five original attempts failed before answer validation. All 36 new attempts reached it. Comparing just the 36 second-round speaker slots common to both runs, valid replies fell from 18 to 5. The original added eight third-round attempts. The new run withheld all five valid replies because the other speaker failed. No trial was missing or blocked. The selector had no third-round choice to make. C used the short reply once. No judge ran, so this comparison cannot establish which policy produces better arguments.
+
+**Where the failures occurred.** Of 31 first endorsement errors, 30 involved an ineligible claim and one involved an invalid or missing boolean. After correction, 26 replies still ended with an endorsement error, three with citation errors and two with graph errors. Of the 30 initial ineligible-claim failures, 25 ended on that rule again. In a [synthetic case](../../tests/mas/communication/test_response_binding.py) with two textual claims marked for endorsement, v4 could correct only the first. The logs omit rejected drafts and patch contents. Repeated error labels cannot distinguish another invalid claim from an unsuccessful fix to the same claim.
+
+**Cost.** Excluding all opening generation, the original used 398 calls and 1,794,901 tokens. Draft v4 used 331 calls and 1,447,204 tokens with no request errors. In round two alone the original used 325 calls and 1,395,815 tokens. The retest used 3.7% more tokens for that same round. With zero commits, tokens per committed reply is undefined. One repeated read triggered retrieval recovery. The final submission and its correction used two calls already included in the total. The answer validated and its round failed.
+
+**Safety and reproducibility.** The audit rebuilds proposed belief changes against the selected peer focus, checks published claims against submitted answers and rejects belief changes in uncommitted rounds. [Negative tests](../../tests/evaluation/test_dialogue_regression.py) include an altered opening, an unconfirmed belief, mismatched citations and a missing read. The transcripts retain action names but omit the IDs of individual reads. Full citation eligibility is tested at [generation and correction](../../tests/mas/communication/test_response_binding.py). The archive alone cannot independently prove that every cited passage was read or that it supports the claim.
+
+### Endorsement eligibility and repair
+
+**Result.** With draft v5, 20 of the 36 second-round replies validated, up from 5 under v4. Three debates advanced to round three. None finished. First submissions still rarely passed, so the change improved recovery without meeting the reliability targets.
+
+**Matched inputs.** The two retests, `runs/dialogue-ablation-02` (v4) and `runs/dialogue-ablation-03` (v5), each reused `runs/dialogue-ablation-01` as the [opening source](../guides/cli-reference.md#matched-reliability-regression). All 18 pairs of opening records, including both initial belief states, matched across the three runs. Flash made fresh decisions and searched the same corpora. The table compares just the 36 speaker slots present in both retests.
+
+| Round two | Draft v4 | Draft v5 |
+| --- | ---: | ---: |
+| Reached answer validation | 36 | 35 |
+| Valid on first submission | 2 | 2 |
+| Valid after at most one correction | 5 | 20 |
+| Final endorsement errors | 26 | 5 |
+| Published replies | 0 | 6 |
+| Calls | 331 | 318 |
+| Tokens | 1,447,204 | 1,409,915 |
+
+**What changed.** The [claim schema](../architecture/multi-agent.md#how-does-a-draft-become-an-argument-graph) omits endorsement on source reports. Interpretations and applications still require explicit decisions. The [one correction](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer) can now address several invalid flags at once. The audit calls this scope `endorsements` and retains `endorse` for one flag.
+
+**Where the retry went.** Across both rounds, v5 triggered 29 batch corrections. In each case the first reported error was a missing or non-boolean decision on an eligible claim. Sixteen replies validated. The other 13 ended on graph structure (9), revision binding (2), citation (1) or question addressing (1). All five final endorsement failures followed an initial graph or field error. The logs report the first detected problem on each pass. They cannot distinguish missing flags from malformed values. The [scope audit](#single-correction-scope) uses the fields frozen by the retry to identify structural failures.
+
+**Overall outcome.** One peer reading failed before submission. Of 41 replies reaching validation, 2 passed initially (4.9%) and 20 passed after at most one correction (48.8%). Fourteen valid replies were withheld because their partners failed. All six third-round replies failed. Completion was 0/18. The proposed 85%, 95% and 80% targets remain unmet. No judge ran. The experiment changed the schema and repair together and cannot isolate their individual effects on model behavior.
+
+**Usage.** The retest used 374 calls with zero request errors and 1,752,313 tokens, including 342,398 in round three. Round two used 2.6% fewer tokens than v4. The runner generated no openings, replaced no failed trials and ran no additional controls.
 
 ## Message selection pilot
 
