@@ -185,6 +185,22 @@ Adding `--live --output runs/dialogue-drafts-01` **incurs model charges**. The r
 
 Use a new directory. To continue an interrupted run, add `--resume` with the same arguments. The runner reuses each saved record, including failures. See `summary.json` for paired first-pass and final results. In `per_attempt.jsonl`, compare rows sharing a `pair` and `context_digest`. The files retain outcomes, bounded diagnostics and usage only. Keep the manifest and records together.
 
+### Fixed graph comparison
+
+Preview the [strict and relaxed forms](../architecture/multi-agent.md#which-graph-requirements-can-a-reply-omit) offline. Omit `--run` to use only the nine synthetic pairs. Including a complete matched run adds its speaker decisions and requires the corresponding local corpora.
+
+```bash
+symposion evaluate dialogue-graphs \
+  --dataset runs/dialogue-dataset-01 \
+  --run runs/dialogue-ablation-03
+```
+
+With `--output`, the preview writes `preview.json` to a new directory. Check the number of pairs, skipped turns, evidence sources and call ceiling before generation. The [50-pair pilot](../research/evaluation.md#relaxed-argument-graph) used the latest earlier citations by that speaker to reconstruct evidence. A missing pre-answer decision excludes the turn from both formats.
+
+Adding `--live --output runs/dialogue-graphs-new` **incurs model charges**. The dataset's model receives the visible debate prefix, the speaker's own private decisions and eligible passages. Each pair allows two initial generations and up to one retry for each. Use `--workers` for 1–8 concurrent tasks. To resume an interrupted live run, add `--resume` with the same inputs and live output directory. A matching manifest reuses every saved record, including failures.
+
+Keep the manifest and records together. Each row in `per_attempt.jsonl` includes a context fingerprint, diagnostics, usage and the normalized public answer if valid. The runner omits rejected text and private deliberations. In `summary.json`, compare paired first-pass and final outcomes, recovery and token use by act, revision, evidence and source. No answer is published to a debate or graded.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

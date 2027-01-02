@@ -24,6 +24,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Compare matched debates, target choices and response modes | [ablation.py](../../src/symposion/evaluation/dialogue/ablation.py) | [`dialogue-ablation`](#matched-openings-and-controlled-ablation) |
 | Trace first failures, corrections and publication | [diagnostics.py](../../src/symposion/evaluation/dialogue/diagnostics.py) | [`dialogue-reliability`](#structured-response-reliability) |
 | Compare response contracts on the same openings | [regression.py](../../src/symposion/evaluation/dialogue/regression.py) | [`dialogue-reliability --baseline`](#matched-reliability-regression) |
+| Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -193,6 +194,34 @@ New dialogue ablations record `response_contract=argument_draft_v5` for the main
 **Archived evidence.** In `runs/dialogue-ablation-03`, nine of the 29 decision batches ended in a structural error. Six had a disconnected claim, one lacked a unique thesis and two lacked an inference. The old patch could only set booleans. It preserved every claim role and inference, so the speaker had no legal way to fix those nine graphs on that retry.
 
 **Offline check.** With the same v5 submission format and one retry, [the runtime](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer) now offers `draft` when decisions and graph structure both fail. [Turn tests](../../tests/mas/communication/test_response_binding.py) cover both validation orders and rejected changes to the target, questions, evidence and revision. [Round tests](../../tests/evaluation/test_dialogue_reliability.py) cover both publication and rollback. The archived results remain unchanged. The [fixed comparison](#relaxed-argument-graph) below measures recovery under the new policy. Estimating the effect of that policy would require a matched comparison with the old one.
+
+### Relaxed argument graph
+
+**Decision.** Keep strict v5 in regular debates. In the [paired Flash pilot](../guides/cli-reference.md#fixed-graph-comparison) on 2027-01-02, the [relaxed forms](../architecture/multi-agent.md#which-graph-requirements-can-a-reply-omit) passed 16 of 50 speaker tasks after correction. Strict v5 passed 30. The largest difference appeared when the speaker had already proposed a change of position.
+
+**Inputs.** The [runner](../../src/symposion/evaluation/dialogue/graphs.py) combined nine synthetic decisions from `runs/dialogue-dataset-01` with 41 recorded decisions from `runs/dialogue-ablation-03` across three topics and six opening pairs. One turn (`D03-2-B-r2-epictetus`) lacked a complete decision and was excluded before generation. Failed original answers remained eligible. Each replay stops before the original answer and includes only earlier published rounds and the current speaker's decisions.
+
+**Controls.** Both formats used the same history, message, focus, peer reading, act, proposed revision, question constraints, eligible passages and single-correction policy. The five conversational tasks needed no passages. Four synthetic tasks used fixture passages. For the other 41 tasks the archive lacked complete read lists, so the runner fetched the passages from the speaker's most recent earlier contribution with citations. These are reconstructed inputs. No target selection, retrieval decision, extraction call or judge ran.
+
+| DeepSeek Flash in `runs/dialogue-graphs-01` | First pass | Recovered on retry | Final | Calls | Total tokens | Tokens per valid answer |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Strict | 13/50 | 17/37 | 30/50 | 87 | 536,625 | 17,888 |
+| Relaxed | 11/50 | 5/39 | 16/50 | 89 | 571,300 | 35,706 |
+
+Across 176 requests there were no provider errors. The totals include retries and failed answers. Both formats passed on 11 pairs, only strict on 19, only relaxed on five and neither on 15. No failed sample was redrawn.
+
+| Speaker decision | Pairs | Strict valid | Relaxed valid | Both valid |
+| --- | ---: | ---: | ---: | ---: |
+| Retain position, dialogue only | 5 | 5 | 5 | 5 |
+| Retain position, cited answer | 15 | 6 | 7 | 3 |
+| Clarify a belief in a public statement | 28 | 17 | 4 | 3 |
+| Narrow a belief in a public statement | 2 | 2 | 0 | 0 |
+
+Here `clarify` in `by_revision` means a proposed change to a belief. The dialogue act with the same name in `by_act` asks a peer for clarification. The two fields answer different questions.
+
+**Where the attempts failed.** In the strict arm, 22 first errors concerned endorsements. Fourteen received decision-only patches and 13 recovered. The other eight also failed graph validation, so P0 reopened the draft and one recovered. In the relaxed arm, only two first errors concerned endorsements, yet 18 final failures fell into the graph category. Eight final failures were recorded as `other`. Rejected wording was discarded. The updated classifier recognizes a missing boolean on a public revision in future runs. The original eight labels remain unchanged.
+
+**Limits.** All five thesis-free moves passed, as did their strict counterparts. Of the eleven accepted relaxed cited answers, all eleven had at least one unknown decision and just one used an observation. The experiment varied these features together. It cannot identify the effect of any one rule. The tasks share histories and each format received only one initial sample per task. The eleven jointly valid pairs support a limited semantic comparison. Report the other 39 separately, and use additional controls to test whether a speaker responds to a changed premise. Neither valid IDs nor these pass rates establish substantive engagement or full-debate completion.
 
 ## Message selection pilot
 
