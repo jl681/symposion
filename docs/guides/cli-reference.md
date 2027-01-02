@@ -173,6 +173,18 @@ symposion evaluate dialogue-ablation --dataset runs/dialogue-dataset-01 \
 
 Adding `--live --output runs/dialogue-ablation-04` **incurs model charges** for up to 18 debates, each with up to four new response turns. Use a fresh directory for each experiment. The runner verifies the original records and checks the model, profiles and corpus fingerprints before generation. It reuses the first successful pair in each slot, including any successful retry. It skips blocked slots, disallows opening retries and excludes the separate controls and judge. To resume, keep the same opening source and arguments and add `--resume`. Saved failures count as completed attempts.
 
+### Fixed draft comparison
+
+Preview the [first-pass comparison](../research/evaluation.md#first-pass-draft-reliability) offline.
+
+```bash
+symposion evaluate dialogue-drafts --dataset runs/dialogue-dataset-01
+```
+
+Adding `--live --output runs/dialogue-drafts-01` **incurs model charges**. The runner sends 18 fixed speaker tasks to the dataset's generation model. Each task allows one retry, including a retry for conflicting calls. The hard ceiling is 36 requests. No opening, retrieval decision, debate or grading request runs.
+
+Use a new directory. To continue an interrupted run, add `--resume` with the same arguments. The runner reuses each saved record, including failures. See `summary.json` for paired first-pass and final results. In `per_attempt.jsonl`, compare rows sharing a `pair` and `context_digest`. The files retain outcomes, bounded diagnostics and usage only. Keep the manifest and records together.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

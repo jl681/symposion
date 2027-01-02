@@ -164,6 +164,36 @@ New dialogue ablations record `response_contract=argument_draft_v5` for the main
 
 **Usage.** The retest used 374 calls with zero request errors and 1,752,313 tokens, including 342,398 in round three. Round two used 2.6% fewer tokens than v4. The runner generated no openings, replaced no failed trials and ran no additional controls.
 
+### First-pass draft reliability
+
+**Decision.** Keep v5 for debates. In the [fixed comparison](../guides/cli-reference.md#fixed-draft-comparison), combining the source type and endorsement into one field reduced the number of initial decision errors on these examples. It produced no gain in first-pass validity. All three remaining failures in the experimental format concerned graph structure or claim fields.
+
+| DeepSeek Flash, one submission per format and task | v5 | Single stance |
+| --- | ---: | ---: |
+| Valid on the first submission | 5/9 | 5/9 |
+| Initial decision errors | 3 | 1 |
+| Initial graph or field errors | 1 | 3 |
+| Recovered on one retry | 3/4 | 1/4 |
+| Valid by the end | 8/9 | 6/9 |
+| Calls | 13 | 13 |
+| Tokens | 51,530 | 50,453 |
+
+**What stayed fixed.** `runs/dialogue-drafts-01` used S01–S08 from `runs/dialogue-dataset-01`. S02 supplied separate clarification and deferral tasks. The [runner](../../src/symposion/evaluation/dialogue/drafts.py) alternated which format went first. Each pair shared the speaker, synthetic history, target, reading, act, retained belief, question constraints and the speaker's previously cited passages. Every task requested a cited draft, including acts that could normally use a short reply. Matching context fingerprints were verified for all nine pairs. The reference criteria stayed outside the prompts.
+
+**What changed.** The experimental schema replaces the two v5 claim forms with one required `stance`. It accepts `textual`, `endorse_interpretation`, `consider_interpretation`, `endorse_application` or `consider_application`. Only the two `endorse_` choices express acceptance. The decoder rejects mixed fields and unknown choices. Both paths enforce the same graph, citation, focus, question and revision checks. A bad stance reopens its claim. A missing v5 flag can be repaired on its own.
+
+**Which submissions differed?** Both passed initially on S02 clarification and S06. Only v5 passed initially on S01, S05 and S08. Only the single stance passed initially on S02 deferral, S04 and S07. Both needed a correction on S03. After correction, five pairs passed under both formats, three under v5 alone and one under the single stance alone. The run used 26 requests with zero request errors and 101,983 tokens.
+
+**What the new counts show.** S04 omitted eight v5 decisions and S07 omitted one. Neither supplied a malformed boolean. S03 made an ineligible declaration on a source report. All three recovered. The single stance had an invalid tag on S03 and two disconnected claims on S01. No first submission in the fixed comparison showed a decision fault and a disconnected claim together. A [synthetic case](../../tests/evaluation/test_dialogue_reliability.py) exercises that combination. The earlier 29 batch corrections lack these counts.
+
+**Limits.** These tasks share one English question and retain the initial belief. A single sample per task cannot establish which format generalizes better. This run measured structural acceptance only. It did not test a required public revision, publication, debate completion or semantic quality. The [matched debate targets](#matched-reliability-regression) still require separate verification.
+
+### Single-correction scope
+
+**Archived evidence.** In `runs/dialogue-ablation-03`, nine of the 29 decision batches ended in a structural error. Six had a disconnected claim, one lacked a unique thesis and two lacked an inference. The old patch could only set booleans. It preserved every claim role and inference, so the speaker had no legal way to fix those nine graphs on that retry.
+
+**Offline check.** With the same v5 submission format and one retry, [the runtime](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer) now offers `draft` when decisions and graph structure both fail. [Turn tests](../../tests/mas/communication/test_response_binding.py) cover both validation orders and rejected changes to the target, questions, evidence and revision. [Round tests](../../tests/evaluation/test_dialogue_reliability.py) cover both publication and rollback. The archived results remain unchanged. The [fixed comparison](#relaxed-argument-graph) below measures recovery under the new policy. Estimating the effect of that policy would require a matched comparison with the old one.
+
 ## Message selection pilot
 
 Does a speaker return to an older argument when the debate question calls for it? The [eight probes](../../src/symposion/data/target_selection_pilot.json) use four synthetic two-round histories. Each history has two questions labelled `q1` in different peer messages. One probe emphasizes the opening and one emphasizes the later message. For example, the freedom pair asks about resisting a jailer (T04) or dependence on public approval (T03). Labels express a preferred topical match. A different choice can still be defensible.
