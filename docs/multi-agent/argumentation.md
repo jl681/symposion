@@ -143,7 +143,7 @@ ID 只在单条消息内唯一。不同发言都可以有 `a1`，需要结合消
 symposion debate --live --no-peer-understanding --metrics --transcript runs/structured-01.jsonl
 ```
 
-结构化模式下，模型只提交论证图与目标引用，不再提交自由正文。
+Current structured debates use an [ordered draft](../architecture/multi-agent.md#how-does-a-draft-become-an-argument-graph) for cited contributions. The runtime builds the public graph and renders its text.
 
 ### 图结构
 
@@ -152,7 +152,7 @@ symposion debate --live --no-peer-understanding --metrics --transcript runs/stru
 - `ArgumentNode`：局部 ID、`role`（`thesis` / `premise` / `assumption` / `question`）、`basis`（`textual` / `interpretation` / `application`）、单句命题和逐节点 `citations`。
 - `Inference`：局部 ID、非空 `premises`、`conclusion` 和非空 `warrant`。
 
-模型提交节点 ID，推论只提交 premises、conclusion 和 warrant。推论的端点只引用节点，所以程序可以按顺序生成 i1、i2 等推论 ID，跳过已被节点占用的编号。重复节点会让端点产生歧义，仍需模型修正。对方的 target_refs 和已保存的消息 ID 均保持原样。回放使用 Argument.from_dict，只有新提交使用 Argument.from_submission。
+The [builder](../../src/symposion/agent/tools/argument_draft.py) assigns node IDs by role and converts earlier draft positions into premise IDs. Each support entry supplies one warrant for the containing claim. `Argument.from_submission` assigns inference IDs and validates the graph. Earlier protocols supplied node IDs explicitly. Replay uses `Argument.from_dict` to preserve already published IDs.
 
 早期消息的公共 `body` 由结构确定性渲染。下面保留一个还没有提问对象的历史示例。
 
@@ -171,6 +171,8 @@ symposion debate --live --no-peer-understanding --metrics --transcript runs/stru
 `StructuredAnswer` 不含自由文本字段，`citations` 由节点引用去重派生。`DebateMessage` 在结构化消息上强制 `body == argument.render()` 且 `passage_ids == argument.passage_ids`，因此无法在结构之外夹带未声明主张。
 
 ### 为什么结构错误后只重试一步推论
+
+**Historical behavior.** The following section describes the earlier graph protocol. Current cited drafts allow [one targeted correction](../architecture/multi-agent.md#how-does-a-speaker-correct-an-answer). When a single support list fails, the speaker can replace that list while preserving the other reasoning steps. The runtime validates the complete result against the same target and evidence.
 
 在 understanding-02 的第二轮，Epicurus 首次漏掉 textual 节点引用，重写时又把结论放进了自己的前提列表。失败记录没有保存被拒绝的原图，无法确定具体节点。
 

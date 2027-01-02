@@ -157,6 +157,8 @@ read_only 指业务数据的外部副作用，writes 指对本轮 State 的更�
 
 在当前 Symposion 辩论中，已持有原文又触发 repeated_read 时，[TurnRecovery](../../src/symposion/agent/recovery.py) 会把这次重新决策限制为 Answer。上表展示的是 Phase 01 路由实验的处理方式。
 
+当前使用论证草稿的双人辩论还有一条[检索收尾规则](../architecture/multi-agent.md#what-happens-when-retrieval-stalls)。用完一次重规划后，如果再次因重复搜索或阅读被拒，发言者可以用本轮已读原文回答，也可以因证据不足放弃作答。此时不会再执行检索。
+
 ### 职责边界
 
 - [Search](../../src/symposion/agent/tools/search.py) 和 [Read](../../src/symposion/agent/tools/read.py) 将可恢复的问题标记为 InvalidRetrieval。repeated_read 是已读，undiscovered_read 是未被本轮搜索发现，unavailable_read 是已有候选但当前不能 Read。重复搜索和不含英文检索词的查询分别为 repeated_search 和 invalid_query。

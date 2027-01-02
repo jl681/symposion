@@ -73,7 +73,7 @@ In a new structured debate, each [question node](../../src/symposion/domain/argu
 
 Both questions travel in one message to Epicurus. The message's `recipient_ids` control delivery. An open question uses `all` for all speakers. The CLI and the Discussion and Arguments views show the intended respondent. Only questions for `user` can support a request for user clarification in the progress check.
 
-The model supplies the field in the existing answer call. [Validation](../../src/symposion/mas/communication/response.py) checks the speaker against the current pair. It cannot verify that the wording matches the chosen respondent.
+The existing answer call groups each question with its `addressed_to` inside `questions`. The [response policy](../../src/symposion/mas/communication/response.py) checks the audience against the current pair and the selected act. It cannot verify that the wording matches the chosen respondent.
 
 In round 2, [the runtime](../../src/symposion/mas/communication/messages.py) offers Epicurus the premises, assumptions and inferences in the latest opening, plus `q1` and any open questions. He can see `q2` but cannot select it. [Peer Understanding](../../src/symposion/mas/deliberation/understanding.py) asks the model to prefer a relevant direct question. The model can still select a more important point in the argument.
 
@@ -104,11 +104,94 @@ Consider two responses to the same question. “Do you mean bodily pain or fear 
 
 **A public change of position takes precedence.** If belief revision produced a statement, the speaker must read evidence and include that exact statement in a supported claim, even during clarification. The usual checks on passage IDs still apply.
 
-For a [short reply](../../src/symposion/mas/communication/replies.py), the model restates the peer's point, responds and explains why. The runtime builds a small graph with basis `dialogue`. The premise `p1` reports the peer's point, the thesis `t1` carries the response, and the warrant on `i1` gives the reason. Only `t1` can receive an explicit endorsement. A question, when present, has ID `q1` and its own addressee. The runtime copies the selected focus into `target_refs`, so the next speaker can follow the link back to the original message.
+For a [short reply](../../src/symposion/mas/communication/replies.py), the model restates the peer's point, responds and explains why. The runtime builds a small graph with basis `dialogue`. The premise `p1` reports the peer's point, the thesis `t1` carries the response, and the warrant on `i1` gives the reason. Only `t1` can receive an explicit endorsement through `endorse_response`. The runtime copies the selected focus into `target_refs`, so the next speaker can follow the link back to the original message.
+
+Short clarification and evidence requests carry exactly one question with its text and addressee. A deferral may use `questions: []` or ask one question. An answer acceptance has no question field. A short question always receives ID `q1`.
 
 The short format excludes citations and rejects recognizable passage IDs in prose. Checking whether ordinary language contains an unsupported claim about a text still requires semantic review. Both formats allow one answer correction and use the same round commit, memory and discussion tracking. Existing sessions resume under their saved rules.
 
 In the next round, a speaker can engage a premise or inference even if the peer asked nothing new. [Progress assessment](../../src/symposion/mas/deliberation/termination.py) checks the public arguments independently. Neither an `answer_question` label nor the absence of a follow-up establishes agreement or resolves a question. To stop for `shared_ambiguity`, the evaluator needs user-directed questions from both current speakers and an earlier round about the same issue.
+
+### How does a draft become an argument graph?
+
+For openings and replies that require citations, speakers submit two lists in the same [answer call](../../src/symposion/agent/tools/structured_answer.py). The ordered `draft` contains claims. Each reason lists earlier claim positions **counting from 1** and explains the inference in a warrant. The claim containing that reason is its conclusion. Each entry in `questions` carries its own text, addressee, basis and citations. Adding or removing a question leaves claim positions unchanged.
+
+Consider this illustrative reply by Epictetus in round 2.
+
+| Input | Speaker's contribution | Support or audience | `endorse` | Public ID |
+| --- | --- | --- | --- | --- |
+| Claim 1 | A bodily obstacle can leave choice intact. | A passage read this turn | — | `p1` |
+| Claim 2 | Assume the ability to judge survives the pain. | A provisional assumption | `false` | `a1` |
+| Claim 3 | If judgment survives, the sufferer can still exercise choice. | `[1, 2]` distinguish a bodily obstacle from an obstacle to choice. | `true` | `p2` |
+| Claim 4 | Pain alone need not rule out happiness. | `[3]` preserves the capacity for virtuous choice, which this account takes to be sufficient. | `false` | `t1` |
+| Question 1 | Does happiness require relief from pain? | `epicurus` | — | `q1` |
+
+The [builder](../../src/symposion/agent/tools/argument_draft.py) creates `i1` from `p1 + a1 → p2` and `i2` from `p2 → t1`. Separate reasons for the same conclusion produce separate inferences. Epicurus can address `2-epictetus/p2` next round. The same ID identifies the source of a belief revision if Epictetus placed `$revision` at position 3.
+
+**Who decides what counts as a commitment?** The [answer schema](../../src/symposion/agent/tools/structured_answer.py) offers two claim forms using [`anyOf`](https://api-docs.deepseek.com/guides/tool_calls/). A `textual` report requires a citation and has no `endorse` field. An `interpretation` or `application` requires a boolean decision. The speaker marks `true` only when accepting the entire claim with its conditions. Questions carry no endorsement field. To adopt a source's view, the speaker can state and endorse a separate interpretation.
+
+The [builder](../../src/symposion/agent/tools/argument_draft.py) checks eligibility independently. It tolerates an older explicit `false` on a textual report and rejects a conflicting declaration. It cannot infer a missing decision from a thesis, revision or dialogue act. Here it publishes `endorsed_refs=["p2"]` even though it displays the thesis first. [Shared memory](../../src/symposion/mas/memory/shared.py) records an agreement only when every speaker explicitly endorses the same wording in the same committed round.
+
+The [fixed draft comparison](../research/evaluation.md#first-pass-draft-reliability) also tested a single `stance` field. In this example the four claims could use `textual`, `consider_interpretation`, `endorse_application` and `consider_application`, respectively. The decoder expands each choice into the same basis and explicit decision before building the graph. This format remains confined to the comparison. Regular debates use the two claim forms above.
+
+The runtime rejects self-references, forward references, questions used as evidence and disconnected claims. The [public graph](../../src/symposion/domain/argument.py) keeps its existing format in the inbox, SQLite, transcripts and Inspector. Replay preserves published IDs. A valid link alone cannot establish that the reason supports the conclusion.
+
+### What happens when retrieval stalls?
+
+Suppose a speaker searches for pain, reads passage P1 and repeats the search. The [runtime](../../src/symposion/agent/runtime.py) rejects the duplicate and permits one replan. If the speaker then asks to read P1 again, the two rejected decisions have spent model calls but executed no tools. The speaker still has P1 and the step reserved for an answer.
+
+For a direct debate using argument drafts, a second rejection for `repeated_search` or `repeated_read` can use that step. The runtime requires a nonempty reading from this turn and an available corpus answer. It hides search results, keeps the selected task, peer focus and proposed revision, and offers only `answer`. The earlier shortcut for a repeated read on the first rejection still asks for an immediate answer. A search hit alone, an unknown passage or an invalid query cannot trigger the extra decision.
+
+- **Enough evidence.** Submit a supported draft, explain any gaps and cite only current readings. The usual checks and [one answer correction](#how-does-a-speaker-correct-an-answer) still apply. No further retrieval or conflict retry is available.
+- **Insufficient evidence.** In this final request only, the speaker can return empty lists for every answer field. The [decoder](../../src/symposion/agent/recovery.py) records `insufficient_evidence` and ends the attempt without a correction. The failed round publishes no messages or belief updates.
+
+The runtime checks citation eligibility and argument structure. The speaker judges whether the passages support the actual claim. A valid citation alone cannot establish that judgment.
+
+### How does a speaker correct an answer?
+
+Before the retry, the decoder inspects a rejected draft for missing decisions, invalid decision types and conflicting endorsements on reports. When the draft has one thesis and readable support links, it also traces the links back from the thesis and counts disconnected claims. This catches a second fault even if validation stopped at the first bad decision. The [diagnostics](../guides/cli-reference.md#dialogue-reliability) store only counts by category. The original submission is available to its speaker during repair.
+
+Suppose claim 3 in the example lists itself as a premise. The [validator](../../src/symposion/agent/tools/argument_draft.py) identifies position 3. On the **one allowed retry**, the speaker sees the previous submission as untrusted data. The only available tool is `answer`, with one field, `support`. The speaker can reference positions 1 and 2 and must supply a warrant. The runtime keeps the claim's wording, citations, endorsement, other claims and questions.
+
+The [repair tool](../../src/symposion/agent/tools/answer_repair.py) selects a replacement based on what the validator can locate.
+
+| Rejection | What the speaker can replace |
+| --- | --- |
+| An isolated error in a reason or decision | That claim's `support` or `endorse` |
+| Several invalid decisions or duplicate endorsements on a valid claim graph | One `endorsements` object with exactly the flagged claim positions |
+| Invalid decisions together with invalid support or a rejected claim graph | The `draft` list, with both problems in the retry instructions. Questions stay fixed. |
+| Malformed claim or unsupported citation isolated to one claim | One complete `claim`, including a fresh decision if eligible |
+| Invalid question, addressee or required follow-up | The `questions` list under the same audience and count constraints |
+| Missing or invalid short reply endorsement | Only `endorse_response` |
+| Disconnected reasoning or missing public revision | The `draft` list. The speaker chooses where the revision belongs. |
+| Unparseable arguments, conflicting focus or a failure spanning claims and questions | A full answer under the original contract |
+
+For example, if claim 1 incorrectly endorses a textual report and claim 4 lacks a decision, the retry asks for `claim_1` and `claim_4` together. The first must be `false` to withdraw the conflict. The speaker decides the second. Claims 2 and 3 keep their original decisions. A repeated endorsement of the same wording reopens the conflicting decisions so the speaker can choose at most one.
+
+Now suppose claim 2 also has no path to the thesis. No choice of two booleans can connect it. Before offering a flag patch, the [builder](../../src/symposion/agent/tools/argument_draft.py) runs the public graph validator on the claims and inferences alone. If that check fails, the [retry tool](../../src/symposion/agent/tools/answer_repair.py) requests the complete claim list. The same rule applies when a malformed support link fails first and the draft diagnostics identify a missing, mistyped or ineligible decision. The speaker supplies the reasoning and decisions. The runtime creates neither on the speaker's behalf.
+
+The runtime rejects missing or extra keys and never accepts a model-supplied patch path. It merges the replacement into the original submission and runs the complete decoder and validators again. The target, act, proposed revision and readings stay fixed. A second failure ends the attempt, even if the validator found a different problem. Only an accepted answer can proceed to round commit.
+
+### Which graph requirements can a reply omit?
+
+The [paired graph experiment](../research/evaluation.md#relaxed-argument-graph) keeps the message, peer reading, selected focus, dialogue act and proposed revision fixed. It changes what the speaker must submit. The [experimental forms](../../src/symposion/domain/response_graph.py) are confined to the evaluation path. Regular debates and stored transcripts keep the strict graph.
+
+| Example | Relaxed representation | What the runtime still checks |
+| --- | --- | --- |
+| “Do you mean occasional pain or uninterrupted pain?” | A move `m1` names the peer's point, responds and gives a reason. A follow-up has its own `q1`. No thesis, inference or endorsement is created. | Only clarification, requests for evidence, deferral and acceptance qualify. The act determines the question and addressee requirements. A changed belief still needs a cited argument. |
+| “The passage also mentions lameness.” | The speaker may label this background detail as a textual observation `o1`. A peer can question it directly. | It needs an allowed citation and cannot serve as a premise or conclusion. The argument must still have independent evidence and connected support. The runtime never relabels a disconnected premise. |
+| “I am leaving this interpretation open.” | An explicit `unknown` or an omitted decision on an interpretation or application is recorded in `unknown_refs`. | Only explicit acceptance can contribute to an agreement. A public revision needs an explicit boolean. Invalid values still fail validation. |
+
+Both forms require one eligible peer focus. The runtime can check that the response points to the selected question. Whether it answers that question depends on what the speaker actually says.
+
+### Can a revision stand outside the graph?
+
+Suppose Epictetus narrows his position to “Pain need not prevent happiness while deliberate choice remains possible.” The private revision decision already contains that sentence and the peer point that prompted it. The [placement experiment](../research/evaluation.md#belief-revision-decoupling) asks who should place the sentence in the answer.
+
+- **Regular debate.** The speaker chooses one interpretation or application claim for the exact statement. The runtime can expand `$revision` there and check that the claim belongs to the cited argument.
+- **Evaluation only.** The speaker explains the change in a strict graph using the same readings. The [runner](../../src/symposion/evaluation/dialogue/revisions.py) attaches `public_revision` beside an accepted answer. It copies only the speaker, operation, statement, target message and focus. The private reason and belief ID stay out of this field. A failed answer leaves both fields empty.
+
+The experiment creates no debate turn, belief update or agreement. The runtime checks the statement's origin and citations. Deciding whether the reasoning preserves the condition about deliberate choice still takes a reading of the argument.
 
 ### How do I follow one question?
 
@@ -157,9 +240,14 @@ In round 1, Epicurus's inference `1-epicurus/i1` tied the answer to the distinct
 
 The two uses of `clarify` are independent. In the same round Epicurus **retained** his own thesis and chose **`distinguish`** in public. Both rounds after opening are scheduled as `response`. The model chooses whether to object, agree, ask for evidence or take another permitted action.
 
-[Validation](../../src/symposion/mas/communication/response.py) requires `target_refs` to contain exactly the local ID selected during peer reading. A changed belief must appear verbatim in a public claim marked `interpretation` or `application`. A question alone cannot carry that change. A peer reference identifies **what the speaker is addressing**. A citation identifies **what the speaker read in their own corpus this turn**. Neither check establishes that the response interpreted the argument fairly.
+In the recorded debate, Epictetus's first answer failed the wording check. The model corrected it using the passages already read. This explains part of the gap between [five actions and nine model calls](overview.md#how-many-model-calls-make-one-turn) for this turn.
 
-Epictetus's first answer failed the wording check. The model corrected it using the passages already read. This explains part of the gap between [five actions and nine model calls](overview.md#how-many-model-calls-make-one-turn) for this turn.
+For new direct replies, the [runtime](../../src/symposion/agent/tools/structured_answer.py) reuses two decisions on both the first submission and its correction.
+
+- **Peer focus.** After [checking the reading](../../src/symposion/mas/communication/response.py) against the selected message, the runtime fills `target_refs` with `["i1"]`. The speaker no longer has to copy the ID. A conflicting ID fails validation.
+- **Public wording.** The speaker chooses where the proposed change belongs in the reasoning. Writing `$revision` as the complete text of one `interpretation` or `application` claim inserts the public sentence there. The exact sentence also works. A missing change, an ambiguous location or a reference in a question, quotation or warrant fails validation. The private reason stays private.
+
+The speaker still supplies the evidence, inferences and explicit endorsements. A peer reference identifies **what the speaker is addressing**. A citation identifies **what the speaker read in their own corpus this turn**. Neither check establishes that the response interpreted the argument fairly.
 
 ## 4. What the round leaves behind
 

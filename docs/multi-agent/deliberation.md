@@ -172,7 +172,7 @@ acts-01 中四次回应都选择了 distinguish。假如爱比克泰德原先就
 
 爱比克泰德选择 clarify 后，第一份回答没有在合格节点中完整复现公开修订句。模型重写整张图时又提交了空前提。第三轮双方都没有提交新快照。
 
-现在若修订句非空，回答修正使用单步构图。模型提交节点、推论理由和目标引用，可将一个节点的完整 text 写成 `$revision`。程序在校验前将其展开为本轮公开句，从前提与假设构造指向唯一主张的推论。没有前提或假设仍会失败。这个机制只解决句子复现和连线问题，论据是否足以支撑修订仍需评估。
+The original correction used a single inference and allowed `$revision` only on retry. Current [cited drafts](../architecture/multi-agent.md#how-does-a-draft-become-an-argument-graph) can place the reference in a single non-textual claim on either attempt, including an intermediate conclusion. The runtime expands it to the public statement and records the generated node ID as the belief source after commit. The speaker must supply the reasoning and cited evidence. Their adequacy still needs separate evaluation.
 
 ## Dynamic termination
 
