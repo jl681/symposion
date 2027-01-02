@@ -292,6 +292,32 @@ Keep this directory private. Both views send the question, the speaker's active 
 
 Use `index.json` → `traces` to join each original trace's `decision_id` and `answer_id` to `sample_id` in `results.json`. A missing view has a null ID. `prior.b1` refers to the first active entry in `beliefs_before`, in snapshot order. The full `summary.json` groups results by declared operation and later outcome. `config.json` binds the requests, input data and judge for replay. See [the results and review notes](../research/evaluation.md#belief-revision-evaluation).
 
+### Dialogue act evaluation
+
+Use `dialogue-acts` to ask whether the planned move makes sense at the selected point. It includes decisions that preceded a failed answer or a withheld draft. The [results and calibration notes](../research/evaluation.md#dialogue-act-evaluation) explain why a high grade alone cannot demonstrate successful communication.
+
+```bash
+symposion evaluate dialogue-acts --traces runs/dialogue-traces-01
+```
+
+The offline preview reconstructs both inboxes from earlier committed publications, verifies the focus and allowed acts, and counts pending samples. Missing decisions stay in the coverage report. Add `--output` with a new directory to save the schedule. Use `--resume` without `--live` to verify an existing run and recompute the summary without model calls.
+
+**Paid grading.** The first command grades eight controls. Inspect them before using the second command to grade the remaining choices. Each malformed grade allows one format correction. A valid score that differs from expectations stays in the report.
+
+```bash
+symposion evaluate dialogue-acts --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-acts-new --live --limit 8
+
+symposion evaluate dialogue-acts --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-acts-new --live --resume
+```
+
+Keep this directory private. The judge receives the topic, speaker, earlier visible arguments, selected point, eligible acts, applicable question context, selected prior commitment and provisional change, and the **private act, reason and goal**. The peer reading, revision reason, current answer, later discussion, experimental arm and outcome stay local.
+
+Join the trace key in `index.json` to `results.json` using `sample_id`. A missing act has a null ID. Public evidence such as `2-epicurus.p4` identifies both a message and a local reference. `summary.json` includes separate `by_act` and `by_outcome` breakdowns. A null score with evidence means unknown. A null score with no evidence means the dimension does not apply.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

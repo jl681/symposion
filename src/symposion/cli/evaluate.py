@@ -23,6 +23,7 @@ TARGETS = {
     "dialogue-traces": ("evaluation.dialogue.traces", "Reconstruct speaker decisions and prepare blind response samples offline."),
     "dialogue-understanding": ("evaluation.dialogue.understanding", "Grade peer readings against the exact messages seen by their readers."),
     "dialogue-beliefs": ("evaluation.dialogue.beliefs", "Audit belief updates and grade revision decisions separately from answer consistency."),
+    "dialogue-acts": ("evaluation.dialogue.acts", "Assess dialogue act choices against the selected focus and earlier discussion before answering."),
     "memory-isolation": ("evaluation.memory.isolation", "Check debate memory isolation offline with marked inputs and real SQLite checkpoints."),
     "debate-memory-retrieval": ("evaluation.memory.retrieval", "Evaluate debate memory ranking and the evidence that reaches the answer request offline."),
     "debate-memory-ablation": ("evaluation.memory.ablation", "Compare full, window and recall answers on the same frozen debate prefixes."),

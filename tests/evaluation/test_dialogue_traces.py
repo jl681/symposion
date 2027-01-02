@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from symposion.cli import main
-from symposion.evaluation.dialogue import ablation, beliefs, dataset, graphs, revisions, traces
+from symposion.evaluation.dialogue import ablation, acts, beliefs, dataset, graphs, revisions, traces
 from symposion.evaluation.shared.digest import json_digest
 from symposion.models.client import ModelClient
 from tests.evaluation.test_dialogue_graphs import submit
@@ -107,6 +107,19 @@ class DecisionTracesTests(unittest.TestCase):
         self.assertEqual(summary["answers"]["eligible"], 66)
         self.assertEqual(summary["alignment_by_outcome"]["withheld"]["eligible"], 2)
         self.assertEqual(summary["planned_samples"], 8 + 67 + 66)
+
+    def test_acts_include_unpublished_decisions_and_replay_committed_history_only(self):
+        traces.run(self.archive, self.out, **self.options)
+        report = acts.run(self.out, ModelClient("deepseek", "fixture", ""))
+        self.assertEqual(report["unavailable"], {"peer_understanding": 1})
+        self.assertEqual(report["planned_samples"], 8 + 67)
+        self.assertEqual({key: value["eligible"] for key, value in report["by_outcome"].items()},
+                         dict(failed=1, withheld=2, committed=64))
+        _, rows, _, _ = traces.load_dataset(self.out)
+        later = next(r for r in rows if r["round_id"] == 3)
+        later["history"][-1]["argument"]["nodes"][0]["text"] = "Different prior publication."
+        with self.assertRaisesRegex(ValueError, "committed prefix"):
+            list(acts._choices(rows))
 
     def test_cli_pairs_every_task_once_and_keeps_grading_inputs_blind(self):
         with redirect_stdout(StringIO()) as stdout:

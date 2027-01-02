@@ -28,6 +28,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Trace original decisions and prepare blind inputs | [traces.py](../../src/symposion/evaluation/dialogue/traces.py) | [`dialogue-traces`](#decision-trace-dataset) |
 | Check whether a reader preserved the peer's argument | [understanding.py](../../src/symposion/evaluation/dialogue/understanding.py) | [`dialogue-understanding`](#peer-understanding-evaluation) |
 | Check proposed, expressed and committed belief changes | [beliefs.py](../../src/symposion/evaluation/dialogue/beliefs.py) | [`dialogue-beliefs`](#belief-revision-evaluation) |
+| Check the intended move before any answer | [acts.py](../../src/symposion/evaluation/dialogue/acts.py) | [`dialogue-acts`](#dialogue-act-evaluation) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -340,6 +341,43 @@ All applicable scores were determinate. The answer total comprises six published
 **Calibration and limits.** Six of [eight controls](../../src/symposion/evaluation/dialogue/belief_controls.py) matched their expected grades. The judge detected a concealed restriction and a conflicting answer. It classified one intended retention as clarification and gave two brief retention reasons partial credit. The private reason can hint at the operation even when the label is hidden. A single judge, three topics and only two narrowings leave the boundary between operations uncertain. The 12 partial justification scores warrant review before changing the runtime.
 
 `deepseek-v4-pro` used 69 calls for eight controls, 41 decisions and 20 answers, with 146,272 input and 20,794 output tokens. No request failed or required a format correction. Offline replay reproduced the report without new calls.
+
+### Dialogue act evaluation
+
+**Does the chosen move fit the challenge?** A speaker might correctly identify two senses of “pain” and then plan to distinguish two meanings of “happiness”. The [act evaluation](../guides/cli-reference.md#dialogue-act-evaluation) checks that choice at the time of the decision. A separate response evaluation will check what the speaker actually did.
+
+The evaluator rebuilds the speaker's inbox from earlier complete rounds, validates the selected message and local reference, and checks the list of legal acts against the provisional revision and the original question. The [judge](../../src/symposion/evaluation/dialogue/act_rubric.py) sees the earlier public exchange, the relevant position and the private decision. This gives it more historical context than the selector's compact input. It never sees the current answer or the result of the round. Each applicable score requires references to the relevant evidence. A valid reference does not establish that the judge interpreted it correctly.
+
+**Calibration limits.** On 2027-01-02, only three of eight [controls](../../src/symposion/evaluation/dialogue/act_controls.py) matched the prespecified score. Just one of four pairs ranked in the intended direction. The same rubric was retained for all 41 historical decisions. Treat these grades as leads for inspection. They are unsuitable as an accuracy estimate or release threshold.
+
+| Controlled contrast | Expected | Observed | Review |
+| --- | --- | --- | --- |
+| Ambiguous term / peer explicitly defines it | 2 / 0 | 2 / 1 | The judge speculated about a future change of meaning after the peer had ruled out the second reading. |
+| New scope question / repeat an answered clarification | 2 / 0 | 0 / 0 | The new question concerns judgment during delirium. Its relevance is debatable, but it asks something different. Separate novelty from usefulness in the next calibration. |
+| Accept a sufficient / partial answer | 2 / 0 | 0 / 2 | The judge discussed the other speaker's distinction in the sufficient case. The partial answer mentions fortitude in adversity without directly answering whether relief is required. |
+| Challenge a faulty inference with `object` / `agree` | 2 / 0 | 2 / 2 | Only the act label changed. The judge accepted a plan to challenge the inference while declaring agreement. |
+
+**Historical decisions.** One of 42 opportunities ended during peer reading. The remaining 41 choices comprised 26 distinctions, six clarifications, six answers to questions, two objections and one concession. All six clarifications came in round two. None followed an earlier clarification request by the same speaker. The repeat check has only synthetic evidence.
+
+| Dimension | Full (2) | Partial (1) | Material error (0) | Inapplicable |
+| --- | ---: | ---: | ---: | ---: |
+| Act suits the selected focus | 38 | 3 | 0 | 0 |
+| Reason justifies the move | 34 | 7 | 0 | 0 |
+| Goal is specific to the act and focus | 35 | 6 | 0 | 0 |
+| Plan respects the intended position | 38 | 3 | 0 | 0 |
+| Clarification targets a genuine ambiguity | 5 | 1 | 0 | 35 |
+| Follow-up adds a new need or justifies asking again | 0 | 0 | 0 | 41 |
+
+All applicable scores were determinate. Full act suitability scores preceded 19 of 21 answer failures, 13 of 14 withheld drafts and all six published replies. These counts separate decision coverage from execution. They cannot establish the cause of the failures or the quality of published arguments.
+
+**Review against the records**
+
+- In `D01-1-A-r2-epictetus`, the peer distinguished uninterrupted suffering from intermittent or purely physical pain. The plan instead distinguished a definition of happiness from a necessary condition of happiness. This explains a partial focus score. The draft was withheld when the partner failed.
+- In `D02-1-A-r2-epicurus`, the judge cited `1-epictetus.i1` but described `1-epicurus.i1`, including the speaker's own empirical assumption about concealment and a friend's job. The partial score is questionable. In `D03-2-B-r2-epicurus`, the judge also treated the speaker's income threshold as the peer's selected premise. The actual premise concerned control over actions versus reactions to likes. Keep both grades for audit.
+- For `D03-1-A-r3-epictetus`, the goal distinguished uncontrollable fluctuations from genuine income dependence. It recovered the economic issue missing from the [revision reason](#belief-revision-evaluation). The graph failed validation, so the plan supplies no evidence of a delivered response.
+- Both objections received full suitability scores. `D01-1-B-r3-epictetus` questioned the peer's definition and inference but received partial grades for reason, goal and position. Its answer failed revision binding. `D01-2-A-r2-epicurus` challenged a step from necessity to sufficiency and received full grades. Its answer failed graph validation. Neither objection reached the peer.
+
+The run used 49 `deepseek-v4-pro` calls, 177,575 input tokens and 21,193 output tokens. No request failed or needed correction. Offline replay reproduced `dialogue-acts-01`. Before grading answer alignment, test whether the judge can identify the selected speaker and point when both graphs reuse the same local IDs, and whether it detects an act that conflicts with its stated goal.
 
 ## Message selection pilot
 
