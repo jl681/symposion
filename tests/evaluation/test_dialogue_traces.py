@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from symposion.cli import main
-from symposion.evaluation.dialogue import ablation, dataset, graphs, revisions, traces
+from symposion.evaluation.dialogue import ablation, beliefs, dataset, graphs, revisions, traces
 from symposion.evaluation.shared.digest import json_digest
 from symposion.models.client import ModelClient
 from tests.evaluation.test_dialogue_graphs import submit
@@ -96,6 +96,17 @@ class DecisionTracesTests(unittest.TestCase):
                 self.assertIn(row["focus"]["message_id"], row["inbox_ids"])
                 self.assertEqual(row["revision"]["trigger_ref"], row["focus"]["ref_id"])
         self.assertNotIn("discarded draft", str(rows))
+
+    def test_belief_audit_uses_original_turns_and_ignores_all_fixed_attempts(self):
+        traces.run(self.archive, self.out, **self.options)
+        with patch.object(ModelClient, "complete", side_effect=AssertionError):
+            summary = beliefs.run(self.out, ModelClient("deepseek", "fixture", ""))
+        self.assertEqual(summary["unavailable"], {"peer_understanding": 1})
+        self.assertEqual(summary["committed"]["snapshots"], 64)
+        self.assertEqual(summary["decisions"]["eligible"], 67)
+        self.assertEqual(summary["answers"]["eligible"], 66)
+        self.assertEqual(summary["alignment_by_outcome"]["withheld"]["eligible"], 2)
+        self.assertEqual(summary["planned_samples"], 8 + 67 + 66)
 
     def test_cli_pairs_every_task_once_and_keeps_grading_inputs_blind(self):
         with redirect_stdout(StringIO()) as stdout:

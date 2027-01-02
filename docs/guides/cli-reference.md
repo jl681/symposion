@@ -266,6 +266,32 @@ Use `--resume` **without** `--live` to verify saved grades and recompute the rep
 
 Keep the output directory private. `config.json` records the run settings and fingerprints. Join a trace in `index.json` to the attempts in `results.json` by `sample_id` to see the evidence behind each grade. A missing reading has no sample ID. `summary.json` includes results by focus, coverage by later outcome, calibration and judge usage. `full_marks` counts historical readings with a 2 on every applicable dimension. Any unknown grade excludes that reading from the count. See the [pilot and its limits](../research/evaluation.md#peer-understanding-evaluation).
 
+### Belief revision evaluation
+
+Use `dialogue-beliefs` to replay state updates and assess the original speaker's decision and answer separately. The [fixed revision comparison](#fixed-revision-comparison) tests where regenerated answers express a change. Those regenerated answers never enter this evaluation.
+
+```bash
+symposion evaluate dialogue-beliefs --traces runs/dialogue-traces-01
+```
+
+The offline preview verifies both speakers' prior beliefs, selected triggers, recorded answers and round commits. It also reports the maximum new calls. Add `--output` with a new directory to freeze the schedule. Use `--resume` on an existing directory with the same model and inputs. Without `--live`, resume verifies the saved attempts and recomputes the summary locally.
+
+**Paid grading.** These commands grade the eight controls first, then all pending decisions and available answers. Inspect the control results before continuing. Each malformed grade allows one correction. `--limit` counts pending samples, including controls. `--workers` defaults to one and allows up to eight concurrent requests.
+
+```bash
+symposion evaluate dialogue-beliefs --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-beliefs-new --live --limit 8
+
+symposion evaluate dialogue-beliefs --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-beliefs-new --live --resume
+```
+
+Keep this directory private. Both views send the question, the speaker's active commitments, the selected claim and the proposed wording. The decision view adds the selected peer argument, focus and **private revision reason**. The answer view adds only the speaker's answer graph and endorsements, including **withheld drafts**. The declared operation, other decisions and publication status stay local.
+
+Use `index.json` → `traces` to join each original trace's `decision_id` and `answer_id` to `sample_id` in `results.json`. A missing view has a null ID. `prior.b1` refers to the first active entry in `beliefs_before`, in snapshot order. The full `summary.json` groups results by declared operation and later outcome. `config.json` binds the requests, input data and judge for replay. See [the results and review notes](../research/evaluation.md#belief-revision-evaluation).
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

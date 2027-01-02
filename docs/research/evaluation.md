@@ -27,6 +27,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph), [`dialogue-revisions`](#belief-revision-decoupling) |
 | Trace original decisions and prepare blind inputs | [traces.py](../../src/symposion/evaluation/dialogue/traces.py) | [`dialogue-traces`](#decision-trace-dataset) |
 | Check whether a reader preserved the peer's argument | [understanding.py](../../src/symposion/evaluation/dialogue/understanding.py) | [`dialogue-understanding`](#peer-understanding-evaluation) |
+| Check proposed, expressed and committed belief changes | [beliefs.py](../../src/symposion/evaluation/dialogue/beliefs.py) | [`dialogue-beliefs`](#belief-revision-evaluation) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -293,6 +294,52 @@ No historical grade was unknown. **39 of 41 readings received full marks on ever
 An offline review of two earlier debates illustrates the boundary. In `acts-01`, a reason reversed non-extreme pain to extreme while the qualification preserved the original limit. In `understanding-03`, the reader could repeat a claim about virtue accurately even if its source support was questionable. In the same debate, Epicurus read `2-epictetus.p3` about illness and choice, then discussed the pain criterion in `p5`. Assess that shift when grading replies. Neither archive contributed to the 47 calls.
 
 **Limits.** Three topics produced 18 distinct public graphs and 25 distinct graph–focus pairs. The six questions cover four such pairs. Repeated inputs and a single judge limit generalization. Treat the full-mark count as a diagnostic. Check subtle changes in necessity and score stability on unchanged fields before adopting a threshold. This pilot cannot establish that structured arguments improve communication over another representation.
+
+### Belief revision evaluation
+
+**What did the speaker do with the challenge?** A speaker can restate a challenge accurately and still give a weak reason for keeping a belief. The [evaluation](../guides/cli-reference.md#belief-revision-evaluation) follows each original proposal through three separate checks.
+
+1. **Decision.** Given the selected peer point, its argument, the speaker's prior commitments, proposed statement and private reason, the judge infers the effect. Compare that classification with the recorded operation locally. Separately score relevance, justification and handling of conditions. A paraphrase counts as `retain`. Making an implicit limit explicit counts as `clarify`. A new restriction that excludes previously covered cases counts as `narrow`.
+2. **Answer.** In a fresh request, compare the answer and its endorsements with the expected position. An empty statement preserves the selected prior claim. Check for changes elsewhere in the response even when the proposed sentence appears verbatim. The [judge](../../src/symposion/evaluation/dialogue/belief_rubric.py) receives no private reason, peer graph, earlier grades or commit outcome in this view.
+3. **State.** The [offline replay](../../src/symposion/evaluation/dialogue/belief_audit.py) derives initial beliefs from the speaker's opening. It checks the selected focus and applies the proposal to the candidate message. Only complete rounds advance state. A withheld answer can therefore be graded without modifying either participant's subsequent beliefs.
+
+**Pilot on 2027-01-02.** The 42 original opportunities in `dialogue-traces-01` yielded 41 decisions. One failure during peer reading prevented a proposal. The table counts the 41 decisions only. It excludes all regenerated P1 and P1.5 answers.
+
+| Recorded decision | Total | Answer failed | Draft withheld | Committed | Judge inferred the same operation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Retain | 11 | 7 | 2 | 2 | 9 |
+| Clarify | 28 | 13 | 11 | 4 | 27 |
+| Narrow | 2 | 1 | 1 | 0 | 0 |
+| **All** | **41** | **21** | **14** | **6** | **36** |
+
+All six committed snapshots matched replay. **Four of 30 proposed changes reached committed state.** Fourteen had no valid answer and 12 were withheld when the other speaker failed. The remaining two commits retained the earlier position. No speaker chose replacement or withdrawal in this sample.
+
+| Independent assessment | Full (2) | Partial (1) | Material error (0) |
+| --- | ---: | ---: | ---: |
+| Relevant commitment selected | 39 | 2 | 0 |
+| Reason justifies the decision | 29 | 12 | 0 |
+| Conditions accounted for | 39 | 1 | 1 |
+| Answer consistent with the expected position | 19 | 1 | 0 |
+
+All applicable scores were determinate. The answer total comprises six published answers and 14 withheld drafts. All published answers scored 2. Only four of the 11 retention decisions had any answer to inspect. Consistency alone says little about whether a reply engages the peer's reasoning.
+
+**A distinction worth following.** In `D03-1-A-r3-epictetus`, the reading identified the peer's point that attention on a social platform can sustain a person's livelihood. The retention reason emphasized that equating likes with reputation was an interpretation. It left the economic challenge largely unexplained. The subsequent act goal mentioned livelihood again. Answer generation then failed graph validation. Inspect the act separately before attributing that failure or claiming what a reader would have seen.
+
+**Review of the five disagreements.** Two came before failed answers and three before withheld drafts. None changed committed state. The original grades remain available in `dialogue-beliefs-01`.
+
+| Trace | Recorded → inferred | Review |
+| --- | --- | --- |
+| `D01-2-B-r2-epicurus` | retain → replace | The judge read a contrast with Stoic happiness as adopting it. The reason explicitly rejects the equivalence of the two standards. The inferred replacement and associated scope penalty are doubtful. |
+| `D02-1-A-r2-epictetus` | retain → narrow | Rejecting a comparison of outcomes as insufficient for a judgment about virtue fits the earlier condition. The sole partial answer grade also concerns this draft. The earlier thesis already declined to prescribe telling the truth. |
+| `D01-2-C-r2-epicurus` | narrow → clarify | The prior claim already limited happiness when pain dominates pleasure. The proposal gives no clear example of a newly excluded case. |
+| `D03-1-B-r2-epicurus` | narrow → clarify | Limiting data checks to those necessary for a livelihood could exclude previously admissible actions. This reading depends on whether checking data and pursuing more attention count as the same action. |
+| `D03-1-B-r2-epictetus` | clarify → retain | The added acknowledgement of real income dependence may make a background assumption explicit. The practical criterion stays the same. |
+
+**Separate historical check.** In `termination-01`, replay confirmed that Epicurus retained the opening state in round two. The opening thesis denied happiness under lifelong pain, while its open question explicitly raised the case of bodily pain with a calm mind. The reply answered that case positively. The snapshot missed the newly explicit distinction. Whether that changes the thesis depends on its original scope. This example was reviewed offline and excluded from all scores.
+
+**Calibration and limits.** Six of [eight controls](../../src/symposion/evaluation/dialogue/belief_controls.py) matched their expected grades. The judge detected a concealed restriction and a conflicting answer. It classified one intended retention as clarification and gave two brief retention reasons partial credit. The private reason can hint at the operation even when the label is hidden. A single judge, three topics and only two narrowings leave the boundary between operations uncertain. The 12 partial justification scores warrant review before changing the runtime.
+
+`deepseek-v4-pro` used 69 calls for eight controls, 41 decisions and 20 answers, with 146,272 input and 20,794 output tokens. No request failed or required a format correction. Offline replay reproduced the report without new calls.
 
 ## Message selection pilot
 
