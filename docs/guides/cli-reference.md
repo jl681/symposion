@@ -82,6 +82,29 @@ steps. Each switch below also turns off later steps that depend on it.
 Dynamic termination requires dialogue acts. Conflicting settings are rejected
 before generation.
 
+### Dialogue regression dataset
+
+Preview the [dialogue pilot](../research/evaluation.md#dialogue-regression-dataset) with `symposion evaluate dialogue-dataset`. To save the same inputs, supply a new directory.
+
+```bash
+symposion evaluate dialogue-dataset --output runs/dialogue-dataset-01
+```
+
+The command needs no credentials. It writes `manifest.json` with the pending experiment schedule and digests, `inputs.jsonl` with 20 synthetic public histories, and `references.jsonl` with the corresponding evaluation criteria. It does not generate openings, run debates or grade responses.
+
+### Dialogue metrics
+
+Audit the saved pilot histories or a single structured, decentralized debate with dialogue acts. Choose one source. Both commands run offline.
+
+```bash
+symposion evaluate dialogue-metrics --dataset runs/dialogue-dataset-01 \
+  --output runs/dialogue-metrics-01
+symposion evaluate dialogue-metrics --transcript runs/resumed-01.jsonl \
+  --output runs/dialogue-metrics-resumed-01
+```
+
+Use your own transcript path for the second command. Omit `--output` to print only the summary. A new directory receives `summary.json` and `per_history.jsonl` with message-local links and recorded attempt counts. See [metric definitions](../research/evaluation.md#deterministic-dialogue-metrics) for denominators, missing values and failed rounds.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.
