@@ -25,6 +25,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Trace first failures, corrections and publication | [diagnostics.py](../../src/symposion/evaluation/dialogue/diagnostics.py) | [`dialogue-reliability`](#structured-response-reliability) |
 | Compare response contracts on the same openings | [regression.py](../../src/symposion/evaluation/dialogue/regression.py) | [`dialogue-reliability --baseline`](#matched-reliability-regression) |
 | Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph), [`dialogue-revisions`](#belief-revision-decoupling) |
+| Trace original decisions and prepare blind inputs | [traces.py](../../src/symposion/evaluation/dialogue/traces.py) | [`dialogue-traces`](#decision-trace-dataset) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -241,6 +242,23 @@ Thirteen pairs passed both ways, six passed only with an embedded claim, four pa
 **Publication checks.** All 17 accepted experimental answers carried the exact proposed statement with the correct author, operation, message and focus. None repeated the full sentence as a graph node. The 13 rejected attempts retained neither an answer nor a public statement. Offline replay reproduced all 30 pairs without another model call.
 
 **Limits.** The strict responses came from an earlier run. The tasks share three topics and six opening pairs, use reconstructed readings and include only two narrowings. This small comparison does not isolate sampling variation or establish a general effect. No semantic judge ran. P2 should examine whether each argument addresses the peer and justifies the change with its conditions intact. Report the 17 pairs missing one or both answers separately from the 13 available for paired grading.
+
+### Decision trace dataset
+
+**Which interactions would an answer-only evaluation miss?** The [offline builder](../guides/cli-reference.md#decision-trace-dataset) reconstructs each speaker's view immediately before responding. It checks the inbox and focus against earlier committed messages, the proposed revision against the speaker's previous beliefs, and the act against the focus. A failed reading stays missing even when only one message was eligible. The archive records selection metrics but omits the selector's explanation.
+
+On 2027-01-02, `runs/dialogue-traces-01` recovered 42 response opportunities from 18 matched trials in `dialogue-ablation-03`. Opening pairs supply history. One speaker failed during peer understanding. Of the remaining 41, 21 failed during answering, 14 produced valid answers withheld when their peer failed, and six published answers. Only committed rounds can change the beliefs and history seen by the next round.
+
+**Fixed replies.** P1 regenerated answers from the 41 complete decisions and nine synthetic tasks. P1.5 added 30 attempts under a different revision rule and reused their P1 strict controls. The table counts these controls once. Fixed answers never enter the live history.
+
+| Source | Tasks | Attempts | Valid candidates | Tasks with a candidate | Strict and relaxed both valid | Strict and separate both valid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Historical decisions | 41 | 112 | 48 | 30 | 5 | 13 |
+| Synthetic tasks | 9 | 18 | 15 | 9 | 6 | N/A |
+
+Eleven historical decisions produced no valid candidate in any tested arm. They include eight of 26 distinctions, **both objections** and one of six answers to questions. A judge restricted to valid fixed replies cannot measure the quality of those objections. Keep the missing cases in the analysis of earlier decisions and report arm coverage alongside grades. The two comparisons share two successful strict controls among their jointly valid pairs.
+
+**Limits.** Archived fixed tasks reconstruct passages from the speaker's most recent earlier citations. The archive does not contain the complete original search results. Blind inputs omit the policy, model, private decisions, pairing keys and usage. Short replies share a common format. Cited responses preserve the reasoning and evidence, so structural cues can still suggest a format. No semantic judgment or new debate ran during this step.
 
 ## Message selection pilot
 

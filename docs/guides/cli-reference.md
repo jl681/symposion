@@ -218,6 +218,30 @@ Adding `--live --output runs/dialogue-revisions-new` **incurs model charges** on
 
 Compare each pair in `per_attempt.jsonl`. A valid experimental answer has a [separate public statement](../architecture/multi-agent.md#can-a-revision-stand-outside-the-graph). In `summary.json`, `new_usage` covers the entire experimental arm across resumes and excludes historical controls. No judge runs and no debate state changes.
 
+### Decision trace dataset
+
+Use `symposion evaluate dialogue-traces --run runs/dialogue-ablation-03` to check the original speaker decisions offline. Include the frozen dataset and graph run to link fixed replies. Add the revision run to reuse the same strict controls in both comparisons.
+
+```bash
+symposion evaluate dialogue-traces \
+  --run runs/dialogue-ablation-03 \
+  --dataset runs/dialogue-dataset-01 \
+  --graphs runs/dialogue-graphs-01 \
+  --revisions runs/dialogue-revisions-01 \
+  --output runs/dialogue-traces-new
+```
+
+The command checks the recorded trials, rebuilds fixed requests with the original local corpora and verifies the saved answers. It makes no model requests. Omit `--output` for a summary only. Export requires a new directory. Keep the source manifests and records intact.
+
+| File | How to use it |
+| --- | --- |
+| `manifest.json` | Check source fingerprints, coverage, failed stages and table digests. |
+| `private/traces.jsonl` | Inspect one original decision at a time. Each row includes the speaker's visible prefix, prior beliefs, available decisions, original answer and commit outcome. |
+| `private/attempts.jsonl` | Join fixed attempts by `pair`, which equals the original trace ID for historical tasks. Synthetic tasks have no original trace. A failed attempt has a null `sample_id`. |
+| `blind.jsonl` | Use only this file for later public grading. Its `id` matches the private `sample_id`. It contains the public exchange, target, act, available passages, response and any public change of position. |
+
+The [coverage analysis](../research/evaluation.md#decision-trace-dataset) distinguishes a reply accepted by validation from a message actually delivered to a peer. No semantic grades are assigned here.
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

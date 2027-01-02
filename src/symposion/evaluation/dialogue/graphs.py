@@ -26,35 +26,41 @@ from .archive import load_run, read_record
 MODES = ("strict", "relaxed")
 
 
-def _archived_moves(directory, archive, skipped):
-    """Use only earlier committed publications and this speaker's pre-answer decisions."""
+def archived_turns(directory, archive):
+    """Restore each response prefix, preserving incomplete decisions for diagnosis."""
     signature = json_digest(archive.manifest)
-    for trial in archive.trials:
+    for trial, status in archive.trials.items():
+        if "usage" not in status:
+            raise ValueError("Expected a complete matched run")
         rows = read_record(directory / "records" / f"{trial}.json", signature)
         for row in rows[2:]:
             result, n = row["result"], row["round_id"]
             actor = result["agent_id"]
             key = f"{trial}-r{n}-{actor}"
-            if any(result.get(k) is None for k in ("reading", "revision", "decision")):
-                skipped.append(key)
-                continue
             prior = [r for r in rows if r["round_id"] < n]
+            before = next(r["beliefs_after"] for r in reversed(prior) if r["result"]["agent_id"] == actor)
             public = dict(id=key, question=row["question"], reader=actor, next_round=n,
                           messages=[r["message"] for r in prior])
             access = dataset.access_from_input(public)
-            reading = PeerReading(**result["reading"])
-            ctx = contrasts._context(public, access, reading.message_id)
-            reading.check(actor, ctx.target)
-            if list(row["inbox_ids"]) != [m.id for m in ctx.inbox]:
+            if row["inbox_ids"] != [m.id for m in access.inbox(actor)]:
                 raise ValueError("Recorded inbox differs from committed prefix")
-            revision = decode_revision(result["revision"], reading)
-            own = next(r for r in reversed(prior) if r["result"]["agent_id"] == actor)
-            if (json_digest(asdict(revision)) != json_digest(result["revision"])
-                    or result["revision"]["before"] != own["beliefs_after"]):
-                raise ValueError("Proposal differs from the speaker's committed beliefs or focus")
-            choice = result["decision"]
-            decision = ActDecision(DialogueAct(choice["act"]), choice["reason"], choice["goal"])
-            yield key, (access, ctx, reading, decision, revision)
+            ctx = reading = decision = revision = None
+            if result["reading"] is not None:
+                reading = PeerReading(**result["reading"])
+                ctx = contrasts._context(public, access, reading.message_id)
+                reading.check(actor, ctx.target)
+            if result["revision"] is not None:
+                if reading is None or result["revision"]["before"] != before:
+                    raise ValueError("Proposal differs from the speaker's committed beliefs or focus")
+                revision = decode_revision(result["revision"], reading)
+                if json_digest(asdict(revision)) != json_digest(result["revision"]):
+                    raise ValueError("Proposal differs from the speaker's committed beliefs or focus")
+            if result["decision"] is not None:
+                if revision is None:
+                    raise ValueError("Act without a revision decision")
+                choice = result["decision"]
+                decision = ActDecision(DialogueAct(choice["act"]), choice["reason"], choice["goal"])
+            yield key, row, before, (access, ctx, reading, decision, revision)
 
 
 def _context_digest(request):
@@ -139,6 +145,12 @@ def _comparison(rows):
 
 def prepare(directory, run_dir):
     """Reconstruct the complete P1 schedule from verified inputs, without model calls."""
+    archive = load_run(run_dir) if run_dir else None
+    return prepare_inputs(directory, archive, archived_turns(run_dir, archive) if archive else ())
+
+
+def prepare_inputs(directory, archive, turns):
+    """Reuse a verified set of original decisions when constructing fixed trials."""
     plan, inputs, labels = dataset.load_dataset(directory)
     if plan["dataset_digest"] != dataset.build_dataset()[0]["dataset_digest"]:
         raise ValueError("Expected the current frozen dialogue pilot")
@@ -150,9 +162,7 @@ def prepare(directory, run_dir):
             access = dataset.access_from_input(row)
             for move in contrasts._fixed_moves(row, label, access):
                 moves[f'{row["id"]}-{move[2].act.value}'] = (access, *move)
-    archive = None
-    if run_dir:
-        archive = load_run(run_dir)
+    if archive:
         corpora["archive"] = {a: Corpus(corpus_path(a, True)) for a in plan["agents"]}
         old = archive.manifest
         if (old["dataset_digest"] != plan["dataset_digest"] or old["settings"] != settings
@@ -160,7 +170,11 @@ def prepare(directory, run_dir):
                 or old["corpora"] != {a: c.fingerprint() for a, c in corpora["archive"].items()}
                 or any("usage" not in t for t in archive.trials.values())):
             raise ValueError("Expected a complete matched run with the same dataset, profiles and corpora")
-        moves.update(_archived_moves(run_dir, archive, skipped))
+        for key, _, _, move in turns:
+            if move[3] is None:
+                skipped.append(key)
+            else:
+                moves[key] = move
     schedule = _schedule(moves, corpora, settings["model"])
     manifest = dict(experiment="dialogue_graphs_v1", repair_policy=REPAIR_POLICY, strict=RESPONSE_CONTRACT,
                     dataset_digest=plan["dataset_digest"], archive_digest=archive.digest if archive else None,

@@ -5,13 +5,14 @@ import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from symposion.agent.actions import StructuredAnswer
 from symposion.agent.tools.answer import validate_inline_citations
 from symposion.agent.tools.structured_answer import REVISION_HINT
-from symposion.domain.argument import Argument
+from symposion.domain.argument import Argument, ArgumentNode
+from symposion.domain.response_graph import CitedResponse, DialogueMove
 from symposion.mas.communication.response import EMBEDDED_REVISION_GUIDANCE, SEPARATE_REVISION_GUIDANCE
 from symposion.models.client import ModelClient
 
@@ -36,8 +37,8 @@ def _public_revision(move):
                 target_message_id=reading.message_id, focus_ref=reading.focus_ref)
 
 
-def _check(task, result, move, model):
-    """Verify both the saved control and the experimental candidate before counting a pass."""
+def checked_answer(task, result, move, model):
+    """Check a saved P1 or P1.5 attempt against its fixed inputs before using its answer."""
     usage = result["usage"]
     check_metrics(usage)
     valid, retry = result["valid"], result["retried"]
@@ -57,14 +58,26 @@ def _check(task, result, move, model):
         return
     _, ctx, reading, decision, revision = move
     data = result["answer"]
-    graph = Argument.from_dict(data["argument"])
+    raw = data["argument"]
+    relaxed = task["mode"] == "relaxed"
+    if relaxed and task["evidence"] == "none":
+        nodes = tuple(ArgumentNode.from_dict(n) for n in raw["nodes"])
+        graph = DialogueMove(**dict(raw, nodes=nodes))
+    elif relaxed:
+        graph = CitedResponse(**raw)
+    else:
+        graph = Argument.from_dict(raw)
     action = StructuredAnswer(**dict(data, argument=graph))
+    if json_digest(asdict(action)) != json_digest(data):
+        raise ValueError("Recorded answer differs from its scheduled representation")
     graph.validate_citations(task["passages"])
     validate_inline_citations(graph.render(), action.citations)
-    if graph.dialogue_only or "$revision" in graph.render():
-        raise ValueError("Expected a complete cited graph without placeholders")
-    ctx = replace(ctx, act_responses=True, fixed_passage_ids=task["passages"], separate_revision=separate)
+    if graph.dialogue_only != (task["evidence"] == "none") or "$revision" in graph.render():
+        raise ValueError("Expected the scheduled response format without placeholders")
+    ctx = replace(ctx, act_responses=True, fixed_passage_ids=task["passages"],
+                  relaxed_graph=relaxed, separate_revision=separate)
     ctx.response_policy().validate(action, reading, revision, decision)
+    return action
 
 
 def _separate_task(control, move, corpus, model):
@@ -87,7 +100,11 @@ def _separate_task(control, move, corpus, model):
 
 
 def _prepare(directory, run_dir, baseline):
-    original, moves, corpora = graphs.prepare(directory, run_dir)
+    return prepare_comparison(*graphs.prepare(directory, run_dir), baseline)
+
+
+def prepare_comparison(original, moves, corpora, baseline):
+    """Bind the separate arm to the exact saved P1 controls and frozen requests."""
     saved = json.loads((baseline / "manifest.json").read_text(encoding="utf-8"))
     signature = json_digest(original)
     if json_digest(saved) != signature:
@@ -101,7 +118,7 @@ def _prepare(directory, run_dir, baseline):
         if task["evidence"] != "reconstructed" or not task["passages"] or key in controls:
             raise ValueError("Expected one cited P1 control per archived revision")
         result = read_record(baseline / "records" / f"{key}-strict.json", signature)
-        _check(task, result, move, original["model"])
+        checked_answer(task, result, move, original["model"])
         controls[key] = task | result
         corpus = corpora["archive"][task["speaker"]]
         schedule.append(_separate_task(task, move, corpus, original["model"]))
@@ -150,7 +167,7 @@ def run(directory, run_dir, baseline, output=None, *, live=False, resume=False, 
             path = journal.directory / f"{key}-separate.json"
             if path.exists():
                 result = read_record(path, journal.signature)
-                _check(task, result, moves[key], manifest["model"])
+                checked_answer(task, result, moves[key], manifest["model"])
                 saved[key] = task | result
     client = None
     if len(saved) < len(schedule):
@@ -169,7 +186,7 @@ def run(directory, run_dir, baseline, output=None, *, live=False, resume=False, 
             return result
 
         result = journal.get(f"{key}-separate", attempt)
-        _check(task, result, move, manifest["model"])
+        checked_answer(task, result, move, manifest["model"])
         return task | result
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
