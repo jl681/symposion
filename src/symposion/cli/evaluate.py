@@ -21,6 +21,7 @@ TARGETS = {
     "dialogue-graphs": ("evaluation.dialogue.graphs", "Compare strict and relaxed graphs on the same speaker decisions."),
     "dialogue-revisions": ("evaluation.dialogue.revisions", "Compare embedded and separate belief changes against saved strict replies."),
     "dialogue-traces": ("evaluation.dialogue.traces", "Reconstruct speaker decisions and prepare blind response samples offline."),
+    "dialogue-understanding": ("evaluation.dialogue.understanding", "Grade peer readings against the exact messages seen by their readers."),
     "memory-isolation": ("evaluation.memory.isolation", "Check debate memory isolation offline with marked inputs and real SQLite checkpoints."),
     "debate-memory-retrieval": ("evaluation.memory.retrieval", "Evaluate debate memory ranking and the evidence that reaches the answer request offline."),
     "debate-memory-ablation": ("evaluation.memory.ablation", "Compare full, window and recall answers on the same frozen debate prefixes."),

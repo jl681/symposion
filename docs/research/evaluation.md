@@ -26,6 +26,7 @@ Use `symposion evaluate --help` to list the targets in the [command registry](..
 | Compare response contracts on the same openings | [regression.py](../../src/symposion/evaluation/dialogue/regression.py) | [`dialogue-reliability --baseline`](#matched-reliability-regression) |
 | Compare answers at fixed speaker decisions | [dialogue](../../src/symposion/evaluation/dialogue/) | [`dialogue-drafts`](#first-pass-draft-reliability), [`dialogue-graphs`](#relaxed-argument-graph), [`dialogue-revisions`](#belief-revision-decoupling) |
 | Trace original decisions and prepare blind inputs | [traces.py](../../src/symposion/evaluation/dialogue/traces.py) | [`dialogue-traces`](#decision-trace-dataset) |
+| Check whether a reader preserved the peer's argument | [understanding.py](../../src/symposion/evaluation/dialogue/understanding.py) | [`dialogue-understanding`](#peer-understanding-evaluation) |
 
 Both blind evaluations use the [shared rubric](../../src/symposion/evaluation/shared/rubric.py) for score and evidence validation and the [shared judge](../../src/symposion/evaluation/shared/judge.py) to grade one sample and verify saved attempts. Each experiment defines its own evidence, required dimensions and retry policy. For example, the [topology rubric](../../src/symposion/evaluation/topology/rubric.py) scores a missing follow-up as zero. The [memory rubric](../../src/symposion/evaluation/memory/rubric.py) records belief revision as inapplicable when the speaker had no selected commitment.
 
@@ -259,6 +260,39 @@ On 2027-01-02, `runs/dialogue-traces-01` recovered 42 response opportunities fro
 Eleven historical decisions produced no valid candidate in any tested arm. They include eight of 26 distinctions, **both objections** and one of six answers to questions. A judge restricted to valid fixed replies cannot measure the quality of those objections. Keep the missing cases in the analysis of earlier decisions and report arm coverage alongside grades. The two comparisons share two successful strict controls among their jointly valid pairs.
 
 **Limits.** Archived fixed tasks reconstruct passages from the speaker's most recent earlier citations. The archive does not contain the complete original search results. Blind inputs omit the policy, model, private decisions, pairing keys and usage. Short replies share a common format. Cited responses preserve the reasoning and evidence, so structural cues can still suggest a format. No semantic judgment or new debate ran during this step.
+
+### Peer understanding evaluation
+
+**Did the reader preserve what the peer said?** The [evaluation](../guides/cli-reference.md#peer-understanding-evaluation) resolves the selected node or inference inside the exact earlier message delivered to the reader. Each request compares the private reading with that single public argument. The judge cannot see the reader's later act, revision, answer or publication outcome. This measures the recorded restatement. A speaker can faithfully repeat a poorly supported claim or correctly read a challenge and later ignore it.
+
+The [rubric](../../src/symposion/evaluation/dialogue/reading_rubric.py) scores each applicable dimension from 0 (material error) through 1 (partial) to 2 (faithful). The judge must cite the reading and the peer's argument. Internal consistency requires two distinct populated reading fields. Insufficient evidence gets an unknown score with reasons. Question intent applies only to a question focus. Missing readings and failed grades are counted separately.
+
+**Pilot on 2027-01-02.** `deepseek-v4-pro` graded six controls and 41 archived readings from `dialogue-traces-01` in 47 calls, with no corrections or request errors. Usage was 121,908 input and 21,915 output tokens. One of 42 opportunities (`D03-2-B-r2-epictetus`) failed during reading and has no grade. The 41 focuses comprised 17 inferences, 11 assumptions, seven premises and six questions.
+
+| Dimension | Full | Partial | Material error | Inapplicable |
+| --- | ---: | ---: | ---: | ---: |
+| Main thesis | 41 | 0 | 0 | 0 |
+| Selected focus and its role | 40 | 1 | 0 | 0 |
+| Attribution | 41 | 0 | 0 | 0 |
+| Conditions and scope | 40 | 1 | 0 | 0 |
+| Internal consistency | 41 | 0 | 0 | 0 |
+| Question intent | 6 | 0 | 0 | 35 |
+
+No historical grade was unknown. **39 of 41 readings received full marks on every applicable dimension**, including 20 of 21 that later failed during answering, 13 of 14 whose answers were withheld and all six that were published. Both objections with no accepted fixed reply also received full reading scores. These results give little evidence that obvious misreadings explain the later failures. They leave open whether speakers used their readings in their decisions and replies.
+
+**Calibration.** Each of [three pairs](../../src/symposion/evaluation/dialogue/reading_controls.py) changes only the reader's reason. Five of six controls matched both expected scores. The judge caught a swapped attribution and a question recast as a claim. When “only non-extreme pain” changed to “only extreme pain”, it gave focus 0 but scope and consistency 1 each instead of the expected 0. The unchanged thesis also fell from 2 to 0. The dimensions can influence one another. Control scores stay outside the historical totals.
+
+**Checks against the original messages.** These observations preserve the saved grades in `dialogue-understanding-01`.
+
+| Trace and focus | What to inspect |
+| --- | --- |
+| `D01-1-C-r2-epicurus` · `1-epictetus.i4` | Scope scored 1. The judge treated uncertainty about lifelong severe pain as weakening the distinction between pain and the response to it. The reading preserves that distinction elsewhere, so this deduction is debatable. |
+| `D02-2-B-r2-epictetus` · `1-epicurus.i1` | Focus scored 1. The reason compresses the link between enduring anxiety and the case against concealing a friend's mistake. The qualifications supply part of that link. |
+| `D02-2-A-r2-epicurus` · `1-epictetus.q1` | The peer asks whether an extra premise is necessary. The reason says it is required, then other fields leave alternatives open. This possible overstatement and the more cautious reading in arm C both scored 2 throughout. |
+
+An offline review of two earlier debates illustrates the boundary. In `acts-01`, a reason reversed non-extreme pain to extreme while the qualification preserved the original limit. In `understanding-03`, the reader could repeat a claim about virtue accurately even if its source support was questionable. In the same debate, Epicurus read `2-epictetus.p3` about illness and choice, then discussed the pain criterion in `p5`. Assess that shift when grading replies. Neither archive contributed to the 47 calls.
+
+**Limits.** Three topics produced 18 distinct public graphs and 25 distinct graph–focus pairs. The six questions cover four such pairs. Repeated inputs and a single judge limit generalization. Treat the full-mark count as a diagnostic. Check subtle changes in necessity and score stability on unchanged fields before adopting a threshold. This pilot cannot establish that structured arguments improve communication over another representation.
 
 ## Message selection pilot
 

@@ -242,6 +242,30 @@ The command checks the recorded trials, rebuilds fixed requests with the origina
 
 The [coverage analysis](../research/evaluation.md#decision-trace-dataset) distinguishes a reply accepted by validation from a message actually delivered to a peer. No semantic grades are assigned here.
 
+### Peer understanding evaluation
+
+Use `dialogue-understanding` to check how a speaker restated a selected peer argument. Start with a [decision trace dataset](#decision-trace-dataset). This preview verifies the traces and counts the pending samples and maximum new calls offline.
+
+```bash
+symposion evaluate dialogue-understanding --traces runs/dialogue-traces-01
+```
+
+**Paid grading.** The first command below grades six synthetic controls in a new directory. Inspect `calibration.cases` before continuing. The second command sends the remaining readings to the same judge. Each request contains the debate question, speaker identities, one public argument, its act when available, the selected focus and the reader's **private restatement**. Later decisions, replies, experiment labels and control expectations stay local.
+
+```bash
+symposion evaluate dialogue-understanding --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-understanding-new --live --limit 6
+
+symposion evaluate dialogue-understanding --traces runs/dialogue-traces-01 \
+  --provider deepseek --judge-model deepseek-v4-pro \
+  --output runs/dialogue-understanding-new --live --resume
+```
+
+Use `--resume` **without** `--live` to verify saved grades and recompute the report offline. Resume checks the dataset, index, judge and request fingerprints. `--limit` counts pending samples. Each malformed grade permits one correction. A request error stops the run after the current batch and leaves that sample failed. Resume skips completed and exhausted samples. `--workers` accepts 1–8 concurrent requests and defaults to 1.
+
+Keep the output directory private. `config.json` records the run settings and fingerprints. Join a trace in `index.json` to the attempts in `results.json` by `sample_id` to see the evidence behind each grade. A missing reading has no sample ID. `summary.json` includes results by focus, coverage by later outcome, calibration and judge usage. `full_marks` counts historical readings with a 2 on every applicable dimension. Any unknown grade excludes that reading from the count. See the [pilot and its limits](../research/evaluation.md#peer-understanding-evaluation).
+
 ### Target selection evaluation
 
 Run `symposion evaluate target-selection` to preview the [paired message selection pilot](../research/evaluation.md#message-selection-pilot) offline. Add `--output` with a new directory to save `summary.json` and `per_trial.jsonl`. The preview scores the previous-round rule and lists the planned choices. It makes no model requests.

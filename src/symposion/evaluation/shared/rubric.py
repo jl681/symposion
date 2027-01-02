@@ -1,5 +1,6 @@
 """Grading schema and evidence checks shared by the blind evaluations."""
 
+import json
 from dataclasses import dataclass
 
 from symposion.models.tool_schema import tool
@@ -26,15 +27,23 @@ class Criterion:
     groups: dict[str, set[str]]
     guidance: str
     anchors: tuple[str, str, str] | None = None
+    allow_unknown: bool = False
 
     @property
     def allowed(self):
         return set.union(*self.groups.values())
 
-    def schema(self, name):
+    def score_schema(self, name):
         levels = " ".join(f"{i} = {text}" for i, text in enumerate(self.anchors or COMMON_ANCHORS[name]))
+        scores = {"type": "integer", "enum": [0, 1, 2]}
+        if self.allow_unknown:
+            scores = {"type": ["integer", "null"], "enum": [0, 1, 2, None]}
+        return levels, scores
+
+    def schema(self, name):
+        levels, scores = self.score_schema(name)
         properties = {
-            "score": {"type": "integer", "enum": [0, 1, 2]},
+            "score": scores,
             "reason": {"type": "string", "description": "Briefly justify the score in Chinese using the cited evidence."},
             "evidence_refs": {
                 "type": "array", "minItems": len(self.groups),
@@ -46,11 +55,16 @@ class Criterion:
         return dict(type="object", description=f"{levels} {self.guidance}",
                     properties=properties, required=list(properties), additionalProperties=False)
 
+    def valid_score(self, score):
+        if score is None:
+            return self.allow_unknown
+        return type(score) is int and score in (0, 1, 2)
+
     def validate(self, name, entry):
         if not isinstance(entry, dict) or entry.keys() != {"score", "reason", "evidence_refs"}:
             raise ValueError(f"Invalid grade fields for {name}")
-        if type(entry["score"]) is not int or entry["score"] not in (0, 1, 2):
-            raise ValueError(f"Expected an integer score from 0 to 2 for {name}")
+        if not self.valid_score(entry["score"]):
+            raise ValueError(f"Invalid score for {name}")
         if not isinstance(entry["reason"], str) or not entry["reason"].strip():
             raise ValueError(f"Missing reason for {name}")
         refs = entry["evidence_refs"]
@@ -91,3 +105,43 @@ class Rubric:
             rule.validate(key, grades[key])
         return dict(rubric_version=RUBRIC_VERSION, view=self.view, sample_id=self.sample_id,
                     grades={**grades, **self.fixed_scores})
+
+
+class EvidenceRubric(Rubric):
+    """Request one typed evidence slot per group and validate the same order on replay."""
+
+    system: str
+
+    def request(self, data):
+        return dict(messages=[dict(role="system", content=self.instructions()),
+                              dict(role="user", content=json.dumps(data, ensure_ascii=False))],
+                    response_format={"type": "json_object"})
+
+    def instructions(self):
+        schema = self.grading_tool()["function"]["parameters"]
+        for name, rule in self.criteria.items():
+            slots = {key: dict(type="string", enum=sorted(ids)) for key, ids in rule.groups.items()}
+            schema["properties"][name]["properties"]["evidence_refs"] = dict(
+                type="object", properties=slots, required=list(slots), additionalProperties=False)
+        return self.system + "\nJSON schema\n" + json.dumps(schema, ensure_ascii=False)
+
+    def validate_response(self, grades):
+        """Convert named slots into the ordered evidence lists used by saved judge records."""
+        if not isinstance(grades, dict) or grades.keys() != self.criteria.keys():
+            raise ValueError("Expected the requested grading dimensions")
+        normalized = {}
+        for name, rule in self.criteria.items():
+            entry = grades[name]
+            refs = entry.get("evidence_refs") if isinstance(entry, dict) else None
+            if not isinstance(refs, dict) or refs.keys() != rule.groups.keys():
+                raise ValueError(f"Expected named evidence for {name}")
+            normalized[name] = dict(entry, evidence_refs=[refs[k] for k in rule.groups])
+        return self.validate(normalized)
+
+    def validate(self, grades):
+        result = super().validate(grades)
+        for name, rule in self.criteria.items():
+            refs = grades[name]["evidence_refs"]
+            if len(refs) != len(rule.groups) or any(ref not in group for ref, group in zip(refs, rule.groups.values())):
+                raise ValueError(f"Wrong evidence slots for {name}")
+        return result
